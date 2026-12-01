@@ -15,6 +15,7 @@ export default async function LoginPage({
     next?: string | string[];
     recovery?: string;
     error?: string;
+    deleted?: string;
   }>;
 }) {
   const params = await searchParams;
@@ -53,12 +54,15 @@ export default async function LoginPage({
         <AuthForm
           next={typeof params.next === "string" ? params.next : undefined}
           recovery={recovery}
+          initialMessage={params.deleted === "1" && !recovery && !params.error ? "Your account has been deleted." : undefined}
           initialError={
             params.error === "access"
               ? "You’re signed in, but we couldn’t load your account access. Please try again."
-              : params.error
-                ? "That sign-in link couldn’t restore your session. If you confirmed your email, try logging in with your email and password."
-                : undefined
+              : params.error === "confirmation"
+                ? "This confirmation link is invalid or has expired. If your email is already confirmed, log in below."
+                : params.error
+                  ? "That sign-in link couldn’t restore your session. If you confirmed your email, try logging in with your email and password."
+                  : undefined
           }
         />
         <footer className="auth-panel-footer">

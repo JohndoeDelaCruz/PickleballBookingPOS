@@ -6,7 +6,6 @@ import { formatHour, money } from "@/lib/booking";
 import { activeCourts } from "@/lib/courts";
 import { isPublishedMembershipPlan } from "@/lib/membership";
 import { getCounterProducts } from "@/lib/counter-products";
-import { legacySchedule } from "@/lib/schedule";
 import { CounterProductCard } from "@/components/counter-product-card";
 import { LandingMotion } from "@/components/landing-motion";
 import { ScheduleOverview } from "@/components/schedule-overview";
@@ -21,7 +20,6 @@ export default async function Home() {
     getVenue(), getMembershipPlans(), getCounterProducts(),
   ]);
   const publishedPlans = membershipPlans.filter(isPublishedMembershipPlan);
-  const schedule = ready ? (venue.schedule_config ?? legacySchedule(venue)) : null;
   return (
     <LandingMotion>
       <section className="editorial-opening" aria-labelledby="editorial-title">
@@ -60,7 +58,7 @@ export default async function Home() {
           </div>
         </div>
         <div className="hero-reservation" id="reserve">
-          <ScheduleOverview config={schedule} courtCount={activeCourts(venue.courts).length} />
+          <ScheduleOverview venue={venue} ready={ready} courtCount={activeCourts(venue.courts).length} />
         </div>
       </section>
       <div className="editorial-intro" data-slide-group="left">

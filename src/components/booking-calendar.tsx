@@ -1,12 +1,11 @@
 "use client";
 
-import { useEffect, useRef, useState, useTransition, type CSSProperties } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
-import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { ArrowRight, CalendarDays, Check, Info, RefreshCw } from "lucide-react";
+import { ArrowRight, CalendarDays, Info, RefreshCw } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
-import { activeCourts, courtName, courtPhoto } from "@/lib/courts";
+import { activeCourts, courtName } from "@/lib/courts";
 import {
   addDays,
   canBook,
@@ -21,8 +20,6 @@ import {
   localDate,
   money,
   courtScheduleLabel,
-  openPlayCapacityLabel,
-  equipmentPackageLabel,
   privateEquipmentLimit,
 } from "@/lib/booking";
 import type { Availability, PaymentOption, VenueSettings } from "@/lib/types";
@@ -31,12 +28,13 @@ import { DateSlider } from "@/components/date-slider";
 import { OpenPlayBooking } from "@/components/open-play-booking";
 import { EquipmentRental } from "@/components/equipment-rental";
 import { PaymentOptions } from "@/components/payment-options";
+import { BookingBar, BookingPolicy, BookingReviewHeading, type BookingBarDetails } from "./booking-checkout";
 import {
   resolveSchedule,
   scheduleHours,
   type DaySchedule,
 } from "@/lib/schedule";
-import { TablePagination, useTablePage } from "./table-pagination";
+import styles from "./booking-calendar.module.css";
 
 export function BookingCalendar({
   venue: initialVenue,
@@ -47,6 +45,11 @@ export function BookingCalendar({
   openPlayReady,
   initialOpenPlay = false,
   initialSession,
+  initialCourt,
+  initialHour,
+  initialDuration,
+  initialPlayers,
+  initialReview = false,
 }: {
   venue: VenueSettings;
   ready: boolean;
@@ -56,6 +59,11 @@ export function BookingCalendar({
   openPlayReady: boolean;
   initialOpenPlay?: boolean;
   initialSession?: number;
+  initialCourt?: number;
+  initialHour?: number;
+  initialDuration?: number;
+  initialPlayers?: number;
+  initialReview?: boolean;
 }) {
   const courts = activeCourts(initialVenue.courts);
   const [mode, setMode] = useState<"court" | "open_play">(
@@ -88,15 +96,24 @@ export function BookingCalendar({
         }
       : initialVenue;
   const openSessions = daySchedule.blocks.filter((b) => b.kind === "open_play");
-  const selectedOpenSession =
-    openSessions.find((b) => b.start === selectedSession) ?? openSessions[0];
-  const [duration, setDuration] = useState(1);
+  const [duration, setDuration] = useState(initialDuration && [1, 2, 3, 4].includes(initialDuration) ? initialDuration : 1);
   const [selection, setSelection] = useState<{
     court: number;
     hour: number;
-  } | null>(null);
-  const [slots, setSlots] = useState<Availability[]>([]);
-  const [loading, setLoading] = useState(ready);
+  } | null>(() =>
+    !initialOpenPlay && initialDate === validInitial && initialCourt !== undefined && courts.some(({ id }) => id === initialCourt) &&
+    initialHour !== undefined && initialHour >= 0 && initialHour < 24 &&
+    calculateCourtTotal(initialVenue, initialHour, duration, validInitial) !== null &&
+    !courtScheduleLabel(initialVenue, validInitial, initialHour, duration) && !isPastSlot(validInitial, initialHour)
+      ? { court: initialCourt, hour: initialHour }
+      : null,
+  );
+  const [reviewing, setReviewing] = useState(
+    initialReview && initialDate === validInitial && (initialOpenPlay ? initialSession !== undefined : selection !== null),
+  );
+  const [openBookingBar, setOpenBookingBar] = useState<BookingBarDetails | null>(null);
+  const [availability, setAvailability] = useState<{ date: string; slots: Availability[] } | null>(null);
+  const [refreshing, setRefreshing] = useState(ready);
   const [loadError, setLoadError] = useState("");
   const [error, setError] = useState("");
   const [name, setName] = useState(userName);
@@ -118,7 +135,8 @@ export function BookingCalendar({
   const [memberQuote, setMemberQuote] = useState<{ key: string; discount: number; failed?: true } | null>(null);
   const [now, setNow] = useState(() => new Date());
   const [pending, startTransition] = useTransition();
-  const summaryRef = useRef<HTMLElement>(null);
+  const layoutRef = useRef<HTMLDivElement>(null);
+  const focusStep = useRef(reviewing);
   const router = useRouter();
   const open = ready && openPlayReady && canBook(venue);
   const selectedHour = selection?.hour;
@@ -131,14 +149,43 @@ export function BookingCalendar({
   const bookingTotal = courtSubtotal === null ? null : calculateReservationTotal(
     courtSubtotal - memberDiscount, venue.equipment_rental_price, equipmentQuantity,
   );
-  const preview = venue.opening_hour === null || venue.closing_hour === null;
-  const hours = venue.schedule_config
-    ? scheduleHours(daySchedule.blocks)
-    : Array.from(
-        { length: (venue.closing_hour ?? 22) - (venue.opening_hour ?? 6) },
-        (_, i) => i + (venue.opening_hour ?? 6),
-      );
-  const courtHours = useTablePage(hours.length, date);
+  const slots = availability?.date === date ? availability.slots : [];
+  const loading = ready && (refreshing || (availability?.date !== date && !loadError));
+  const reviewActive = reviewing && (mode === "open_play" || selection !== null);
+  const bookingDateLabel = formatDate(date, { weekday: "long", month: "long", day: "numeric" });
+  const hasFutureCourtHours = daySchedule.blocks.some((block) => block.kind === "court" && !isPastSlot(date, block.end - 1, now));
+  const privateStarts = scheduleHours(daySchedule.blocks).flatMap((hour) => {
+    if (isPastSlot(date, hour, now) || courtScheduleLabel(venue, date, hour, duration)) return [];
+    const total = calculateCourtTotal(venue, hour, duration, date);
+    return total === null ? [] : [{ hour, total }];
+  });
+  const availableCourts = courts.map((court) => ({
+    ...court,
+    times: privateStarts.filter(({ hour }) => isSlotAvailable(slots, court.id, hour, duration)),
+  })).filter(({ times }) => times.length > 0);
+  const noPrivateTimes = !loading && !loadError && availableCourts.length === 0;
+  const courtBookingBar = selection ? {
+    total: quoteLoading ? "Checking price…" : quote?.failed ? "Price unavailable" : bookingTotal === null ? "Price pending" : money(bookingTotal),
+    selection: `${courtName(venue.courts, selection.court)} · ${formatHour(selection.hour)}–${formatHour(selection.hour + duration)}`,
+    disabled: loading || Boolean(loadError) || isPastSlot(date, selection.hour, now),
+  } : null;
+  const bookingBar = reviewActive ? null : mode === "open_play" ? openBookingBar : courtBookingBar;
+
+  useEffect(() => {
+    if (mode === "court" && reviewing && !selection) {
+      focusStep.current = true;
+      setReviewing(false);
+    }
+  }, [mode, reviewing, selection]);
+
+  useEffect(() => {
+    if (!focusStep.current) return;
+    focusStep.current = false;
+    const marker = reviewActive ? "[data-booking-review-heading]" : "[data-booking-availability-heading]";
+    const target = layoutRef.current?.querySelector<HTMLElement>(marker);
+    target?.focus({ preventScroll: true });
+    (reviewActive ? target?.parentElement : layoutRef.current)?.scrollIntoView({ block: "start" });
+  }, [reviewActive, mode]);
 
   useEffect(() => {
     const interval = setInterval(() => setNow(new Date()), 30000);
@@ -176,7 +223,7 @@ export function BookingCalendar({
     let active = true;
     const client = createClient();
     async function refresh() {
-      setLoading(true);
+      setRefreshing(true);
       const [{ data, error: requestError }, scheduleResult] = await Promise.all(
         [
           client.rpc("get_availability", { p_date: date }),
@@ -186,7 +233,7 @@ export function BookingCalendar({
         ],
       );
       if (!active) return;
-      setLoading(false);
+      setRefreshing(false);
       if (requestError || scheduleResult.error) {
         setLoadError(
           "We couldn’t load live availability. Please try again before reserving.",
@@ -194,7 +241,7 @@ export function BookingCalendar({
         return;
       }
       setLoadError("");
-      setSlots(data || []);
+      setAvailability({ date, slots: data || [] });
       if (scheduleResult.data)
         setLiveSchedule({ date, schedule: scheduleResult.data as DaySchedule });
       const checkedVenue = scheduleResult.data
@@ -208,7 +255,9 @@ export function BookingCalendar({
         : initialVenue;
       setSelection((selected) =>
         selected &&
+        !isPastSlot(date, selected.hour) &&
         isSlotAvailable(data || [], selected.court, selected.hour, duration) &&
+        !courtScheduleLabel(checkedVenue, date, selected.hour, duration) &&
         calculateCourtTotal(checkedVenue, selected.hour, duration, date) !==
           null
           ? selected
@@ -237,20 +286,39 @@ export function BookingCalendar({
     setDate(value);
     setSelection(null);
     setSelectedSession(null);
+    setOpenBookingBar(null);
+    setReviewing(false);
+    setAccepted(false);
+    setLoadError("");
     setError("");
   }
   function selectSlot(court: number, hour: number) {
     setSelection({ court, hour });
+    setAccepted(false);
     setError("");
-    if (window.innerWidth < 850)
-      summaryRef.current?.scrollIntoView({
-        behavior: "smooth",
-        block: "start",
-      });
+  }
+  function changeStep(review: boolean) {
+    focusStep.current = true;
+    setReviewing(review);
+  }
+  function changeMode(next: typeof mode) {
+    if (mode === next) return;
+    setMode(next);
+    setReviewing(false);
+    setSelection(null);
+    setOpenBookingBar(null);
+    setAccepted(false);
+    setError("");
+  }
+  function viewOpenPlay(start: number) {
+    focusStep.current = true;
+    setSelectedSession(start);
+    changeMode("open_play");
   }
   function reserve(event: React.FormEvent) {
     event.preventDefault();
-    if (!selection || !accepted || !open || quoteLoading || quote?.failed || bookingTotal === null) return;
+    if (!reviewActive || !selection || !accepted || !open || loading || loadError || isPastSlot(date, selection.hour) ||
+      quoteLoading || quote?.failed || bookingTotal === null) return;
     setError("");
     startTransition(async () => {
       const result = await reserveCourt({
@@ -273,555 +341,216 @@ export function BookingCalendar({
   }
 
   return (
-    <div className="booking-layout">
-      <div className="booking-main">
-        {!open && (
-          <div className="notice">
-            <Info size={17} />
-            <span>
-              <strong>Reservations opening soon.</strong>{" "}
-              {preview
-                ? "This is a preview of the calendar. Our hours and rates will be announced before booking opens."
-                : "You can explore the schedule. Reservations will open when the venue is ready."}
-            </span>
-          </div>
-        )}
-        {(venue.schedule_config ||
-          venue.open_play_enabled ||
-          "schedule_config" in initialVenue) && (
-          <div
-            className="booking-mode-switch"
-            role="group"
-            aria-label="Reservation type"
-          >
-            <button
-              className={mode === "court" ? "active" : ""}
-              aria-pressed={mode === "court"}
-              onClick={() => {
-                setMode("court");
-                setSelection(null);
-              }}
-            >
-              Book a court
-            </button>
-            <button
-              className={mode === "open_play" ? "active" : ""}
-              aria-pressed={mode === "open_play"}
-              onClick={() => {
-                setMode("open_play");
-                setSelection(null);
-              }}
-            >
-              Open play
-            </button>
-          </div>
-        )}
-        <div className="calendar-toolbar">
-          <div>
-            <h2>{formatDate(date, { month: "long", year: "numeric" })}</h2>
-            <p>
-              {preview
-                ? "Example hours · not the final schedule"
-                : "Choose a date and an available time"}
-            </p>
-          </div>
-          <label className="field">
-            <span>Jump to date</span>
-            <input
-              aria-label="Booking date"
-              type="date"
-              value={date}
-              min={today}
-              max={addDays(today, 30)}
-              onChange={(event) => changeDate(event.target.value)}
-            />
-          </label>
-        </div>
-        <DateSlider today={today} date={date} onChange={changeDate} />
-        {daySchedule.override && (
-          <div className="notice schedule-period-notice">
-            <span>
-              <strong>{daySchedule.override.name}</strong> · Temporary schedule
-              through {formatDate(daySchedule.override.end_date)}. Regular hours
-              resume {formatDate(addDays(daySchedule.override.end_date, 1))}.
-            </span>
-          </div>
-        )}
-        {mode === "open_play" ? (
-          <OpenPlayBooking
-            venue={venue}
-            date={date}
-            ready={ready && openPlayReady}
-            signedIn={signedIn}
-            userName={userName}
-            selectedStart={selectedSession}
-            onSessionChange={setSelectedSession}
-          />
-        ) : (
-          <>
-            <div className="notice booking-court-rules">
-              <Info size={17} aria-hidden="true" />
-              <span>
-                Private bookings allow up to{" "}
-                <strong>
-                  {(selection
-                    ? daySchedule.blocks.find(
-                        (b) =>
-                          b.kind === "court" &&
-                          selection.hour >= b.start &&
-                          selection.hour < b.end,
-                      )?.capacity
-                    : null) ?? venue.private_court_capacity}{" "}
-                  players per court
-                </strong>
-                . Optional rental: {money(venue.equipment_rental_price)} per
-                session per set:{" "}
-                {equipmentPackageLabel(venue.equipment_ball_count)}.{" "}
-                <Link
-                  href="/court-rules"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="policy-link"
-                >
-                  Read court rules
-                </Link>
-                .
-              </span>
-            </div>
-            {openSessions.length > 0 && (
-              <div className="notice weekend-schedule-note">
-                <Info size={17} />
-                <span>
-                  {openSessions
-                    .map(
-                      (s) =>
-                        `${formatHour(s.start)}–${formatHour(s.end)} · ${money(s.rate)}/person`,
-                    )
-                    .join("; ")}
-                  .{" "}
-                  <button
-                    type="button"
-                    className="text-link"
-                    onClick={() => setMode("open_play")}
-                  >
-                    Get open-play passes <ArrowRight size={12} />
-                  </button>
-                </span>
+    <div className={styles.layout} ref={layoutRef}>
+      {!reviewActive && (
+        <>
+          <h1 className={styles.pageTitle}>Reserve a court.</h1>
+          <div className={styles.picker}>
+            {(venue.schedule_config || venue.open_play_enabled || "schedule_config" in initialVenue) && (
+              <div className="booking-mode-switch" role="group" aria-label="Reservation type">
+                <button type="button" className={mode === "court" ? "active" : ""}
+                  aria-pressed={mode === "court"} onClick={() => changeMode("court")}>
+                  Book a court
+                </button>
+                <button type="button" className={mode === "open_play" ? "active" : ""}
+                  aria-pressed={mode === "open_play"} onClick={() => changeMode("open_play")}>
+                  Open play
+                </button>
               </div>
             )}
-            <div className="calendar-toolbar">
-              <label className="field" style={{ width: 175 }}>
-                <span>How long are we playing?</span>
-                <select
-                  value={duration}
-                  onChange={(e) => {
-                    setDuration(Number(e.target.value));
-                    setSelection(null);
-                  }}
-                >
-                  {[1, 2, 3, 4].map((v) => (
-                    <option key={v} value={v}>
-                      {v} {v === 1 ? "hour" : "hours"}
-                    </option>
-                  ))}
-                </select>
+            <div className={styles.dateToolbar}>
+              <h2>{formatDate(date, { month: "long", year: "numeric" })}</h2>
+              <label className={styles.calendarPicker}>
+                <span><CalendarDays size={16} aria-hidden="true" /> Jump to date</span>
+                <input aria-label="Booking date" type="date" value={date}
+                  min={today} max={addDays(today, 30)} onChange={(event) => changeDate(event.target.value)} />
               </label>
-              <button
-                className="icon-button"
-                title="Refresh availability"
-                aria-label="Refresh availability"
-                disabled={loading || !ready}
-                onClick={() => setRevision((v) => v + 1)}
-              >
-                <RefreshCw size={16} />
-              </button>
             </div>
-            {loadError && (
-              <div className="error-message" role="alert">
-                {loadError}
-              </div>
-            )}
-            <div className="calendar-legend">
-              <span>
-                <i className="legend-dot" />
-                {open ? "Available" : "Preview slot"}
-              </span>
-              <span>
-                <i className="legend-dot unavailable" />
-                Unavailable
-              </span>
-              <span>
-                <i className="legend-dot selected" />
-                Your selection
-              </span>
-              {loading && <span>Updating…</span>}
-            </div>
-            {!courts.length && <div className="notice">No active courts are available. Please contact the venue.</div>}
-            <div id="booking-court-slots" tabIndex={-1} role="region" aria-label="Court availability time slots"
-              className="availability-grid dynamic-court-grid" aria-busy={loading} hidden={!courts.length}
-              style={{ "--court-columns": courts.length } as CSSProperties}>
-              <div className="availability-header booking-court-header">
-                <div>PHT / UTC+8</div>
-                {courts.map(({ id: court, name }) => (
-                  <div className="court-column-heading" key={court}>
-                    <div className="court-column-photo">
-                      <Image
-                        src={courtPhoto()}
-                        alt=""
-                        fill
-                        sizes="(max-width: 650px) 35vw, (max-width: 850px) 40vw, 30vw"
-                      />
-                      <span className="court-column-label">{name}</span>
-                    </div>
-                  </div>
-                ))}
-              </div>
-              {hours.slice(courtHours.start, courtHours.end).map((hour) => (
-                <div className="availability-row" key={hour}>
-                  <div className="time-label">{formatHour(hour)}</div>
-                  {openSessions.some((s) => hour >= s.start && hour < s.end)
-                    ? (() => {
-                        const session = openSessions.find(
-                          (s) => hour >= s.start && hour < s.end,
-                        )!;
-                        return (
-                          <div className="slot-cell open-play-grid-cell">
-                            <button
-                              type="button"
-                              className="open-play-grid-button"
-                              disabled={
-                                loading ||
-                                Boolean(loadError) ||
-                                isPastSlot(date, session.end, now)
-                              }
-                              aria-label={`Join open play, ${formatHour(session.start)} to ${formatHour(session.end)}`}
-                              onClick={() => {
-                                setSelectedSession(session.start);
-                                setMode("open_play");
-                              }}
-                            >
-                              Open play · Join session{" "}
-                              {(hour === session.start || hour === hours[courtHours.start]) && (
-                                <small>
-                                  {formatHour(session.start)}–
-                                  {formatHour(session.end)} ·{" "}
-                                  {money(session.rate)}/person
-                                </small>
-                              )}
-                            </button>
-                          </div>
-                        );
-                      })()
-                    : courts.map(({ id: court, name }) => {
-                        const past = isPastSlot(date, hour, now);
-                        const fits =
-                          calculateCourtTotal(venue, hour, duration, date) !==
-                          null;
-                        const available =
-                          fits && isSlotAvailable(slots, court, hour, duration);
-                        const selected =
-                          selection?.court === court && selection.hour === hour;
-                        const sessionLabel = courtScheduleLabel(
-                          venue,
-                          date,
-                          hour,
-                          duration,
-                        );
-                        const disabled =
-                          !available ||
-                          past ||
-                          loading ||
-                          Boolean(loadError) ||
-                          Boolean(sessionLabel);
-                        return (
-                          <div className="slot-cell" key={court}>
-                            <button
-                              type="button"
-                              className={`slot-button ${selected ? "active" : ""}`}
-                              disabled={disabled}
-                              aria-label={`${name}, ${formatHour(hour)}, ${sessionLabel || (past ? "past" : !fits ? "outside hours" : !available ? "unavailable" : "available")}`}
-                              aria-pressed={selected}
-                              onClick={() => selectSlot(court, hour)}
-                            >
-                              {sessionLabel ? (
-                                sessionLabel
-                              ) : selected ? (
-                                <>
-                                  <Check size={12} />
-                                  Selected
-                                </>
-                              ) : past ? (
-                                "Past"
-                              ) : !fits ? (
-                                "Outside hours"
-                              ) : !available ? (
-                                "Reserved"
-                              ) : open ? (
-                                "Available"
-                              ) : (
-                                "Preview"
-                              )}
-                            </button>
-                          </div>
-                        );
-                      })}
-                </div>
-              ))}
-              {!hours.length && (
-                <div className="empty-state">
-                  <h3>No sessions scheduled</h3>
-                  <p>The venue is closed on this date. Choose another date.</p>
-                </div>
-              )}
-            </div>
-            {courts.length > 0 && (
-              <TablePagination {...courtHours} label="Court availability time slot pages" anchorId="booking-court-slots" />
-            )}
-          </>
-        )}
-      </div>
-      <aside
-        className="panel booking-sidebar"
-        ref={summaryRef}
-        style={{ scrollMarginTop: 110 }}
-      >
-        <span className="eyebrow">YOUR NEXT GAME</span>
-        <h3 style={{ marginTop: 12 }}>Booking summary</h3>
-        <p>Good times start with a plan.</p>
-        {mode === "open_play" ? (
-          <div className="open-play-sidebar">
-            <CalendarDays size={38} />
-            <h3>
-              {selectedOpenSession
-                ? `${formatHour(selectedOpenSession.start)}–${formatHour(selectedOpenSession.end)}`
-                : "No session scheduled"}
-            </h3>
-            <p>
-              {formatDate(date, {
-                weekday: "long",
-                month: "short",
-                day: "numeric",
-              })}
-            </p>
-            {selectedOpenSession && (
-              <strong>
-                {money(selectedOpenSession.rate)} / person / session
-              </strong>
-            )}
-            {selectedOpenSession && (
-              <p>
-                One pass covers the session. Share the active courts and rotate
-                between games.
+            <DateSlider today={today} date={date} onChange={changeDate} />
+            {daySchedule.override && (
+              <p className={styles.scheduleNotice}>
+                <strong>{daySchedule.override.name}</strong> · Regular hours resume{" "}
+                {formatDate(addDays(daySchedule.override.end_date, 1), { month: "short", day: "numeric" })}.
               </p>
             )}
-            {selectedOpenSession && (
-              <p>{openPlayCapacityLabel(selectedOpenSession.capacity, courts.length)}.</p>
+            {!open && (
+              <p className={styles.scheduleNotice}><Info size={15} aria-hidden="true" /> Reservations opening soon. You can preview the schedule.</p>
             )}
           </div>
-        ) : !selection ? (
-          <div className="summary-placeholder">
-            <CalendarDays size={38} />
-            <p>
-              Choose a court and time
-              <br />
-              to see your booking here.
-            </p>
-          </div>
-        ) : (
-          <>
+        </>
+      )}
+      {mode === "open_play" ? (
+        <OpenPlayBooking venue={venue} date={date} ready={ready && openPlayReady}
+          signedIn={signedIn} userName={userName} selectedStart={selectedSession}
+          onSessionChange={setSelectedSession} initialPlayers={initialPlayers}
+          reviewing={reviewActive} onReviewChange={changeStep} onBookingBarChange={setOpenBookingBar} />
+      ) : reviewActive && selection ? (
+        <section className={styles.review} aria-label="Private court booking review">
+          <BookingReviewHeading onBack={() => changeStep(false)} disabled={pending} />
+          <div className={`panel ${styles.reviewPanel}`}>
             <dl className="summary-rows">
-              <div>
-                <dt>Court</dt>
-                <dd>{courtName(venue.courts, selection.court)}</dd>
-              </div>
-              <div>
-                <dt>Date</dt>
-                <dd>{formatDate(date, { month: "short", day: "numeric" })}</dd>
-              </div>
-              <div>
-                <dt>Time</dt>
-                <dd>
-                  {formatHour(selection.hour)} –{" "}
-                  {formatHour(selection.hour + duration)}
-                </dd>
-              </div>
-              <div>
-                <dt>Duration</dt>
-                <dd>
-                  {duration} {duration === 1 ? "hour" : "hours"}
-                </dd>
-              </div>
-              {getPriceBreakdown(venue, selection.hour, duration, date).map(
-                (part) => (
-                  <div key={part.start}>
-                    <dt>
-                      {formatHour(part.start)} – {formatHour(part.end)}
-                    </dt>
-                    <dd>
-                      {part.hours} {part.hours === 1 ? "hr" : "hrs"} ×{" "}
-                      {money(part.rate)}
-                    </dd>
-                  </div>
-                ),
-              )}
+              <div><dt>Court</dt><dd>{courtName(venue.courts, selection.court)}</dd></div>
+              <div><dt>Date</dt><dd>{bookingDateLabel}</dd></div>
+              <div><dt>Time</dt><dd>{formatHour(selection.hour)}–{formatHour(selection.hour + duration)}</dd></div>
+              <div><dt>Duration</dt><dd>{duration} {duration === 1 ? "hour" : "hours"}</dd></div>
+              {getPriceBreakdown(venue, selection.hour, duration, date).map((part) => (
+                <div key={part.start}>
+                  <dt>{formatHour(part.start)}–{formatHour(part.end)}</dt>
+                  <dd>{part.hours} {part.hours === 1 ? "hr" : "hrs"} × {money(part.rate)}</dd>
+                </div>
+              ))}
             </dl>
-            <EquipmentRental
-              price={venue.equipment_rental_price}
-              ballCount={venue.equipment_ball_count}
-              quantity={equipmentQuantity}
-              maxQuantity={equipmentLimit}
-              onChange={setEquipmentQuantity}
-              disabled={pending}
-            />
+            <p className="small-print">Up to {equipmentLimit} players per court.</p>
+            <EquipmentRental price={venue.equipment_rental_price} ballCount={venue.equipment_ball_count}
+              quantity={equipmentQuantity} maxQuantity={equipmentLimit} onChange={setEquipmentQuantity} disabled={pending} />
             <dl className="summary-rows equipment-cost-rows">
-              <div>
-                <dt>Court subtotal</dt>
-                <dd>{courtSubtotal === null ? "To be announced" : money(courtSubtotal)}</dd>
-              </div>
-              {memberDiscount > 0 && <div>
-                <dt>Membership discount</dt><dd>−{money(memberDiscount)}</dd>
-              </div>}
-              <div>
-                <dt>Equipment rental</dt>
-                <dd>
-                  {money(equipmentQuantity * venue.equipment_rental_price)}
-                </dd>
-              </div>
+              <div><dt>Court subtotal</dt><dd>{courtSubtotal === null ? "To be announced" : money(courtSubtotal)}</dd></div>
+              {memberDiscount > 0 && (
+                <div><dt>Membership discount</dt><dd>−{money(memberDiscount)}</dd></div>
+              )}
+              <div><dt>Equipment rental</dt><dd>{money(equipmentQuantity * venue.equipment_rental_price)}</dd></div>
             </dl>
             <div className="summary-total">
               <span>Booking total</span>
               <strong>{quoteLoading ? "Checking price…" : quote?.failed ? "Unavailable" : bookingTotal === null ? "To be announced" : money(bookingTotal)}</strong>
             </div>
-            {quote?.failed && <div className="error-message" role="alert">
-              Couldn’t check your member price. <button className="button button-small button-outline" type="button" onClick={() => setRevision((value) => value + 1)}>Retry</button>
-            </div>}
-            {!quoteLoading && !quote?.failed && bookingTotal !== null && <PaymentOptions
-              total={bookingTotal}
-              value={paymentOption}
-              onChange={setPaymentOption}
-              disabled={pending}
-            />}
-            {!open ? (
-              <div className="notice">
-                <Info size={16} />
-                <span>
-                  Booking will open once our rates, hours, and GCash details are
-                  ready.
-                </span>
+            {(quote?.failed || loadError) && (
+              <div className="error-message" role="alert">
+                {loadError || "Couldn’t check your member price."}{" "}
+                <button className="button button-small button-outline" type="button" onClick={() => setRevision((value) => value + 1)}>
+                  Retry
+                </button>
               </div>
+            )}
+            {!quoteLoading && !quote?.failed && bookingTotal !== null && (
+              <PaymentOptions total={bookingTotal} value={paymentOption} onChange={setPaymentOption} disabled={pending} />
+            )}
+            {!open ? (
+              <div className="notice"><Info size={16} aria-hidden="true" /> Booking will open once our rates, hours, and GCash details are ready.</div>
             ) : !signedIn ? (
-              <>
-                <Link
-                  className="button button-dark"
-                  href={`/login?next=${encodeURIComponent(`/book?court=${selection.court}&date=${date}`)}`}
-                >
-                  Sign in to reserve <ArrowRight size={16} />
-                </Link>
-                <p className="small-print">
-                  Availability is rechecked when you reserve.
-                </p>
-              </>
+              <Link className="button button-dark" href={`/login?next=${encodeURIComponent(
+                `/book?court=${selection.court}&date=${date}&start=${selection.hour}&duration=${duration}&review=1`,
+              )}`}>
+                Sign in to reserve <ArrowRight size={16} aria-hidden="true" />
+              </Link>
             ) : (
               <form onSubmit={reserve} className="form-stack">
-                <label className="field">
-                  <span>Full name</span>
-                  <input
-                    autoComplete="name"
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    required
-                    minLength={2}
-                    maxLength={100}
-                  />
-                </label>
-                <label className="field">
-                  <span>Mobile number</span>
-                  <input
-                    type="tel"
-                    autoComplete="tel"
-                    placeholder="09171234567"
-                    value={phone}
-                    onChange={(e) => setPhone(e.target.value)}
-                    required
-                  />
-                </label>
-                <label
-                  style={{
-                    display: "flex",
-                    gap: 9,
-                    fontSize: 14,
-                    lineHeight: 1.8,
-                  }}
-                >
-                  <input
-                    type="checkbox"
-                    required
-                    checked={accepted}
-                    onChange={(e) => setAccepted(e.target.checked)}
-                  />
+                <div className="field-grid">
+                  <label className="field">
+                    <span>Full name</span>
+                    <input autoComplete="name" value={name} onChange={(event) => setName(event.target.value)}
+                      required minLength={2} maxLength={100} />
+                  </label>
+                  <label className="field">
+                    <span>Mobile number</span>
+                    <input type="tel" autoComplete="tel" placeholder="09171234567" value={phone}
+                      onChange={(event) => setPhone(event.target.value)} required />
+                  </label>
+                </div>
+                <label className="open-play-agreement">
+                  <input type="checkbox" required checked={accepted} onChange={(event) => setAccepted(event.target.checked)} />
                   <span>
-                    I agree to the{" "}
-                    <a
-                      href="#booking-policy"
-                      style={{ textDecoration: "underline" }}
-                    >
-                      booking and cancellation policy
-                    </a>{" "}
-                    and the{" "}
-                    <Link
-                      href="/court-rules"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="policy-link"
-                    >
-                      court rules
-                    </Link>
-                    .
+                    I agree to the <a href="#booking-policy" className="policy-link">booking and cancellation policy</a> and the{" "}
+                    <Link href="/court-rules" target="_blank" rel="noopener noreferrer" className="policy-link">court rules</Link>.
                   </span>
                 </label>
-                {error && (
-                  <div className="error-message" role="alert">
-                    {error}
-                  </div>
-                )}
-                <button
-                  className="button button-dark"
-                  disabled={
-                    pending || loading || Boolean(loadError) || !accepted || quoteLoading || Boolean(quote?.failed) || bookingTotal === null
-                  }
-                >
-                  {pending ? "Reserving…" : "Reserve & view GCash QR"}
-                  <ArrowRight size={16} />
+                {error && <div className="error-message" role="alert">{error}</div>}
+                <button className="button button-dark" disabled={
+                  pending || loading || Boolean(loadError) || !accepted || isPastSlot(date, selection.hour, now) ||
+                  quoteLoading || Boolean(quote?.failed) || bookingTotal === null
+                }>
+                  {pending ? "Reserving…" : "Reserve & view GCash QR"} <ArrowRight size={16} aria-hidden="true" />
                 </button>
                 <p className="small-print">
-                  Your slot is held for {venue.hold_minutes} minutes. Submit
-                  your GCash reference before the deadline. Staff confirms after
-                  checking payment.
+                  Your slot is held for {venue.hold_minutes} minutes. Submit your GCash reference before the deadline.
+                  Staff confirms after checking payment.
                 </p>
               </form>
             )}
-          </>
-        )}
-        <details style={{ marginTop: 23 }} id="booking-policy">
-          <summary style={{ fontSize: 14, color: "var(--muted)" }}>
-            Booking & cancellation policy
-          </summary>
-          <p className="small-print">{venue.cancellation_policy}</p>
-          <Link
-            href="/court-rules"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="text-link policy-link"
-          >
-            Read the full court rules
-          </Link>
-          <p className="small-print">
-            Unpaid holds expire after {venue.hold_minutes} minutes. Submitted
-            payments stay pending for staff verification. Contact the venue if
-            you paid after your hold expired.
-          </p>
-        </details>
-      </aside>
+            <BookingPolicy venue={venue} id="booking-policy" />
+          </div>
+        </section>
+      ) : (
+        <section className={styles.availability} aria-labelledby="court-availability">
+          <div className={styles.availabilityToolbar}>
+            <div className={styles.sectionHeading}>
+              <h2 id="court-availability" data-booking-availability-heading tabIndex={-1}>Availability</h2>
+              <span>Philippine time</span>
+            </div>
+            {(hasFutureCourtHours || loadError) && (
+              <div className={styles.durationToolbar}>
+                {hasFutureCourtHours && (
+                  <label className="field">
+                    <span>Duration</span>
+                    <select value={duration} onChange={(event) => {
+                      setDuration(Number(event.target.value));
+                      setSelection(null);
+                      setAccepted(false);
+                    }}>
+                      {[1, 2, 3, 4].map((hours) => (
+                        <option key={hours} value={hours}>{hours} {hours === 1 ? "hour" : "hours"}</option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+                <button type="button" className="icon-button" title="Refresh availability" aria-label="Refresh availability"
+                  disabled={loading || !ready} onClick={() => setRevision((value) => value + 1)}>
+                  <RefreshCw size={16} aria-hidden="true" />
+                </button>
+              </div>
+            )}
+          </div>
+          {loadError && <div className="error-message" role="alert">{loadError}</div>}
+          {loading && <p className={styles.availabilityStatus} role="status">Checking availability…</p>}
+          {!courts.length && <p className={styles.availabilityStatus}>No active courts are available. Please contact the venue.</p>}
+          {!loadError && availableCourts.length > 0 && (!loading || availability?.date === date) && (
+            <div className={styles.courtCards} aria-busy={loading}>
+              {availableCourts.map(({ id, name, times }) => (
+                <div className={styles.sessionCard} key={id} role="group" aria-label={`${name} available times for ${bookingDateLabel}`}>
+                  <h3>{name}</h3>
+                  <div className={styles.timeChoices}>
+                    {times.map(({ hour, total }) => (
+                      <button key={hour} type="button" className="slot-button" disabled={loading}
+                        aria-pressed={selection?.court === id && selection.hour === hour}
+                        onClick={() => selectSlot(id, hour)}>
+                        <strong>{formatHour(hour)}</strong>
+                        <small>{money(total)}</small>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+          {courts.length > 0 && noPrivateTimes && openSessions.length === 0 && (
+            <div className={styles.sessionCard}>
+              <h3>No private court times</h3>
+              <p>Choose another date{hasFutureCourtHours ? " or try a shorter duration" : ""}.</p>
+            </div>
+          )}
+          {openSessions.length > 0 && (
+            <div className={`${styles.sessionCard} ${styles.openAlternative}`}>
+              <h3>{noPrivateTimes ? "No private court times" : "Open play"}</h3>
+              {openSessions.map((session) => {
+                const ended = isPastSlot(date, session.end, now);
+                return <div key={session.id} className={styles.sessionAlternativeRow}>
+                  <div>
+                    {noPrivateTimes && <p>Open play</p>}
+                    <strong>{formatHour(session.start)}–{formatHour(session.end)}</strong>
+                    <p>{money(session.rate)} / person{ended ? " · Ended" : ""}</p>
+                  </div>
+                  {!ended && (
+                    <button type="button" className="button button-dark" onClick={() => viewOpenPlay(session.start)}>
+                      View open play <ArrowRight size={15} aria-hidden="true" />
+                    </button>
+                  )}
+                </div>;
+              })}
+            </div>
+          )}
+        </section>
+      )}
+      <BookingBar details={bookingBar} onContinue={() => changeStep(true)} />
     </div>
   );
 }

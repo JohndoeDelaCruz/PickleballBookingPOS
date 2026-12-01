@@ -1,0 +1,388 @@
+.layout {
+  padding-block: clamp(18px, 3vw, 40px) 16px;
+}
+
+.pageTitle,
+.reviewTitle {
+  font-size: clamp(39px, 7vw, 60px);
+  line-height: 1;
+  margin: 0 0 14px;
+  text-transform: uppercase;
+}
+
+.picker :global(.booking-mode-switch) {
+  width: min(100%, 400px);
+  margin-top: 0;
+}
+
+.picker :global(.date-slider) {
+  margin: 8px 0;
+}
+
+.picker :global(.date-button) {
+  min-height: 54px;
+  padding-block: 7px;
+  gap: 2px;
+}
+
+.picker :global(.date-button > span) {
+  font-size: 12px;
+}
+
+.dateToolbar,
+.availabilityToolbar,
+.sectionHeading,
+.durationToolbar,
+.sessionControls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+
+.dateToolbar {
+  margin-top: 12px;
+}
+
+.dateToolbar h2,
+.sectionHeading h2 {
+  margin: 0;
+  font: 700 clamp(16px, 2.4vw, 19px)/1.4 var(--font-body), sans-serif;
+}
+
+.calendarPicker {
+  display: inline-flex;
+  position: relative;
+  align-items: center;
+  min-height: 44px;
+  padding-inline: 9px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  color: var(--green);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.calendarPicker span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.calendarPicker input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+  font-size: 16px;
+  cursor: pointer;
+}
+
+.calendarPicker input::-webkit-calendar-picker-indicator {
+  position: absolute;
+  inset: 0;
+  width: auto;
+  height: auto;
+  cursor: pointer;
+}
+
+.calendarPicker:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.scheduleNotice,
+.availabilityStatus,
+.sectionHeading > span {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.scheduleNotice,
+.availabilityStatus {
+  margin: 4px 0 0;
+}
+
+.scheduleNotice svg {
+  display: inline-block;
+  vertical-align: -.18em;
+  margin-inline-end: 3px;
+}
+
+.availability {
+  display: grid;
+  gap: 10px;
+  margin-top: 20px;
+}
+
+.durationToolbar > :global(.field),
+.sessionControls .playersField {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+}
+
+.durationToolbar select,
+.playersField input {
+  min-height: 44px;
+  padding: 5px 9px;
+  font-size: 16px;
+}
+
+.durationToolbar button {
+  width: 44px;
+  height: 44px;
+}
+
+.courtCards,
+.openSessions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+  gap: 12px;
+  align-items: start;
+}
+
+.sessionCard,
+.openSessions button {
+  min-width: 0;
+  padding: clamp(12px, 2vw, 16px);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: #fffefa;
+  overflow-wrap: anywhere;
+}
+
+.sessionCard h3 {
+  margin: 0 0 9px;
+  font-size: 16px;
+}
+
+.sessionCard p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.timeChoices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 72px), 1fr));
+  gap: 6px;
+}
+
+.timeChoices button {
+  display: grid;
+  align-content: center;
+  gap: 2px;
+  min-height: 44px;
+  padding: 5px 2px;
+  font-size: 13px;
+  line-height: 1.2;
+  text-align: center;
+}
+
+.timeChoices button[aria-pressed="true"]:enabled {
+  background: var(--ink);
+  color: var(--cream);
+  border-color: var(--ink);
+}
+
+.timeChoices small,
+.openSessions small {
+  font-size: 12px;
+}
+
+.openAlternative {
+  background: #f8ede5;
+}
+
+.sessionAlternativeRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  padding-top: 9px;
+  border-top: 1px solid var(--line);
+  font-size: 14px;
+}
+
+.sessionAlternativeRow + .sessionAlternativeRow {
+  margin-top: 9px;
+}
+
+.sessionAlternativeRow button,
+.sessionControls button {
+  min-height: 44px;
+  padding: 7px 12px;
+  gap: 6px;
+  font-size: 14px;
+}
+
+.sessionControls button {
+  min-inline-size: 9rem;
+}
+
+.sessionControls button[aria-pressed="true"] {
+  border-color: var(--green);
+  background: #f8ede5;
+}
+
+.openSessions button {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  text-align: left;
+  color: var(--ink);
+  gap: 4px 10px;
+}
+
+.openSessions button[aria-pressed="true"] {
+  border-color: var(--green);
+  background: #f8ede5;
+}
+
+.openSessions small {
+  grid-column: 1 / -1;
+  color: var(--muted);
+}
+
+.playersField input {
+  width: 76px;
+}
+
+.bookingBarDock {
+  position: sticky;
+  bottom: max(12px, env(safe-area-inset-bottom, 0px));
+  z-index: 12;
+  display: grid;
+  align-items: end;
+  width: min(100%, 680px);
+  block-size: 4.875rem;
+  margin: 10px auto 0;
+  pointer-events: none;
+}
+
+.bookingBar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fffefa;
+  box-shadow: 0 -5px 24px #2525201f;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(5px);
+  transition: opacity 220ms ease, transform 220ms ease, visibility 0ms linear 220ms;
+}
+
+.bookingBar[data-visible="true"] {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+  pointer-events: auto;
+  transition-delay: 0ms;
+}
+
+.bookingBar strong {
+  display: block;
+  font-size: 18px;
+  line-height: 1.2;
+}
+
+.bookingBar small {
+  display: -webkit-box;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.bookingBar button {
+  min-height: 44px;
+  padding: 8px 12px;
+  gap: 6px;
+  font-size: 14px;
+}
+
+.review {
+  width: min(100%, 650px);
+  margin-inline: auto;
+}
+
+.reviewPanel > :global(.button) {
+  width: 100%;
+}
+
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  margin-bottom: 7px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--green);
+  font-weight: 600;
+}
+
+.policy {
+  margin-top: 23px;
+  scroll-margin-top: 12px;
+}
+
+.policy summary {
+  min-height: 44px;
+  padding-block: 10px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 14px;
+  cursor: pointer;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bookingBar {
+    transform: none;
+    transition: none;
+  }
+}
+
+@media (max-width: 650px) {
+  .pageTitle,
+  .reviewTitle {
+    font-size: clamp(38px, 10vw, 52px);
+  }
+
+  .availability {
+    margin-top: 14px;
+  }
+
+  .availabilityToolbar .sectionHeading {
+    width: 100%;
+  }
+
+  .availabilityToolbar .durationToolbar {
+    width: 100%;
+  }
+
+  .picker :global(.date-slider) {
+    gap: 6px;
+  }
+
+  .review .reviewPanel {
+    padding: 0;
+    border: 0;
+    background: transparent;
+  }
+
+  .reviewPanel :global(.field input) {
+    font-size: 16px;
+  }
+}

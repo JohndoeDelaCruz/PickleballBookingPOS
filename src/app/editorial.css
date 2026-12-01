@@ -10,7 +10,7 @@
 }
 .editorial-counter {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 380px);
+  grid-template-columns: minmax(180px, 1fr) minmax(0, 2.4fr);
   align-items: center;
   gap: 28px;
   padding-block: clamp(32px, 6vw, 72px);
@@ -20,7 +20,7 @@
   line-height: 1.15;
   margin: 0 0 18px;
 }
-@media (max-width: 650px) {
+@media (max-width: 850px) {
   .editorial-counter {
     grid-template-columns: minmax(0, 1fr);
     gap: 12px;
@@ -421,6 +421,30 @@ textarea::placeholder {
   padding: 12px clamp(12px, 2vw, 22px);
   min-height: 44px;
 }
+.public-schedule-today {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--line);
+}
+.public-schedule-today li {
+  display: grid;
+  grid-template-columns: 1fr 1.5fr 1fr;
+  align-items: center;
+  gap: 8px 16px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: clamp(13px, 1.6vw, 16px);
+}
+.public-schedule-today li:last-child {
+  border-bottom: 0;
+}
+.public-schedule-today li > :last-child {
+  text-align: end;
+}
+.public-schedule-today small {
+  color: var(--muted);
+}
 .public-schedule-rows {
   scroll-margin-top: 12px;
 }
@@ -483,6 +507,13 @@ textarea::placeholder {
 @media (max-width: 400px) {
   .public-schedule-link {
     width: 100%;
+  }
+  .public-schedule-today li {
+    grid-template-columns: 1fr auto;
+    gap: 4px 10px;
+  }
+  .public-schedule-today li > :last-child {
+    grid-column: 2;
   }
   .public-schedule-table {
     table-layout: fixed;
@@ -1275,73 +1306,9 @@ textarea::placeholder {
 }
 .reservation-page {
   padding: 0 3.4% 65px;
-  max-width: 1600px;
+  max-width: 1100px;
   width: 100%;
   margin-inline: auto;
-}
-.reservation-page-heading {
-  padding: 40px 0 36px;
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 20px;
-  align-items: end;
-  border-bottom: 1px solid var(--line);
-  margin-bottom: 30px;
-}
-.reservation-page-heading > .editorial-label {
-  grid-column: 1/-1;
-  font-size: 12px;
-  color: #626257;
-}
-.reservation-page-heading h1 {
-  font:
-    400 clamp(35px, 4.4vw, 65px)/1.06 var(--font-display),
-    sans-serif;
-  letter-spacing: -2.4px;
-  margin: 0;
-}
-.reservation-page-heading h1 em {
-  font:
-    italic 400 1.2em/1 var(--font-serif),
-    Georgia,
-    serif;
-}
-.reservation-page-heading > p {
-  margin: 0;
-  font-size: 16px;
-  color: #626257;
-  line-height: 1.9;
-  max-width: 350px;
-  justify-self: end;
-}
-.reservation-workspace .booking-layout {
-  gap: 30px;
-  grid-template-columns: minmax(0, 1fr) 330px;
-}
-.reservation-workspace .booking-sidebar {
-  border: 1px solid var(--line);
-  border-radius: 0;
-  background: #e8e6dd;
-  box-shadow: none;
-  padding: 26px;
-}
-.reservation-workspace .booking-sidebar h3 {
-  font: 600 20px/1.2 var(--font-body);
-  letter-spacing: -0.6px;
-}
-.reservation-workspace .booking-sidebar .eyebrow {
-  font-size: 12px;
-  letter-spacing: 1.5px;
-}
-.reservation-workspace .booking-sidebar > p {
-  font-size: 14px;
-}
-.reservation-workspace .calendar-toolbar h2 {
-  font: 600 22px/1.3 var(--font-body);
-  letter-spacing: -0.8px;
-}
-.reservation-workspace .calendar-toolbar p {
-  font-size: 14px;
 }
 .reservation-workspace .notice {
   background: #e8e6dd;
@@ -1353,16 +1320,6 @@ textarea::placeholder {
 .reservation-workspace .notice strong {
   color: var(--ink);
 }
-.reservation-workspace .booking-court-header {
-  background: #e5e2d7;
-}
-.reservation-workspace .availability-grid {
-  border-color: var(--line);
-  border-radius: 0;
-}
-.reservation-workspace .slot-cell {
-  background: #eeece3;
-}
 .reservation-workspace .slot-button {
   border-radius: 0;
   background: #f9f8f3;
@@ -1370,25 +1327,9 @@ textarea::placeholder {
   border-color: #d9d6c7;
   font-size: 14px;
 }
-.reservation-workspace .slot-button:hover:not(:disabled) {
+.reservation-workspace .slot-button:hover:enabled:not([aria-pressed="true"]) {
   border-color: #b4a58f;
   background: #f0e2d4;
-}
-.reservation-workspace .slot-button.active {
-  background: var(--ink);
-  color: var(--cream);
-  border-color: var(--ink);
-}
-.reservation-workspace .open-play-grid-button {
-  background: #f3dfce;
-  color: #8c5e3d;
-  border-color: #d9bca2;
-  border-radius: 0;
-}
-.reservation-workspace .time-label {
-  font-size: 14px;
-  background: #e8e5db;
-  color: #626257;
 }
 .reservation-workspace .booking-mode-switch {
   border-radius: 0;
@@ -1426,9 +1367,6 @@ textarea::placeholder {
 .reservation-workspace .summary-rows {
   font-size: 14px;
 }
-.reservation-workspace .court-column-photo {
-  border-radius: 0;
-}
 .reservation-preview-note {
   display: flex;
   align-items: center;
@@ -1437,7 +1375,7 @@ textarea::placeholder {
   padding: 16px 18px;
   border-left: 2px solid var(--accent);
   background: #e8e5da;
-  margin-bottom: 25px;
+  margin-top: 18px;
   font-size: 14px;
   line-height: 1.8;
 }
@@ -1827,13 +1765,6 @@ html:has(.player-entry) {
   .journal-image {
     height: 315px;
   }
-  .reservation-workspace .booking-layout {
-    grid-template-columns: minmax(0, 1fr) 290px;
-    gap: 20px;
-  }
-  .reservation-workspace .booking-sidebar {
-    padding: 20px;
-  }
   .club-footer-upper {
     grid-template-columns: 1.2fr 1fr 0.7fr;
   }
@@ -1967,19 +1898,6 @@ html:has(.player-entry) {
   }
   .finish-information p {
     font-size: 22px;
-  }
-  .reservation-workspace .booking-layout {
-    grid-template-columns: 1fr;
-  }
-  .reservation-workspace .booking-sidebar {
-    margin-top: 5px;
-    position: static;
-  }
-  .reservation-page-heading h1 {
-    font-size: 43px;
-  }
-  .reservation-page-heading > p {
-    font-size: 16px;
   }
   .reservation-preview-note {
     font-size: 14px;
@@ -2340,24 +2258,6 @@ html:has(.player-entry) {
   .reservation-page {
     padding: 0 20px 40px;
   }
-  .reservation-page-heading {
-    grid-template-columns: 1fr;
-    padding: 28px 0 25px;
-    gap: 19px;
-    margin-bottom: 22px;
-  }
-  .reservation-page-heading > .editorial-label {
-    font-size: 12px;
-  }
-  .reservation-page-heading h1 {
-    font-size: 38px;
-    letter-spacing: -1.8px;
-  }
-  .reservation-page-heading > p {
-    justify-self: start;
-    max-width: 310px;
-    font-size: 16px;
-  }
   .reservation-preview-note {
     display: block;
     padding: 14px;
@@ -2369,16 +2269,6 @@ html:has(.player-entry) {
     white-space: normal;
     font-size: 14px;
   }
-  .reservation-workspace .booking-sidebar {
-    padding: 22px;
-  }
-  .reservation-workspace .calendar-toolbar {
-    gap: 12px;
-    flex-wrap: wrap;
-  }
-  .reservation-workspace .calendar-toolbar h2 {
-    font-size: 20px;
-  }
   .reservation-workspace .notice {
     font-size: 14px;
     line-height: 1.8;
@@ -2387,9 +2277,6 @@ html:has(.player-entry) {
   .reservation-workspace select,
   .reservation-workspace textarea {
     font-size: 16px;
-  }
-  .reservation-workspace .court-column-photo {
-    height: 65px;
   }
 }
 @media (max-width: 360px) {

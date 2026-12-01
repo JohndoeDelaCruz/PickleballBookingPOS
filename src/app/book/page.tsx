@@ -2,7 +2,13 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { getSession, getVenue } from "@/lib/data";
 import { BookingCalendar } from "@/components/booking-calendar";
-export const metadata: Metadata = { title: "Make time for a game" };
+
+export const metadata: Metadata = { title: "Reserve a court" };
+
+function readInteger(value: unknown) {
+  return typeof value === "string" && /^\d+$/.test(value) ? Number(value) : undefined;
+}
+
 export default async function BookPage({
   searchParams,
 }: {
@@ -11,6 +17,10 @@ export default async function BookPage({
     date?: string;
     play?: string;
     session?: string;
+    start?: string;
+    duration?: string;
+    players?: string;
+    review?: string;
   }>;
 }) {
   const [{ venue, ready, openPlayReady }, { user }, params] = await Promise.all(
@@ -18,19 +28,6 @@ export default async function BookPage({
   );
   return (
     <main id="main" className="reservation-page">
-      <div className="reservation-page-heading">
-        <span className="editorial-label">RALLY CLUB / COURT RESERVATIONS</span>
-        <h1>
-          Make time
-          <br />
-          for a <em>good game.</em>
-        </h1>
-        <p>
-          Pick a day. Find your people. Reserve your session with a 50%
-          reservation fee or full GCash payment. All times are in Philippine
-          Time.
-        </p>
-      </div>
       {!ready && (
         <div className="reservation-preview-note">
           <span>
@@ -49,11 +46,12 @@ export default async function BookPage({
           signedIn={Boolean(user)}
           userName={user?.user_metadata?.full_name || ""}
           initialDate={params.date}
-          initialSession={
-            params.session !== undefined && /^\d+$/.test(params.session)
-              ? Number(params.session)
-              : undefined
-          }
+          initialSession={readInteger(params.session)}
+          initialCourt={readInteger(params.court)}
+          initialHour={readInteger(params.start)}
+          initialDuration={readInteger(params.duration)}
+          initialPlayers={readInteger(params.players)}
+          initialReview={Boolean(user) && params.review === "1"}
         />
       </div>
     </main>

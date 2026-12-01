@@ -44,6 +44,16 @@ If the Data API does not automatically expose new tables, explicitly expose the 
 
 Cloudflare Turnstile is optional configuration for this new project. It does not reuse Ascent's widget. To enable it, set this project's public `NEXT_PUBLIC_TURNSTILE_SITE_KEY`, put the matching secret directly in Supabase Auth's CAPTCHA settings, and redeploy. The app sends tokens only when configured; Supabase enforces enabled CAPTCHA independently. Configure SMTP for public email delivery.
 
+## Signup email confirmation
+
+After deploying `/auth/confirm`, set the Supabase Auth Site URL to this venue’s deployed origin. In **Authentication → Email Templates → Confirm sign up**, point the confirmation link to the new page. [Supabase email templates](https://supabase.com/docs/guides/auth/auth-email-templates)
+
+```html
+<a href="{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&amp;redirect_to={{ urlquery .RedirectTo }}">Confirm your email</a>
+```
+
+**Confirm and continue** signs the player into the browser that opened the email and returns them to their selected booking when applicable. Keep the existing callback allow-list entries for password recovery and earlier signup links.
+
 ## Payment and accounting behavior
 
 - Online bookings use manual GCash. Customers choose full payment or a 50% reservation fee, pay the displayed QR, and submit a reference. The booking stays under review until staff checks the actual incoming payment.
@@ -74,10 +84,12 @@ Court rows include a Delete action with confirmation for unused courts. Booking 
 ## Supabase upgrade — existing database
 
 1. Confirm the database is the client's PickleballPOS project. If court management is installed and court deletion is pending, start with `202611070015_court_deletion.sql`.
-2. Apply `202611080000_pos_compatibility.sql`, then the files beginning with `202611090016_paddle_stack.sql` through `202611190048_save_membership_discounts_together.sql` in filename order. The repository intentionally skips 040. An existing database at 041 needs only the seven files from `202611170042_staff_notifications.sql` through 048.
+2. Apply pending migrations in filename order. From migration 015, start with `202611080000_pos_compatibility.sql` and continue from `202611090016_paddle_stack.sql` through `202611270049_account_deletion.sql`. The repository intentionally skips 040. An existing database at 048 needs only migration 049.
 3. Deploy the matching app version. Verify cashier shifts and assignments, booking payment review, Paddle Stack, and the finance workbooks in the workspace. Enter and publish this venue’s membership prices and benefits from Venue settings. Enable and configure court discounts there if the venue offers them.
 
 The compatibility migration preserves existing sale numbers and keeps past payments in the ledger. It also makes cashier booking lookups use a restricted database function. The newer migrations add expenses, account roles and cashier assignments, open-play scoring and rotation, membership billing and booking discounts, and inventory photos.
+
+Migration 049 enables deletion from **Account settings** and from **Access** for authorized staff. A user with an open register shift must close it first. Deleting an account removes sign-in access and releases outstanding pickup holds. Booking, membership, and payment records are retained.
 
 ## Checks
 
