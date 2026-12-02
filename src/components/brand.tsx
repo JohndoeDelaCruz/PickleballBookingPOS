@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { getVenueInitial } from "@/lib/venue-brand";
 
 export function Brand({
   venueName = "rally",
@@ -9,9 +10,7 @@ export function Brand({
   light?: boolean;
   compact?: boolean;
 }) {
-  const firstLetter = venueName.match(/\p{L}\p{M}*/u)?.[0] ?? "R";
-  const uppercase = firstLetter.toUpperCase();
-  const initial = /^\p{L}\p{M}*$/u.test(uppercase) ? uppercase : firstLetter;
+  const initial = getVenueInitial(venueName);
 
   return (
     <Link

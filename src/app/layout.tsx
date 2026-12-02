@@ -3,6 +3,7 @@ import { Archivo_Black, Manrope, DM_Serif_Display } from "next/font/google";
 import { Header } from "@/components/header";
 import { Footer } from "@/components/footer";
 import { getSession, getVenueName } from "@/lib/data";
+import { getVenueInitial } from "@/lib/venue-brand";
 import "lenis/dist/lenis.css";
 import "./globals.css";
 import "./console.css";
@@ -29,6 +30,8 @@ const serif = DM_Serif_Display({
 });
 export async function generateMetadata(): Promise<Metadata> {
   const venueName = await getVenueName();
+  const initial = getVenueInitial(venueName);
+  const icon = initial === "R" ? "/icon.svg" : `/venue-icon.svg?initial=${encodeURIComponent(initial)}`;
   return {
     title: {
       default: `${venueName}`,
@@ -36,7 +39,7 @@ export async function generateMetadata(): Promise<Metadata> {
     },
     description:
       "Less screen time. More court time. Find your next pickleball game, reserve a court, and make a little time for good company.",
-    icons: { icon: "/icon.svg" },
+    icons: { icon: { url: icon, type: "image/svg+xml", sizes: "any" } },
   };
 }
 export default async function RootLayout({
