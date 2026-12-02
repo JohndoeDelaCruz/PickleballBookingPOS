@@ -29,6 +29,11 @@ export const getVenueSettings = cache(async () => {
   }
 });
 
+export async function getVenueName() {
+  const settings = await getVenueSettings();
+  return settings?.name?.trim() || defaultVenue.name;
+}
+
 export const getMembershipPlans = cache(async (): Promise<MembershipPlan[]> => {
   const fallback: MembershipPlan[] = membershipPlanIds.map((id) => ({
     id, details: emptyMembershipDetails(id), revision: null, published: false, courtDiscount: null,

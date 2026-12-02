@@ -22,6 +22,7 @@ const mobileQuery = "(max-width: 650px)";
 
 export function ManagementSidebar({
   children,
+  venueName,
   mobileOpen,
   onMobileClose,
   role,
@@ -29,6 +30,7 @@ export function ManagementSidebar({
   onReset,
 }: {
   children: ReactNode;
+  venueName?: string;
   mobileOpen: boolean;
   onMobileClose: () => void;
   role?: WorkspaceRole;
@@ -130,7 +132,7 @@ export function ManagementSidebar({
         aria-label="Management sidebar"
       >
         <div className="management-sidebar-heading">
-          <Brand compact />
+          <Brand venueName={venueName} compact />
           <button
             type="button"
             className="management-collapse-toggle"

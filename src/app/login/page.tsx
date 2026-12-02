@@ -3,9 +3,8 @@ import Image from "next/image";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AuthForm } from "@/components/auth-form";
-import { getSession, getVenueSettings } from "@/lib/data";
+import { getSession, getVenueName } from "@/lib/data";
 import { authRedirect } from "@/lib/redirect";
-import { defaultVenue } from "@/lib/types";
 
 export const metadata: Metadata = { title: "Your account" };
 
@@ -20,13 +19,12 @@ export default async function LoginPage({
 }) {
   const params = await searchParams;
   const recovery = params.recovery === "true";
-  const [{ user, staff }, settings] = await Promise.all([
+  const [{ user, staff }, venueName] = await Promise.all([
     getSession(),
-    getVenueSettings(),
+    getVenueName(),
   ]);
   if (user && !recovery && !params.error)
     redirect(authRedirect(params.next, staff));
-  const venueName = settings?.name?.trim() || defaultVenue.name;
   const wordmark = (
     <Link href="/" aria-label={`${venueName} home`} className="club-wordmark" title={venueName}>
       <span className="club-wordmark-name">

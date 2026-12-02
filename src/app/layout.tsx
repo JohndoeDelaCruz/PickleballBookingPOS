@@ -2,8 +2,7 @@ import type { Metadata } from "next";
 import { Archivo_Black, Manrope, DM_Serif_Display } from "next/font/google";
 import { Header } from "@/components/header";
 import { Footer } from "@/components/footer";
-import { getSession, getVenueSettings } from "@/lib/data";
-import { defaultVenue } from "@/lib/types";
+import { getSession, getVenueName } from "@/lib/data";
 import "lenis/dist/lenis.css";
 import "./globals.css";
 import "./console.css";
@@ -28,11 +27,6 @@ const serif = DM_Serif_Display({
   variable: "--font-serif",
   display: "swap",
 });
-async function getVenueName() {
-  const settings = await getVenueSettings();
-  return settings?.name?.trim() || defaultVenue.name;
-}
-
 export async function generateMetadata(): Promise<Metadata> {
   const venueName = await getVenueName();
   return {

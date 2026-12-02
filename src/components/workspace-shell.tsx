@@ -10,8 +10,8 @@ import { workspaceTab, type WorkspaceTab } from "@/lib/workspace";
 import { CashierAccessCheck } from "./cashier-access-check";
 import type { WorkspaceRole } from "@/lib/session-access";
 
-export function WorkspaceShell({ children, role, roleLoading = false, courtCount, totalCourtCount }: {
-  children: ReactNode; role?: WorkspaceRole; roleLoading?: boolean; courtCount?: number; totalCourtCount?: number;
+export function WorkspaceShell({ children, venueName, role, roleLoading = false, courtCount, totalCourtCount }: {
+  children: ReactNode; venueName: string; role?: WorkspaceRole; roleLoading?: boolean; courtCount?: number; totalCourtCount?: number;
 }) {
   const [mobile, setMobile] = useState(false);
   const [pendingCount, setPendingCount] = useState(0);
@@ -32,7 +32,7 @@ export function WorkspaceShell({ children, role, roleLoading = false, courtCount
     <WorkspaceContext.Provider value={context}>
     <main id="main" className="club-app workspace-app">
       {role === "cashier" && <CashierAccessCheck />}
-      <ManagementSidebar mobileOpen={mobile} onMobileClose={() => setMobile(false)} role={role}>
+      <ManagementSidebar venueName={venueName} mobileOpen={mobile} onMobileClose={() => setMobile(false)} role={role}>
         <WorkspaceNavigation manager={!roleLoading && role !== "cashier"} onNavigate={() => setMobile(false)}
           canManageAccess={role === "owner" || role === "manager"}
           activeTab={consolePage ? tab : undefined} onSelect={consolePage ? selectTab : undefined} pendingCount={pendingCount} />
