@@ -229,6 +229,100 @@
   margin-inline: auto;
 }
 
+.lineupModal {
+  width: min(640px, calc(100% - 28px));
+}
+
+.lineupColumns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-block: 14px;
+}
+
+.lineupGroup,
+.lineupDrop {
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 10px;
+}
+
+.lineupDrop {
+  border-style: dashed;
+  background: #f2f5eb;
+}
+
+.lineupDrop[data-dragging] {
+  border-color: #57794a;
+  background: #e6efda;
+}
+
+.lineupColumns h3 {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  margin: 0 0 8px;
+  font-size: 0.9rem;
+}
+
+.lineupColumns p {
+  margin: 0;
+  font-size: 0.875rem;
+}
+
+.lineupList {
+  display: grid;
+  gap: 4px;
+  max-height: 270px;
+  overflow: auto;
+  margin: 0;
+  padding: 3px;
+  list-style: none;
+}
+
+.lineupList:empty {
+  display: none;
+}
+
+.lineupPlayer {
+  display: flex;
+  width: 100%;
+  min-height: 44px;
+  align-items: center;
+  gap: 6px;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: #fff;
+  text-align: start;
+  font-size: 0.875rem;
+}
+
+.lineupPlayer > span {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+
+.lineupPlayer > svg {
+  flex-shrink: 0;
+}
+
+.lineupPlayer[draggable="true"] {
+  cursor: grab;
+}
+
+.lineupPlayer:focus-visible {
+  outline-offset: 0;
+}
+
+.lineupActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
 @media (max-width: 900px) {
   .checkIn {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -238,5 +332,13 @@
 @media (max-width: 520px) {
   .checkIn {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .lineupColumns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .lineupList {
+    max-height: 178px;
   }
 }

@@ -84,12 +84,14 @@ Court rows include a Delete action with confirmation for unused courts. Booking 
 ## Supabase upgrade — existing database
 
 1. Confirm the database is the client's PickleballPOS project. If court management is installed and court deletion is pending, start with `202611070015_court_deletion.sql`.
-2. Apply pending migrations in filename order. From migration 015, start with `202611080000_pos_compatibility.sql` and continue from `202611090016_paddle_stack.sql` through `202611270049_account_deletion.sql`. The repository intentionally skips 040. An existing database at 048 needs only migration 049.
+2. Apply pending migrations in filename order. From migration 015, start with `202611080000_pos_compatibility.sql` and continue from `202611090016_paddle_stack.sql` through `202612050050_paddle_stack_pick_players.sql`. The repository intentionally skips 040. An existing database at 049 needs only migration 050.
 3. Deploy the matching app version. Verify cashier shifts and assignments, booking payment review, Paddle Stack, and the finance workbooks in the workspace. Enter and publish this venue’s membership prices and benefits from Venue settings. Enable and configure court discounts there if the venue offers them.
 
 The compatibility migration preserves existing sale numbers and keeps past payments in the ledger. It also makes cashier booking lookups use a restricted database function. The newer migrations add expenses, account roles and cashier assignments, open-play scoring and rotation, membership billing and booking discounts, and inventory photos.
 
 Migration 049 enables deletion from **Account settings** and from **Access** for authorized staff. A user with an open register shift must close it first. Deleting an account removes sign-in access and releases outstanding pickup holds. Booking, membership, and payment records are retained.
+
+Migration 050 adds **Pick players** in Paddle Stack. Owners and managers can drag or tap four waiting players into the lineup on a free court during open play. Paddle Stack pairs the teams and keeps the other players in queue order.
 
 ## Checks
 

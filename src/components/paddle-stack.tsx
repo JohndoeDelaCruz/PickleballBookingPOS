@@ -20,6 +20,7 @@ import {
 } from "@/lib/paddle-stack";
 import { Modal } from "./modal";
 import { MatchTeams } from "./match-teams";
+import { PickStackPlayers } from "./pick-stack-players";
 import { useAnimatedModal } from "./use-animated-modal";
 import styles from "./paddle-stack.module.css";
 
@@ -115,7 +116,7 @@ function useStackBoard(session: string, staff = false, key: string | null = null
     run("paddle_stack_score", {
       p_game: game.id, p_revision: game.revision, p_action: action, p_key: key,
     });
-  return { board, loading, connectionLost, busy, error, run, score };
+  return { board, loading, connectionLost, busy, error, clearError: () => setError(""), run, score };
 }
 
 function StackFeedback({ loading, connectionLost, error }: Pick<
@@ -282,9 +283,11 @@ function BoardShare({ path, scorekeeper, onClose, closing }: { path: string; sco
 export function PaddleStackStaff({
   sessions: initialSessions,
   initialId,
+  canPickPlayers,
 }: {
   sessions: StackSession[];
   initialId?: string;
+  canPickPlayers: boolean;
 }) {
   const [sessions, setSessions] = useState(initialSessions);
   const [selection, setSelection] = useState(() => {
@@ -348,20 +351,21 @@ export function PaddleStackStaff({
         )}
       </div>
       {error && <p role="alert" className="error-message">{error}</p>}
-      {slot.id ? <StaffBoard session={slot.id} key={slot.id} /> : (
+      {slot.id ? <StaffBoard session={slot.id} key={slot.id} canPickPlayers={canPickPlayers} /> : (
         <p className="notice">Open check-in to start the queue for this session.</p>
       )}
     </div>
   );
 }
 
-function StaffBoard({ session }: { session: string }) {
+function StaffBoard({ session, canPickPlayers }: { session: string; canPickPlayers: boolean }) {
   const state = useStackBoard(session, true);
-  const { board, busy, run, score } = state;
+  const { board, busy, run, score, clearError } = state;
   const [name, setName] = useState("");
   const [skill, setSkill] = useState<StackSkill | "">("");
   const checkInId = useRef<string | null>(null);
   const [share, setShare, shareClosing] = useAnimatedModal<{ path: string; scorekeeper: boolean }>();
+  const [lineupCourtId, setLineupCourtId, lineupClosing] = useAnimatedModal<number>();
   const [confirmClose, setConfirmClose] = useState(false);
   const manage = (action: string, args: Record<string, unknown> = {}) =>
     run("paddle_stack_manage", { p_action: action, ...args });
@@ -388,6 +392,9 @@ function StaffBoard({ session }: { session: string }) {
   const full = board.capacity !== null && board.checked_in >= board.capacity;
   const nextFour = board.next_players ?? board.waiting.slice(0, 4).map((player) => player.id);
   const liveGame = board.courts.some((court) => court.game && !court.game.finished_at);
+  const canCall = (court: StackCourt) => board.status === "playing" && court.active &&
+    !state.connectionLost && (!court.game || Boolean(court.game.finished_at));
+  const lineupCourt = board.courts.find((court) => court.id === lineupCourtId);
   const playerActions = (player: StackPlayer, waiting: boolean) => (
     <div className={styles.playerActions}>
       {canCheckIn && board.next_players && (
@@ -412,7 +419,7 @@ function StaffBoard({ session }: { session: string }) {
   return (
     <>
       <BoardHeading board={board} />
-      <StackFeedback {...state} />
+      <StackFeedback {...state} error={lineupCourt ? "" : state.error} />
       <div className={styles.controls}>
         <button className="button button-dark button-small" onClick={() => setShare({ path: playerBoardPath(session), scorekeeper: false })}>
           <QrCode size={17} aria-hidden="true" /> Player board QR
@@ -468,11 +475,14 @@ function StaffBoard({ session }: { session: string }) {
             {!isClosed && (
               <div className={styles.controls}>
                 <button className="button button-dark button-small"
-                  disabled={busy || state.connectionLost || board.status !== "playing" || !court.active ||
-                    nextFour.length < 4 || Boolean(court.game && !court.game.finished_at)}
+                  disabled={busy || !canCall(court) || nextFour.length < 4}
                   onClick={() => void manage("call", { p_court: court.id, p_expected: nextFour })}>
                   Call next 4
                 </button>
+                {canPickPlayers && <button type="button" className="button button-small"
+                  disabled={busy || !canCall(court) || board.waiting.length < 4}
+                  aria-label={`Pick players for ${court.name}`}
+                  onClick={() => { clearError(); setLineupCourtId(court.id); }}>Pick players</button>}
                 <button className="button button-small" disabled={busy || !court.active} onClick={async () => {
                   const result = await manage("assign", { p_court: court.id });
                   if (typeof result?.data === "string")
@@ -520,6 +530,13 @@ function StaffBoard({ session }: { session: string }) {
           </ul>
         </section>
       )}
+      {lineupCourt && <PickStackPlayers key={lineupCourt.id} court={lineupCourt.name} waiting={board.waiting}
+        available={canCall(lineupCourt)} error={state.error} busy={busy} closing={lineupClosing}
+        onClose={() => setLineupCourtId(null)} onStart={async (players) => {
+          if (await manage("call_selected", { p_court: lineupCourt.id, p_expected: players })) {
+            setLineupCourtId(null);
+          }
+        }} />}
       {share && <BoardShare {...share} onClose={() => setShare(null)} closing={shareClosing} />}
     </>
   );

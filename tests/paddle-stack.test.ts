@@ -301,6 +301,44 @@ test("Paddle Stack keeps the queue, court permissions, and final scores consiste
       assert.deepEqual(new Set(next.courts[0].game!.players), new Set([0, 2, 4, 5].map((i) => queued[i].name)));
       assert.deepEqual(next.waiting.map(({ id }) => id), [1, 3, 6, 7].map((i) => queued[i].id));
     });
+
+    await t.test("managers and owners can pick four waiting players while preserving the queue", async () => {
+      const manager = randomUUID(), owner = randomUUID();
+      await db.query("insert into auth.users(id, email) values ($1,'manager@example.test'), ($2,'owner@example.test')", [manager, owner]);
+      await db.query("insert into public.staff_members(user_id, role) values ($1,'manager'), ($2,'owner')", [manager, owner]);
+      await db.exec(`update private.paddle_stack_sessions set play_date = play_date - 3, closed_at = now()
+        where play_date = (now() at time zone 'Asia/Manila')::date`);
+      const session = await call<string>(staff, "paddle_stack_open", [0, 24]);
+      const queued = players.map((player) => ({ ...player, id: randomUUID() })).slice(0, 7);
+      for (const player of queued)
+        await call(staff, "paddle_stack_manage", [session, "check_in", null, player.id, player.name]);
+      const pick = (actor: string, ids: string[], court = 1) =>
+        call(actor, "paddle_stack_manage", [session, "call_selected", court, null, null, ids]);
+      const board = () => call<StackBoard>(manager, "get_paddle_stack", [session, null, true]);
+      const choices = [5, 1, 4, 3].map((i) => queued[i].id);
+      await assert.rejects(() => pick(staff, choices), /Manager or owner access/);
+      await assert.rejects(() => pick(customer, choices), /staff access/);
+      await assert.rejects(() => pick("", choices), /permission denied/);
+      await assert.rejects(() => pick(manager, choices.slice(1)), /Pick four waiting players/);
+      await assert.rejects(() => pick(manager, [choices[0], ...choices.slice(0, 3)]), /different players/);
+      await assert.rejects(() => pick(manager, [players[0].id, ...choices.slice(1)]), /still waiting in this session/);
+      await call(staff, "paddle_stack_manage", [session, "pause", null, choices[0]]);
+      await assert.rejects(() => pick(manager, choices), /still waiting in this session/);
+      await call(staff, "paddle_stack_manage", [session, "rejoin", null, choices[0]]);
+      assert.equal((await board()).courts[0].game, null);
+
+      await pick(manager, choices);
+      const picked = await board();
+      assert.deepEqual(new Set(picked.courts[0].game!.players), new Set([5, 1, 4, 3].map((i) => queued[i].name)));
+      assert.deepEqual(picked.waiting.map(({ id }) => id), [0, 2, 6].map((i) => queued[i].id));
+      await assert.rejects(() => pick(owner, choices), /Finish the current game/);
+      await assert.rejects(() => pick(owner, choices, 2), /still waiting in this session/);
+
+      const game = picked.courts[0].game!;
+      await call(staff, "paddle_stack_score", [session, game.id, 0, "finish"]);
+      await pick(owner, choices, 2);
+      assert.deepEqual(new Set((await board()).courts[1].game!.players), new Set(game.players));
+    });
   } finally {
     await db.close();
   }

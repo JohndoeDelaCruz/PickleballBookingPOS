@@ -16,7 +16,7 @@ export default async function PaddleStackPage({
 }: {
   searchParams: Promise<{ session?: string }>;
 }) {
-  const { user, staff } = await getSession();
+  const { user, staff, role } = await getSession();
   if (!user) redirect(`/login?next=${paddleStackPath}`);
   if (!staff) redirect("/my-bookings");
 
@@ -31,7 +31,8 @@ export default async function PaddleStackPage({
           Paddle Stack is unavailable. Refresh to try again.
         </p>
       ) : (
-        <PaddleStackStaff sessions={(data ?? []) as StackSession[]} initialId={params.session} />
+        <PaddleStackStaff sessions={(data ?? []) as StackSession[]} initialId={params.session}
+          canPickPlayers={role === "owner" || role === "manager"} />
       )}
     </>
   );
