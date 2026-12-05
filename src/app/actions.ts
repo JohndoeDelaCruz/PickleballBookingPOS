@@ -2,12 +2,13 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
-import { bookingSchema, openPlaySchema, settingsSchema } from "@/lib/booking";
+import { bookingSchema, openPlaySchema } from "@/lib/booking";
 import { getVenue } from "@/lib/data";
 import { financeBookingSchema, financeDaySchema } from "@/lib/finance";
 import { z } from "zod";
 import { balancePaymentSchema } from "@/lib/payment";
-import { venueSettingPatch } from "@/lib/venue-setting";
+import { venueSectionPatch, type VenueSectionField, type VenueSectionPatch } from "@/lib/venue-setting";
+import type { VenueSettings } from "@/lib/types";
 import { scheduleConfigSchema } from "@/lib/schedule";
 import { courtSchema, deleteCourtSchema, type Court } from "@/lib/courts";
 import {
@@ -191,23 +192,39 @@ async function staffClient() {
   return supabase;
 }
 
-export async function saveSettings(input: unknown) {
-  const parsed = settingsSchema.safeParse(input);
-  if (!parsed.success) return { error: parsed.error.issues[0].message };
+export async function saveVenueSection(section: unknown, changes: unknown, previous: unknown): Promise<
+  { saved: VenueSectionPatch; error?: never; field?: never } |
+  { saved?: never; error: string; field?: VenueSectionField }
+> {
   try {
     const supabase = await staffClient();
-    const { error } = await supabase
-      .from("venue_settings")
-      .update(parsed.data)
-      .eq("id", true);
+    const { data, error: readError } = await supabase.from("venue_settings").select("*").eq("id", true).single();
+    if (readError || !data) return { error: "Saved settings couldn’t load. Try again." };
+    const current = data as VenueSettings;
+    const parsed = venueSectionPatch(current, section, changes);
+    if (!parsed.data) return { error: parsed.error, field: parsed.field };
+    const expected = z.record(z.string(), z.unknown()).safeParse(previous);
+    const fields = Object.keys(parsed.data) as VenueSectionField[];
+    const conflict = "These settings changed elsewhere. Reload the page to see the current values.";
+    if (!expected.success || fields.some((field) =>
+      !Object.hasOwn(expected.data, field) || current[field] !== expected.data[field]))
+      return { error: conflict };
+
+    let update = supabase.from("venue_settings").update(parsed.data).eq("id", true);
+    for (const field of fields) {
+      const value = current[field];
+      update = value === null ? update.is(field, null) : update.eq(field, value);
+    }
+    const { error, data: saved } = await update.select("id").maybeSingle();
     if (error)
       return {
         error: error.message.includes("Booking:")
           ? bookingError(error)
-          : "Settings could not be saved. Apply the latest database migration, then try again.",
+          : "These changes couldn’t be saved. Try again.",
       };
+    if (!saved) return { error: conflict };
     revalidatePath("/", "layout");
-    return { success: true };
+    return { saved: parsed.data };
   } catch (error) {
     return { error: (error as Error).message };
   }
@@ -233,39 +250,6 @@ export async function saveSchedule(input: unknown, expected: unknown) {
         error: error.message.includes("Booking:")
           ? bookingError(error)
           : "The schedule could not be saved. Check that the latest database migration has been applied.",
-      };
-    revalidatePath("/", "layout");
-    return { success: true };
-  } catch (error) {
-    return { error: (error as Error).message };
-  }
-}
-
-export async function saveVenueSetting(key: unknown, value: unknown) {
-  try {
-    const supabase = await staffClient();
-    const { data: current, error: readError } = await supabase
-      .from("venue_settings")
-      .select("*")
-      .eq("id", true)
-      .single();
-    if (readError || !current)
-      return {
-        error: "Your saved settings could not be loaded. Please try again.",
-      };
-    const parsed = venueSettingPatch(current, key, value);
-    if (!parsed.data) return { error: parsed.error };
-    const { error } = await supabase
-      .from("venue_settings")
-      .update(parsed.data)
-      .eq("id", true)
-      .select("id")
-      .single();
-    if (error)
-      return {
-        error: error.message.includes("Booking:")
-          ? bookingError(error)
-          : "This setting could not be applied. Please try again.",
       };
     revalidatePath("/", "layout");
     return { success: true };

@@ -34,7 +34,7 @@ export default async function AccountPage() {
     </>
   );
   return (
-    <main id="main" className="container content-page account-page">
+    <main id="main" className="container content-page account-page player-dashboard">
       <div className="page-heading">
         <h1>Account settings</h1>
         <p>{user.email}</p>

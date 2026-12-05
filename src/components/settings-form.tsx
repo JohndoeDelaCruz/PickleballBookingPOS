@@ -1,22 +1,19 @@
 "use client";
-import { useEffect, useRef, useState, useTransition, type ComponentProps } from "react";
-import { flushSync } from "react-dom";
-import { useRouter } from "next/navigation";
+import { useEffect, useState, useTransition, type ComponentProps } from "react";
 import { Check, Save, Upload, Building2, Package, QrCode, ShieldCheck, CalendarDays, ArrowUpRight } from "lucide-react";
-import { saveVenueSetting, saveSettings } from "@/app/actions";
+import { saveVenueSection } from "@/app/actions";
 import { createClient } from "@/lib/supabase/client";
 import {
   canBook,
   equipmentPackageLabel,
-  openPlayCapacityLabel,
 } from "@/lib/booking";
 import type { VenueSettings } from "@/lib/types";
 import { TypedSettingField } from "./typed-setting-field";
 import { ScheduleEditor } from "./schedule-editor";
 import { CourtManager } from "./court-manager";
 import { MembershipEditor } from "./membership-editor";
-import { activeCourts, defaultCourts } from "@/lib/courts";
-import type { IndividualSettingKey } from "@/lib/venue-setting";
+import { defaultCourts } from "@/lib/courts";
+import { isEditableVenueSection, venueSectionFields, type EditableVenueSection, type IndividualSettingKey, type VenueSectionField } from "@/lib/venue-setting";
 import { membershipPlanLabels, type MembershipPlan, type MembershipPlanId } from "@/lib/membership";
 import { WorkspacePageHeading } from "./workspace-page-heading";
 import { WorkspaceTabs } from "./workspace-tabs";
@@ -36,7 +33,7 @@ type SettingFieldOptions = Pick<
   ComponentProps<typeof TypedSettingField>,
   "label" | "kind" | "min" | "max" | "optional" | "hint" | "placeholder"
 >;
-type FieldFeedback = { error?: string; message?: string };
+type SaveFeedback = { error?: string; message?: string };
 
 export function SettingsForm({ initial, courtsReady = false, membership }: {
   initial: VenueSettings;
@@ -46,23 +43,23 @@ export function SettingsForm({ initial, courtsReady = false, membership }: {
   const canEditMembership = membership !== null;
   const availableSections = canEditMembership ? sections : sections.filter((item) => item.id !== "membership");
   const [venue, setVenue] = useState(initial);
+  const [saved, setSaved] = useState(initial);
   const [section, setSection] = useState<SettingsSection>("details");
   const [membershipPlan, setMembershipPlan] = useState<MembershipPlanId>("annual");
-  const [dirty, setDirty] = useState(false);
-  const [error, setError] = useState("");
-  const [message, setMessage] = useState("");
+  const [feedback, setFeedback] = useState<Partial<Record<EditableVenueSection, SaveFeedback>>>({});
+  const [fieldErrors, setFieldErrors] = useState<Partial<Record<VenueSectionField, string>>>({});
   const [uploading, setUploading] = useState(false);
   const [pending, startTransition] = useTransition();
-  const [fieldPending, startFieldTransition] = useTransition();
-  const [applyingField, setApplyingField] =
-    useState<IndividualSettingKey | null>(null);
-  const [fieldFeedback, setFieldFeedback] = useState<
-    Partial<Record<IndividualSettingKey, FieldFeedback>>
-  >({});
-  const fieldInputs = useRef<
-    Partial<Record<IndividualSettingKey, HTMLInputElement | null>>
-  >({});
-  const router = useRouter();
+  const editableSection = isEditableVenueSection(section) ? section : undefined;
+  const activeFields = editableSection ? venueSectionFields[editableSection] : [];
+  const changed = activeFields.filter((key) => venue[key] !== saved[key]);
+  const hasDraft = changed.length > 0 || activeFields.some((key) => fieldErrors[key]);
+  const otherDrafts = availableSections.filter(({ id }) => id !== section
+    && isEditableVenueSection(id)
+    && venueSectionFields[id].some((key) => venue[key] !== saved[key] || fieldErrors[key]));
+  const currentFeedback = editableSection && feedback[editableSection];
+  const publishedVenue = { ...saved, courts: venue.courts, schedule_config: initial.schedule_config };
+
   useEffect(() => {
     const syncSection = () => {
       const next = sections.find((item) => `#venue-${item.id}` === window.location.hash && (item.id !== "membership" || canEditMembership));
@@ -70,32 +67,41 @@ export function SettingsForm({ initial, courtsReady = false, membership }: {
     };
     syncSection();
     window.addEventListener("hashchange", syncSection);
-    return () => window.removeEventListener("hashchange", syncSection);
+    window.addEventListener("popstate", syncSection);
+    return () => {
+      window.removeEventListener("hashchange", syncSection);
+      window.removeEventListener("popstate", syncSection);
+    };
   }, [canEditMembership]);
   function selectSection(next: SettingsSection) {
+    if (next === section) return;
     setSection(next);
     const url = new URL(window.location.href);
     url.hash = `venue-${next}`;
-    window.history.replaceState(null, "", url);
+    window.history.pushState(null, "", url);
+  }
+  function clearFieldError(key: VenueSectionField) {
+    setFieldErrors((old) => ({ ...old, [key]: undefined }));
+  }
+  function messageFor(target: EditableVenueSection, value: SaveFeedback) {
+    setFeedback((old) => ({ ...old, [target]: value }));
   }
   function update<K extends keyof VenueSettings>(
     key: K,
     value: VenueSettings[K],
   ) {
     setVenue((old) => ({ ...old, [key]: value }));
-    setDirty(true);
-    setMessage("");
+    if (editableSection) messageFor(editableSection, {});
   }
   async function upload(event: React.ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
     if (!file) return;
-    setError("");
-    setMessage("");
+    messageFor("payments", {});
     if (
       !["image/png", "image/jpeg", "image/webp"].includes(file.type) ||
       file.size > 2 * 1024 * 1024
     ) {
-      setError("Choose a PNG, JPEG, or WebP image up to 2 MB.");
+      messageFor("payments", { error: "Choose a PNG, JPEG, or WebP image up to 2 MB." });
       return;
     }
     setUploading(true);
@@ -114,150 +120,67 @@ export function SettingsForm({ initial, courtsReady = false, membership }: {
       if (error) throw error;
       const { data } = supabase.storage.from("venue-assets").getPublicUrl(path);
       update("gcash_qr_url", data.publicUrl);
-      setMessage("QR uploaded. Save your settings to publish it.");
+      clearFieldError("gcash_qr_url");
+      messageFor("payments", { message: "QR uploaded. Save Payments to publish it." });
     } catch {
-      setError(
-        "We couldn’t upload the QR. Please try again, or paste a direct https:// image URL.",
-      );
+      messageFor("payments", { error: "We couldn’t upload the QR. Try again or paste a direct https:// image URL." });
     } finally {
       setUploading(false);
     }
   }
   function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (pending || fieldPending || uploading) return;
-    // Hidden panels stay mounted to preserve drafts. Reveal invalid fields before
-    // asking the browser to focus them, including fields on a different tab.
+    if (!editableSection || pending || uploading) return;
     const invalid = Array.from(event.currentTarget.elements).find((field) =>
-      (field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement || field instanceof HTMLSelectElement)
+      (field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement)
+      && field.closest<HTMLElement>("[data-settings-section]")?.dataset.settingsSection === section
       && field.willValidate && !field.validity.valid,
-    ) as HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement | undefined;
+    ) as HTMLInputElement | HTMLTextAreaElement | undefined;
     if (invalid) {
-      const target = invalid.closest<HTMLElement>("[data-settings-section]")?.dataset.settingsSection;
-      if (sections.some((item) => item.id === target)) flushSync(() => selectSection(target as SettingsSection));
+      const field = activeFields.find((key) => key === invalid.name);
+      if (field) setFieldErrors((old) => ({ ...old, [field]: invalid.validationMessage }));
       invalid.reportValidity();
       return;
     }
-    setError("");
-    setMessage("");
+    if (!changed.length) return;
+    const target = editableSection;
+    messageFor(target, {});
     startTransition(async () => {
-      const result = await saveSettings(venue);
-      if (result.error) setError(result.error);
-      else {
-        setFieldFeedback({});
-        setDirty(false);
-        setMessage("Settings saved. Your website is up to date.");
-        router.refresh();
-      }
-    });
-  }
-  function applyField(key: IndividualSettingKey) {
-    if (
-      pending ||
-      fieldPending ||
-      uploading ||
-      !fieldInputs.current[key]?.reportValidity()
-    )
-      return;
-    const value = venue[key];
-    setApplyingField(key);
-    setFieldFeedback((old) => ({ ...old, [key]: {} }));
-    startFieldTransition(async () => {
       try {
-        const result = await saveVenueSetting(key, value);
-        if (result.error)
-          setFieldFeedback((old) => ({
-            ...old,
-            [key]: { error: result.error },
-          }));
-        else
-          setFieldFeedback((old) => ({
-            ...old,
-            [key]: {
-              message:
-                key === "open_play_capacity"
-                  ? `Player limit applied. ${openPlayCapacityLabel(value, activeCourts(venue.courts).length)}.`
-                  : "Applied.",
-            },
-          }));
+        const changes = Object.fromEntries(changed.map((key) => [key, venue[key]]));
+        const previous = Object.fromEntries(changed.map((key) => [key, saved[key]]));
+        const result = await saveVenueSection(target, changes, previous);
+        if (result.error) {
+          const { field, error } = result;
+          if (field) setFieldErrors((old) => ({ ...old, [field]: error }));
+          else messageFor(target, { error: result.error });
+          return;
+        }
+        setSaved((old) => ({ ...old, ...result.saved }));
+        setVenue((old) => ({ ...old, ...result.saved }));
+        for (const key of changed) clearFieldError(key);
+        messageFor(target, { message: "Changes saved." });
       } catch {
-        setFieldFeedback((old) => ({
-          ...old,
-          [key]: {
-            error: "This setting could not be applied. Please try again.",
-          },
-        }));
-      } finally {
-        setApplyingField(null);
+        messageFor(target, { error: "These changes couldn’t be saved. Try again." });
       }
     });
   }
   function numericField(
-    key: IndividualSettingKey,
+    key: Extract<IndividualSettingKey, VenueSectionField>,
     options: SettingFieldOptions,
   ) {
-    if (options.kind === "hour")
-      return (
-        <TypedSettingField
-          key={key}
-          {...options}
-          value={venue[key]}
-          disabled={pending || fieldPending}
-          onChange={(value) => update(key, value)}
-        />
-      );
-    const feedback = fieldFeedback[key];
-    return (
-      <div
-        key={key}
-        className="applicable-setting"
-        onKeyDown={(event) => {
-          if (event.key === "Enter") {
-            event.preventDefault();
-            applyField(key);
-          }
-        }}
-      >
-        <TypedSettingField
-          {...options}
-          value={venue[key]}
-          inputRef={(input) => {
-            fieldInputs.current[key] = input;
-          }}
-          disabled={pending || fieldPending}
-          onDraftChange={() => {
-            setDirty(true);
-            setFieldFeedback((old) => ({ ...old, [key]: {} }));
-          }}
-          onChange={(value) => update(key, value)}
-          action={
-            <button
-              type="button"
-              className="console-button primary"
-              aria-label={
-                key === "open_play_capacity"
-                  ? "Apply player limit"
-                  : `Apply ${options.label}`
-              }
-              disabled={pending || fieldPending || uploading}
-              onClick={() => applyField(key)}
-            >
-              {fieldPending && applyingField === key ? "Applying…" : "Apply"}
-            </button>
-          }
-        />
-        {feedback?.error && (
-          <div className="error-message" role="alert">
-            {feedback.error}
-          </div>
-        )}
-        {feedback?.message && (
-          <div className="success-message" role="status">
-            {feedback.message}
-          </div>
-        )}
-      </div>
-    );
+    return <TypedSettingField
+      {...options}
+      name={key}
+      value={venue[key]}
+      error={fieldErrors[key]}
+      disabled={pending}
+      onDraftChange={(error) => setFieldErrors((old) => ({ ...old, [key]: error }))}
+      onChange={(value) => { if (value !== null) update(key, value); }}
+    />;
+  }
+  function inlineFieldError(key: VenueSectionField) {
+    return fieldErrors[key] && <small id={`setting-${key}-error`} className="settings-field-error" role="alert">{fieldErrors[key]}</small>;
   }
   const textField = (
     key:
@@ -278,9 +201,13 @@ export function SettingsForm({ initial, courtsReady = false, membership }: {
     <label className="field">
       <span>{label}</span>
       <input
+        name={key}
         type={type}
         value={venue[key]}
-        onChange={(e) => update(key, e.target.value)}
+        onChange={(e) => { clearFieldError(key); update(key, e.target.value); }}
+        disabled={pending}
+        aria-invalid={fieldErrors[key] ? true : undefined}
+        aria-describedby={fieldErrors[key] ? `setting-${key}-error` : undefined}
         placeholder={placeholder}
         maxLength={
           key === "address"
@@ -290,6 +217,7 @@ export function SettingsForm({ initial, courtsReady = false, membership }: {
               : 180
         }
       />
+      {inlineFieldError(key)}
     </label>
   );
   return (
@@ -298,14 +226,12 @@ export function SettingsForm({ initial, courtsReady = false, membership }: {
           <a className="console-button" href={section === "membership" ? "/membership" : "/"} target="_blank" rel="noreferrer">
             {section === "membership" ? "View membership page" : "View website"} <ArrowUpRight size={15} />
           </a>
-          {section !== "membership" && section !== "courts" && section !== "schedule" &&
-          <button type="submit" form="venue-settings-form" className="console-button primary" disabled={pending || fieldPending || uploading}>
-            <Save size={16} />{pending ? "Saving…" : "Save changes"}
-          </button>}
       </>} />
-      {section !== "membership" && <div className="settings-status-bar">
-        <span><CalendarDays size={16} />{activeCourts(venue.courts).length} active courts</span>
-        <span className={dirty ? "settings-unsaved" : ""}>{dirty ? "Unsaved venue changes" : "Saved venue settings"}</span>
+      {(hasDraft || otherDrafts.length > 0) && <div className="settings-status-bar" role="status">
+        {hasDraft && <span className="settings-unsaved">Unsaved changes in this section</span>}
+        {otherDrafts.length > 0 && <span className="settings-unsaved">
+          Unsaved elsewhere · {otherDrafts.map(({ label }) => label).join(", ")}
+        </span>}
       </div>}
       <WorkspaceTabs id="settings" label="Venue settings sections" items={availableSections} value={section} onChange={selectSection} />
       <div className="venue-settings-layout">
@@ -460,12 +386,17 @@ export function SettingsForm({ initial, courtsReady = false, membership }: {
           <label className="field">
             <span>Cancellation & refund policy</span>
             <textarea
+              name="cancellation_policy"
               value={venue.cancellation_policy}
-              onChange={(e) => update("cancellation_policy", e.target.value)}
+              onChange={(e) => { clearFieldError("cancellation_policy"); update("cancellation_policy", e.target.value); }}
+              disabled={pending}
+              aria-invalid={fieldErrors.cancellation_policy ? true : undefined}
+              aria-describedby={fieldErrors.cancellation_policy ? "setting-cancellation_policy-error" : undefined}
               minLength={10}
               maxLength={2000}
               required
             />
+            {inlineFieldError("cancellation_policy")}
             <small>
               Explain cancellations, rescheduling, and refunds. Refunds are
               handled manually through GCash.
@@ -474,8 +405,12 @@ export function SettingsForm({ initial, courtsReady = false, membership }: {
           <label className="toggle-field">
             <input
               type="checkbox"
+              name="booking_enabled"
               checked={venue.booking_enabled}
-              onChange={(e) => update("booking_enabled", e.target.checked)}
+              onChange={(e) => { clearFieldError("booking_enabled"); update("booking_enabled", e.target.checked); }}
+              disabled={pending}
+              aria-invalid={fieldErrors.booking_enabled ? true : undefined}
+              aria-describedby={fieldErrors.booking_enabled ? "setting-booking_enabled-error" : undefined}
             />
             <span>
               <strong>Open online reservations</strong>
@@ -486,29 +421,28 @@ export function SettingsForm({ initial, courtsReady = false, membership }: {
               </small>
             </span>
           </label>
+          {inlineFieldError("booking_enabled")}
           </div>
           </section>
-          {error && (
+          {currentFeedback && currentFeedback.error && (
             <div className="error-message" role="alert">
-              {error}
+              {currentFeedback.error}
             </div>
           )}
-          {message && (
+          {currentFeedback && currentFeedback.message && (
             <div className="success-message" role="status">
-              {message}
+              {currentFeedback.message}
             </div>
           )}
           <div className="settings-save workspace-save-bar">
             <button
               className="console-button primary"
-              disabled={pending || fieldPending || uploading}
+              type="submit"
+              disabled={pending || uploading || !hasDraft}
             >
               <Save size={16} />
-              {pending ? "Saving…" : "Save venue settings"}
+              {pending ? "Saving…" : `Save ${sections.find(({ id }) => id === section)?.label.toLowerCase() ?? "changes"}`}
             </button>
-            <span className="small-print">
-              Courts and hours are saved in their own sections.
-            </span>
           </div>
         </form>
         <section id="settings-panel-schedule" role="tabpanel" aria-labelledby="settings-tab-schedule" hidden={section !== "schedule"} tabIndex={0} className="venue-schedule-section">
@@ -516,27 +450,27 @@ export function SettingsForm({ initial, courtsReady = false, membership }: {
         </section>
         </div>
         <details className="console-panel settings-readiness workspace-disclosure" hidden={section === "membership"}>
-          <summary>Booking setup <span className={`status-pill ${canBook(venue) ? "status-ok" : "status-pending"}`}>{canBook(venue) ? "Ready" : "Needs attention"}</span></summary>
+          <summary>Booking setup <span className={`status-pill ${canBook(publishedVenue) ? "status-ok" : "status-pending"}`}>{canBook(publishedVenue) ? "Ready" : "Needs attention"}</span></summary>
           <ul style={{ listStyle: "none", padding: 0 }}>
             {[
               [
                 "Court hours & session rates",
-                venue.schedule_config
-                  ? venue.schedule_config.weekly.length > 0 ||
-                    venue.schedule_config.overrides.some(
+                publishedVenue.schedule_config
+                  ? publishedVenue.schedule_config.weekly.length > 0 ||
+                    publishedVenue.schedule_config.overrides.some(
                       (p) => p.blocks.length > 0,
                     )
                   : Boolean(
-                      venue.hourly_rate &&
-                        venue.evening_hourly_rate &&
-                        venue.opening_hour !== null &&
-                        venue.closing_hour !== null,
+                      publishedVenue.hourly_rate &&
+                        publishedVenue.evening_hourly_rate &&
+                        publishedVenue.opening_hour !== null &&
+                        publishedVenue.closing_hour !== null,
                     ),
               ],
-              ["GCash account name", Boolean(venue.gcash_name)],
-              ["GCash QR image", Boolean(venue.gcash_qr_url)],
-              ["Venue address", Boolean(venue.address)],
-              ["Contact details", Boolean(venue.phone || venue.email)],
+              ["GCash account name", Boolean(publishedVenue.gcash_name)],
+              ["GCash QR image", Boolean(publishedVenue.gcash_qr_url)],
+              ["Venue address", Boolean(publishedVenue.address)],
+              ["Contact details", Boolean(publishedVenue.phone || publishedVenue.email)],
             ].map(([label, done]) => (
               <li
                 key={String(label)}
@@ -550,12 +484,12 @@ export function SettingsForm({ initial, courtsReady = false, membership }: {
             ))}
           </ul>
           <div
-            className={`notice ${canBook(venue) ? "" : "notice-warning"}`}
+            className={`notice ${canBook(publishedVenue) ? "" : "notice-warning"}`}
             style={{ marginTop: 20 }}
           >
             <span>
-              {canBook(venue)
-                ? "Required details are complete. Save any changes to publish them."
+              {canBook(publishedVenue)
+                ? "Online reservations are open."
                 : "Complete the required details and enable online reservations in Booking rules."}
             </span>
           </div>

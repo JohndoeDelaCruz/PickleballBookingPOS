@@ -9,6 +9,7 @@ import {
 
 export function TypedSettingField({
   label,
+  name,
   ariaLabel,
   value,
   kind = "money",
@@ -16,6 +17,7 @@ export function TypedSettingField({
   max,
   optional = false,
   hint,
+  error,
   placeholder,
   action,
   inputRef,
@@ -24,6 +26,7 @@ export function TypedSettingField({
   onChange,
 }: {
   label: string;
+  name?: string;
   ariaLabel?: string;
   value: number | null;
   kind?: "money" | "integer" | "hour";
@@ -31,11 +34,12 @@ export function TypedSettingField({
   max: number;
   optional?: boolean;
   hint?: string;
+  error?: string;
   placeholder?: string;
   action?: ReactNode;
   inputRef?: Ref<HTMLInputElement>;
   disabled?: boolean;
-  onDraftChange?: () => void;
+  onDraftChange?: (error?: string) => void;
   onChange: (value: number | null) => void;
 }) {
   const [draft, setDraft] = useState(() =>
@@ -47,6 +51,7 @@ export function TypedSettingField({
   );
   const inputId = useId();
   const hintId = `${inputId}-hint`;
+  const errorId = `${inputId}-error`;
   function parse(text: string) {
     return kind === "hour"
       ? parseSettingHour(text, { min, max, optional })
@@ -60,6 +65,7 @@ export function TypedSettingField({
   const input = (
     <input
       id={inputId}
+      name={name}
       aria-label={ariaLabel}
       ref={inputRef}
       type={kind === "hour" ? "time" : "text"}
@@ -72,13 +78,14 @@ export function TypedSettingField({
       required={!optional}
       maxLength={kind === "hour" ? undefined : 14}
       placeholder={kind === "hour" ? undefined : placeholder}
-      aria-describedby={hint ? hintId : undefined}
+      aria-describedby={[hint && hintId, error && errorId].filter(Boolean).join(" ") || undefined}
+      aria-invalid={error ? true : undefined}
       autoComplete="off"
       onChange={(event) => {
         const text = event.target.value;
         setDraft(text);
-        onDraftChange?.();
         const result = parse(text);
+        onDraftChange?.(result.error);
         event.currentTarget.setCustomValidity(result.error ?? "");
         if (result.error === undefined) onChange(result.value);
       }}
@@ -99,6 +106,7 @@ export function TypedSettingField({
         input
       )}
       {hint && <small id={hintId}>{hint}</small>}
+      {error && <small id={errorId} className="settings-field-error" role="alert">{error}</small>}
     </div>
   );
 }

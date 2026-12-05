@@ -24,6 +24,21 @@ export function workspaceTab(value: unknown): WorkspaceTab {
   return workspaceTabs.find((tab) => tab.id === value)?.id ?? "overview";
 }
 
+export function workspaceTabLocation(current: string, tab: WorkspaceTab, review = false) {
+  const url = new URL(current);
+  const params = url.searchParams;
+  const previous = workspaceTab(params.get("tab"));
+  if (previous === tab && (params.get("review") === "1") === review) return current;
+  params.set("tab", tab);
+  if (previous !== "bookings" || tab !== "bookings") {
+    params.delete("scope");
+    params.delete("q");
+  }
+  if (tab === "bookings" && review) params.set("review", "1");
+  else params.delete("review");
+  return url.href;
+}
+
 export function reservationsForDateHref(date: string, reference?: string) {
   const query = new URLSearchParams({ tab: "bookings", date, scope: "day" });
   if (reference) query.set("q", reference);

@@ -30,7 +30,8 @@ import { demoData } from "@/lib/demo";
 import { applyDemoCommand } from "@/lib/demo-command";
 import { WorkspacePageHeading } from "./workspace-page-heading";
 import { useWorkspace } from "./workspace-context";
-import { reservationsForDateHref, workspaceTab, workspaceTabs, type WorkspaceTab as Tab } from "@/lib/workspace";
+import { reservationsForDateHref, workspaceTab, workspaceTabLocation, workspaceTabs, type WorkspaceTab as Tab } from "@/lib/workspace";
+import { DashboardRetry } from "@/components/dashboard-retry";
 import { activeCourts, calendarCourts, courtName, defaultCourts } from "@/lib/courts";
 import { formatHour } from "@/lib/booking";
 import {
@@ -116,7 +117,8 @@ export function ClubConsole({
   const [isNavigating, startNavigation] = useTransition();
   const [selectedDate, setDate] = useState(initialDate);
   const date = demo || isNavigating ? selectedDate : initialDate;
-  const [search, setSearch] = useState(reservationQuery);
+  const [catalogSearch, setSearch] = useState("");
+  const search = tab === "bookings" ? reservationQuery : catalogSearch;
   const [category, setCategory] = useState("All items");
   const [cart, setCart] = useState<Record<string, number>>({});
   const [modal, setModal, modalClosing] = useAnimatedModal<Modal>();
@@ -138,9 +140,9 @@ export function ClubConsole({
     setDate(initialDate);
   }, [initialDate]);
   useEffect(() => {
-    setSearch(reservationQuery);
+    setSearch("");
     setCategory("All items");
-  }, [tab, reservationQuery]);
+  }, [tab]);
   useEffect(() => {
     if (!toast) return;
     const timer = setTimeout(() => setToast(""), 5000);
@@ -247,12 +249,14 @@ export function ClubConsole({
   ];
   function go(t: Tab, paymentReview = false) {
     setMobile(false);
+    const current = window.location.href;
+    const destination = workspaceTabLocation(current, t, paymentReview);
+    if (destination !== current) window.history.pushState(null, "", destination);
+  }
+  function searchReservations(value: string) {
     const url = new URL(window.location.href);
-    url.searchParams.set("tab", t);
-    url.searchParams.delete("q");
-    if (t !== "bookings") url.searchParams.delete("scope");
-    if (paymentReview) url.searchParams.set("review", "1");
-    else url.searchParams.delete("review");
+    if (value) url.searchParams.set("q", value);
+    else url.searchParams.delete("q");
     window.history.replaceState(null, "", url);
   }
   function open(type: Modal, item: typeof selected = null) {
@@ -608,7 +612,7 @@ export function ClubConsole({
             <div className="console-setup">
               <AlertTriangle size={24} />
               <div>
-                <h2>Let’s connect your club.</h2>
+                <h2>{data.error ? "Workspace data couldn’t load" : "Workspace setup required"}</h2>
                 <p>
                   {data.error ??
                     "Database setup is required before live transactions."}
@@ -616,6 +620,7 @@ export function ClubConsole({
                 <Link href="/admin" className="console-button primary">
                   Open court calendar <ArrowUpRight size={16} />
                 </Link>
+                {data.error && <DashboardRetry label="Retry workspace" />}
               </div>
             </div>
           )}
@@ -633,20 +638,28 @@ export function ClubConsole({
                       if (!e.target.value) return;
                       setDate(e.target.value);
                       const nextDate = e.target.value;
-                      if (!demo) startNavigation(() => router.push(dayOnly ? reservationsForDateHref(nextDate) : `/staff?date=${nextDate}&tab=${tab}`));
+                      if (!demo) {
+                        const url = new URL(window.location.href);
+                        url.searchParams.set("date", nextDate);
+                        startNavigation(() => router.push(`${url.pathname}${url.search}`));
+                      }
                     }}
                   />
                 </label>
               )}
-              {tab === "overview" && (
+              {tab === "overview" && <>
+                <button className="console-button" type="button" onClick={() => go("bookings")}>
+                  <CalendarDays size={16} aria-hidden="true" /> Reservations
+                </button>
                 <button
                   className="console-button primary"
+                  type="button"
                   onClick={() => go("pos")}
                 >
                   <Plus size={17} />
                   New sale
                 </button>
-              )}
+              </>}
               {tab === "inventory" && manager && (
                 <button
                   className="console-button primary"
@@ -688,7 +701,7 @@ export function ClubConsole({
                     <h2>Needs attention</h2>
                     <span className="attention-count">{pending.length + lowStock.length}</span>
                   </div>
-                  <button type="button" className="attention-row" onClick={() => go("bookings", true)}>
+                  <button type="button" className="attention-row" data-urgent={overdue > 0 || undefined} onClick={() => go("bookings", true)}>
                     <span className="attention-icon peach"><QrCode size={17} aria-hidden="true" /></span>
                     <span>
                       <strong>Payments to verify</strong>
@@ -1013,7 +1026,8 @@ export function ClubConsole({
                     aria-label="Search reservations"
                     placeholder="Search name or booking reference"
                     value={search}
-                    onChange={(e) => setSearch(e.target.value)}
+                    maxLength={100}
+                    onChange={(e) => searchReservations(e.target.value)}
                   />
                 </div>
                 {dayOnly && !reviewOnly && <Link className="text-link" href={`/staff?tab=bookings&date=${date}`}>
@@ -1031,9 +1045,10 @@ export function ClubConsole({
                 </button>
               </div>
               {!demo && reviewOnly && !data.paymentReviews && (
-                <p className="payment-review-notice" role="status">
-                  The full GCash review queue is unavailable. Showing payments from the selected reservation period. Check migration 018 and refresh.
-                </p>
+                <div className="dashboard-feedback" role="status">
+                  <p>The full review queue couldn’t load. Showing payments for the selected reservation period.</p>
+                  <DashboardRetry label="Retry review queue" />
+                </div>
               )}
               {reviewOnly && overdue > 0 && (
                 <p className="payment-review-notice review-overdue" role="status">

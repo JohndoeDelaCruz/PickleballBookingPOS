@@ -43,7 +43,7 @@ export function BookingDetail({
       setRemaining(
         Math.max(
           0,
-          Math.floor(
+          Math.ceil(
             (new Date(b.hold_expires_at!).getTime() - Date.now()) / 1000,
           ),
         ),
@@ -98,27 +98,21 @@ export function BookingDetail({
     }
   }
   const awaitingPayment = b.status === "awaiting_payment" && remaining !== 0;
+  const expired = b.status === "expired" || (b.status === "awaiting_payment" && remaining === 0);
+  const status = expired ? "expired" : b.status;
   const openPlay = b.booking_type === "open_play";
   const payments = bookingPayments(b);
   return (
     <div className="detail-layout">
       <div>
-        <section className="panel detail-panel">
-          <div
-            style={{
-              display: "flex",
-              justifyContent: "space-between",
-              alignItems: "start",
-              gap: 20,
-              marginBottom: 24,
-            }}
-          >
+        <section className="panel detail-panel" aria-labelledby="booking-reference">
+          <div className="detail-summary-heading">
             <div>
-              <span className="eyebrow">BOOKING REFERENCE</span>
-              <h2 style={{ margin: "10px 0 0" }}>{b.reference}</h2>
+              <span>Booking reference</span>
+              <h2 id="booking-reference">{b.reference}</h2>
             </div>
-            <span className={`status-badge status-${b.status}`}>
-              {bookingStatusLabel(b)}
+            <span className={`status-badge status-${status}`}>
+              {bookingStatusLabel({ ...b, status })}
             </span>
           </div>
           <dl className="summary-rows">
@@ -255,9 +249,8 @@ export function BookingDetail({
               </span>
             </div>
           )}
-          {(b.status === "expired" ||
-            (b.status === "awaiting_payment" && remaining === 0)) && (
-            <div className="notice notice-warning">
+          {expired && (
+            <div className="notice notice-warning" role="status">
               <Info size={18} />
               <span>
                 This unpaid hold has expired. Please make a new reservation. If
@@ -362,14 +355,8 @@ export function BookingDetail({
         </section>
       </div>
       {owner && awaitingPayment ? (
-        <aside id="gcash-payment" className="panel qr-panel">
-          <span
-            className="eyebrow"
-            style={{ justifyContent: "center", marginBottom: 13 }}
-          >
-            MAKE IT YOURS
-          </span>
-          <h3>Pay with GCash</h3>
+        <aside id="gcash-payment" className="panel qr-panel" aria-labelledby="gcash-payment-title">
+          <h2 id="gcash-payment-title">Pay with GCash</h2>
           <p>
             Pay exactly <strong>{money(payments.initial)}</strong> and send your
             reference before the hold expires.
@@ -442,7 +429,7 @@ export function BookingDetail({
               />
             </label>
             <button
-              className="button button-dark"
+              className="button button-lime"
               disabled={pending || remaining === 0}
             >
               {pending ? "Submitting…" : "Submit payment reference"}
@@ -454,20 +441,7 @@ export function BookingDetail({
             </p>
           </form>
         </aside>
-      ) : (
-        <aside className="panel">
-          <span className="eyebrow">YOUR NEXT GOOD GAME</span>
-          <h3 style={{ fontSize: 24, marginTop: 15 }}>
-            Good games.
-            <br />
-            Great company.
-          </h3>
-          <p className="small-print">
-            Keep your booking reference handy. Payment updates appear on this
-            page and in My bookings.
-          </p>
-        </aside>
-      )}
+      ) : null}
     </div>
   );
 }

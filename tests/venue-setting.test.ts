@@ -1,7 +1,25 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { venueSettingPatch } from "../src/lib/venue-setting";
+import { venueSectionPatch, venueSettingPatch } from "../src/lib/venue-setting";
 import { defaultVenue } from "../src/lib/types";
+
+test("section saves return only edited fields and reject changes from other sections", () => {
+  assert.deepEqual(venueSectionPatch(defaultVenue, "details", { name: "  Court Club  " }).data, { name: "Court Club" });
+  assert.ok(venueSectionPatch(defaultVenue, "details", { name: "Court Club", booking_enabled: true }).error);
+  assert.ok(venueSectionPatch(defaultVenue, "courts", { court_id: 1 }).error);
+});
+
+test("section saves identify invalid fields and honor booking readiness", () => {
+  assert.equal(venueSectionPatch(defaultVenue, "equipment", { hold_minutes: 14 }).field, "hold_minutes");
+  assert.ok(venueSectionPatch(defaultVenue, "policy", { booking_enabled: true }).error);
+  assert.equal(venueSectionPatch({ ...defaultVenue, booking_enabled: true }, "payments", { gcash_qr_url: "" }).field, "gcash_qr_url");
+});
+
+test("legacy values from another section do not block an unrelated save", () => {
+  const current = { ...defaultVenue, gcash_qr_url: "http://example.test/old-qr.png" };
+  assert.deepEqual(venueSectionPatch(current, "equipment", { equipment_ball_count: 2 }).data, { equipment_ball_count: 2 });
+  assert.equal(venueSectionPatch(current, "payments", { gcash_qr_url: current.gcash_qr_url }).field, "gcash_qr_url");
+});
 
 test("individual setting updates contain only the requested field and preserve other saved settings", () => {
   const current = {

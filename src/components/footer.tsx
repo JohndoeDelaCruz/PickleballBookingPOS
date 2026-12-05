@@ -2,10 +2,19 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ArrowUp, ArrowUpRight } from "lucide-react";
+import { isPlayerDashboardPath } from "@/lib/player-bookings";
 
 export function Footer({ staff = false, venueName }: { staff?: boolean; venueName: string }) {
   const path = usePathname();
   if (path === "/login" || path.startsWith("/demo") || path.startsWith("/staff") || path.startsWith("/admin") || (path === "/account" && staff)) return null;
+  if (isPlayerDashboardPath(path)) {
+    return (
+      <footer className="player-dashboard-footer">
+        <span>{venueName}</span>
+        <Link href="/privacy">Privacy</Link>
+      </footer>
+    );
+  }
   return (
     <footer className="club-footer">
       <div className="club-footer-upper">

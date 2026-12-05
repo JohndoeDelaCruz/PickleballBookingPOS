@@ -6,6 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { ArrowUpRight, LogOut, Menu, X } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { isLandingReloadPending, LANDING_START_READY } from "@/lib/landing-startup";
+import { isPlayerDashboardPath } from "@/lib/player-bookings";
 
 export function Header({
   signedIn,
@@ -105,6 +106,21 @@ export function Header({
     setOpen(false);
     router.push("/");
     router.refresh();
+  }
+  if (signedIn && isPlayerDashboardPath(pathname)) {
+    return (
+      <header className="club-header player-dashboard-header">
+        {wordmark}
+        <nav aria-label="Player navigation">
+          <Link href="/my-bookings" aria-current={pathname === "/my-bookings" ? "page" : undefined}>My bookings</Link>
+          <Link href="/book">Find a court</Link>
+          {staff && <Link href="/staff">Workspace</Link>}
+        </nav>
+        <button type="button" className="player-signout" aria-label="Sign out" title="Sign out" onClick={signOut}>
+          <LogOut size={18} aria-hidden="true" />
+        </button>
+      </header>
+    );
   }
   return (
     <header

@@ -9,6 +9,7 @@ import "./globals.css";
 import "./console.css";
 import "./editorial.css";
 import "./workspace.css";
+import "./dashboard.css";
 
 const body = Manrope({
   subsets: ["latin"],

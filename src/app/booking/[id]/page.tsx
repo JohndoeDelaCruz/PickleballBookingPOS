@@ -28,17 +28,13 @@ export default async function BookingPage({
   if (error || !data) notFound();
   const b = data as Booking;
   return (
-    <main id="main" className="container content-page">
+    <main id="main" className="container content-page player-dashboard">
       <div className="page-heading">
         <Link href="/my-bookings/all" className="breadcrumb">
-          <ArrowLeft size={13} />
+          <ArrowLeft size={13} aria-hidden="true" />
           All bookings
         </Link>
-        <span className="eyebrow">ONE STEP CLOSER TO GAME ON</span>
-        <h1>YOUR RESERVATION.</h1>
-        <p>
-          Everything you need to know about your court time, all in one place.
-        </p>
+        <h1>Booking details</h1>
       </div>
       <BookingDetail booking={b} venue={venue} owner={b.user_id === user.id} />
     </main>

@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ArrowLeft, ArrowUpRight, CalendarDays, Info } from "lucide-react";
+import { ArrowLeft, ArrowUpRight, CalendarDays } from "lucide-react";
+import { DashboardRetry } from "@/components/dashboard-retry";
 import { getSession, getVenue } from "@/lib/data";
 import { createClient } from "@/lib/supabase/server";
 import {
@@ -46,7 +47,7 @@ export default async function AllBookings({
   if (page > 1 && (error?.code === "PGRST103" || (!error && !bookings.length)))
     redirect("/my-bookings/all");
   return (
-    <main id="main" className="container content-page">
+    <main id="main" className="container content-page player-dashboard">
       <div className="page-heading">
         <Link href="/my-bookings" className="breadcrumb">
           <ArrowLeft size={13} aria-hidden="true" />
@@ -55,20 +56,16 @@ export default async function AllBookings({
         <h1>All bookings</h1>
       </div>
       {error ? (
-        <div className="error-message">
-          We couldn’t load your bookings. Please refresh and try again.
+        <div className="dashboard-feedback" role="status">
+          <p>Booking history couldn’t load.</p>
+          <DashboardRetry label="Retry bookings" />
         </div>
       ) : !bookings.length ? (
         <div className="empty-state">
           <CalendarDays />
-          <h2>Your next game is waiting.</h2>
-          <p>
-            {ready
-              ? "You haven’t reserved a court yet. Find a time and get your crew together."
-              : "Reservations are opening soon. You’ll find all your bookings here once they’re available."}
-          </p>
-          <Link href="/book" className="button button-dark">
-            Explore the courts <ArrowUpRight size={17} />
+          <h2>{ready ? "No bookings yet" : "Reservations are opening soon"}</h2>
+          <Link href="/book" className="button button-lime">
+            Find a court <ArrowUpRight size={17} aria-hidden="true" />
           </Link>
         </div>
       ) : (
@@ -154,13 +151,6 @@ export default async function AllBookings({
           )}
         </nav>
       )}
-      <div className="notice" style={{ marginTop: 25 }}>
-        <Info size={17} />
-        <span>
-          A GCash reference submission puts your payment under review. Your
-          reservation is confirmed when our team verifies the payment.
-        </span>
-      </div>
     </main>
   );
 }

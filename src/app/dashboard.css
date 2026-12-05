@@ -1,0 +1,170 @@
+:is(.club-app, .player-dashboard, .player-dashboard-header, .player-dashboard-footer) {
+  --dashboard-canvas: #f5f4ef;
+  --dashboard-surface: #fffefa;
+  --dashboard-accent: #ff744d;
+  --dashboard-accent-hover: #f3633b;
+  --dashboard-accent-ink: #25221e;
+  --dashboard-focus: #486b55;
+  --dashboard-panel-radius: 16px;
+  --dashboard-control-radius: 10px;
+  --dashboard-warning: #fff3df;
+  --dashboard-warning-line: #e7d3ae;
+  --dashboard-warning-ink: #6d451b;
+  --line: #deddd4;
+  --ink: #262823;
+  --muted: #60645b;
+  color: var(--ink);
+  font-family: var(--font-body), Arial, sans-serif;
+}
+
+.club-app {
+  --console-ink: var(--ink);
+  --console-muted: var(--muted);
+  background: var(--dashboard-canvas);
+}
+
+body:has(.player-dashboard) { background: #f5f4ef; }
+html:has(.player-dashboard-header) { scroll-padding-top: 84px; }
+
+.club-app .workspace-page-heading h1,
+.player-dashboard h1 {
+  font: 750 clamp(28px, 3.8vw, 40px)/1.15 var(--font-body), Arial, sans-serif;
+  letter-spacing: -.045em;
+  overflow-wrap: anywhere;
+  text-transform: none;
+}
+
+:is(.club-app, .player-dashboard) :is(.panel, .console-panel, .metric-card, .stat-card) {
+  border-color: var(--line);
+  border-radius: var(--dashboard-panel-radius);
+  background: var(--dashboard-surface);
+}
+
+.club-app :is(.panel-heading, .settings-card-heading) h2 { font-weight: 700; }
+.club-app .panel-heading { border-color: var(--line); }
+.club-app .management-sidebar .brand-name { font-size: 22px; overflow-wrap: break-word; }
+
+:is(.club-app, .player-dashboard) :is(.button, .console-button, .icon-button, .console-date, .field input, .field select, .field textarea) {
+  border-radius: var(--dashboard-control-radius);
+}
+
+.club-app :is(.console-button.primary, .button-dark),
+.player-dashboard .button-lime {
+  background: var(--dashboard-accent);
+  border-color: var(--dashboard-accent);
+  color: var(--dashboard-accent-ink);
+  font-weight: 750;
+}
+
+.club-app :is(.console-button.primary, .button-dark):hover:not(:disabled),
+.player-dashboard .button-lime:hover:not(:disabled) {
+  background: var(--dashboard-accent-hover);
+  border-color: var(--dashboard-accent-hover);
+}
+
+:is(.player-dashboard, .player-dashboard-header, .player-dashboard-footer) :is(a, button, input, select, textarea, summary):focus-visible {
+  outline: 2px solid var(--dashboard-focus);
+  outline-offset: 2px;
+}
+
+.club-app .overview-content .attention-row { min-height: 52px; }
+.club-app .overview-content .attention-row[data-urgent] { background: var(--dashboard-warning); }
+.club-app .overview-content .attention-row[data-urgent]:hover { background: #f9eace; }
+.club-app .overview-content .attention-row .review-overdue { color: var(--dashboard-warning-ink); }
+.club-app .settings-status-bar { flex-wrap: wrap; justify-content: flex-start; }
+.club-app .settings-status-bar .settings-unsaved { color: var(--dashboard-warning-ink); font-weight: 650; }
+.club-app .settings-card .field .settings-field-error { color: #8e2d24; font-weight: 650; }
+.club-app .settings-card .field [aria-invalid="true"] { border-color: #a53d32; }
+.club-app .workspace-save-bar { justify-content: flex-end; }
+
+.dashboard-feedback {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 12px 16px;
+  border: 1px solid var(--dashboard-warning-line);
+  border-radius: var(--dashboard-control-radius);
+  background: var(--dashboard-warning);
+  color: var(--dashboard-warning-ink);
+}
+
+.dashboard-feedback > p { margin: 0; color: inherit; font-size: 14px; }
+.dashboard-feedback > button { min-height: 44px; }
+
+.player-dashboard-header {
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  min-height: 68px;
+  gap: 12px;
+  padding: 10px max(18px, 3.4%);
+  background: var(--dashboard-surface);
+}
+
+.player-dashboard-header .club-wordmark { width: fit-content; max-width: 100%; }
+.player-dashboard-header .club-wordmark small { display: none; }
+.player-dashboard-header .club-wordmark-name { font-size: clamp(21px, 3vw, 30px); }
+.player-dashboard-header nav { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; }
+.player-dashboard-header :is(nav a, .player-signout) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding-inline: 12px;
+  border-radius: var(--dashboard-control-radius);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.player-dashboard-header :is(nav a, .player-signout):hover,
+.player-dashboard-header nav a[aria-current="page"] { background: #eeeee6; }
+
+.player-signout {
+  justify-self: end;
+  width: 44px;
+  border: 1px solid var(--line);
+  color: inherit;
+  background: transparent;
+}
+
+.player-dashboard-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 8px max(18px, 3.4%);
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.player-dashboard-footer a { display: inline-flex; align-items: center; min-height: 44px; }
+.player-dashboard-footer a:hover { text-decoration: underline; }
+.player-dashboard :is(.breadcrumb, .button) { min-height: 44px; }
+.player-dashboard .booking-date-tile strong { font: 750 clamp(20px, 4vw, 28px)/1.2 var(--font-body), Arial, sans-serif; }
+.player-dashboard .empty-state > .button { margin-top: 14px; }
+.player-dashboard .detail-layout:not(:has(.qr-panel)) { grid-template-columns: minmax(0, 1fr); max-width: 820px; }
+.player-dashboard .detail-summary-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 24px;
+}
+
+.detail-summary-heading > div > span { color: var(--muted); font-size: 14px; }
+.player-dashboard .detail-summary-heading h2 { margin: 4px 0 0; overflow-wrap: anywhere; }
+.player-dashboard .qr-panel h2 { margin: 0 0 10px; font: 750 20px/1.3 var(--font-body), Arial, sans-serif; }
+
+@media (max-width: 720px) {
+  html:has(.player-dashboard-header) { scroll-padding-top: 126px; }
+  .player-dashboard-header { grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; }
+  .player-dashboard-header nav { grid-column: 1 / -1; grid-row: 2; }
+  .player-dashboard-header .player-signout { grid-column: 2; grid-row: 1; }
+  .player-dashboard-header nav a { padding-inline: 9px; }
+  .club-app :is(.console-button, .management-close-toggle, .management-mobile-toggle) { min-height: 44px; }
+  .club-app .workspace-tabs:has(#settings-tab-details) { flex-wrap: wrap; gap: 0 14px; overflow: visible; }
+  .club-app .workspace-tabs:has(#settings-tab-details) > button { min-height: 44px; padding-block: 9px; }
+}

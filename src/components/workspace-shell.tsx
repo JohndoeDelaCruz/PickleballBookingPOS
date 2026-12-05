@@ -6,7 +6,7 @@ import { ManagementSidebar } from "./management-sidebar";
 import { WorkspaceNavigation } from "./workspace-navigation";
 import { WorkspaceMenuButton } from "./workspace-menu-button";
 import { WorkspaceContext } from "./workspace-context";
-import { workspaceTab, type WorkspaceTab } from "@/lib/workspace";
+import { workspaceTab, workspaceTabLocation, type WorkspaceTab } from "@/lib/workspace";
 import { CashierAccessCheck } from "./cashier-access-check";
 import type { WorkspaceRole } from "@/lib/session-access";
 
@@ -21,11 +21,9 @@ export function WorkspaceShell({ children, venueName, role, roleLoading = false,
   const tab = workspaceTab(params.get("tab"));
   const context = useMemo(() => ({ courtCount, totalCourtCount, setPendingCount }), [courtCount, totalCourtCount]);
   function selectTab(next: WorkspaceTab) {
-    const url = new URL(window.location.href);
-    url.searchParams.set("tab", next);
-    url.searchParams.delete("review");
-    url.searchParams.delete("q");
-    window.history.replaceState(null, "", url);
+    const current = window.location.href;
+    const destination = workspaceTabLocation(current, next);
+    if (destination !== current) window.history.pushState(null, "", destination);
     setMobile(false);
   }
   return (
