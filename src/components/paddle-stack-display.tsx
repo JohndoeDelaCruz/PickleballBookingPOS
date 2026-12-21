@@ -7,6 +7,7 @@ import type { StackBoard, StackRankings } from "@/lib/paddle-stack";
 import { MatchTeams } from "./match-teams";
 import { usePaddleStackAvatars } from "./use-paddle-stack-avatars";
 import { useStackBoard } from "./use-paddle-stack-board";
+import { VenueLogo } from "./brand";
 import styles from "./paddle-stack-display.module.css";
 
 type MonitorScreen = Screen & { isPrimary: boolean; availLeft: number; availTop: number };
@@ -151,9 +152,12 @@ export function PaddleStackDisplay({ session, venueName }: { session: string; ve
   return (
     <main id="main" className={styles.display} ref={screen}>
       <header className={styles.header}>
-        <div>
-          <p className={styles.venue}>{venueName}</p>
-          <h1>Open play</h1>
+        <div className={styles.venueHeading}>
+          <VenueLogo className={styles.venueLogo} />
+          <div>
+            <p className={styles.venue}>{venueName}</p>
+            <h1>Open play</h1>
+          </div>
         </div>
         {board && (
           <div className={styles.session}>

@@ -18,7 +18,7 @@ import {
 export const metadata: Metadata = {
   title: "Court rules",
   description:
-    "Court time, player capacity, equipment rental, etiquette, weather, and safety rules at Rally Club.",
+    "Court time, player capacity, equipment rental, etiquette, weather, and safety rules.",
 };
 
 export default async function CourtRulesPage() {
@@ -87,7 +87,7 @@ export default async function CourtRulesPage() {
   return (
     <main id="main" className="container rules-page">
       <div className="page-heading">
-        <span className="eyebrow">RALLY PICKLEBALL COURT</span>
+        <span className="eyebrow">{venue.name}</span>
         <h1>COURT RULES.</h1>
         <p>
           Welcome! Let’s keep the court safe, fun, and enjoyable for everyone.
@@ -125,7 +125,7 @@ export default async function CourtRulesPage() {
           <div className="rules-signoff">
             <h2>Play fair. Play safe. Have fun!</h2>
             <p>
-              Thank you for choosing Rally Club Court. We hope you enjoy
+              Thank you for choosing {venue.name}. We hope you enjoy
               every game!
             </p>
             <Link href="/book" className="button button-dark">

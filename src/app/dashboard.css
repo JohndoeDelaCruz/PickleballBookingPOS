@@ -42,7 +42,7 @@ html:has(.player-dashboard-header) { scroll-padding-top: 84px; }
 
 .club-app :is(.panel-heading, .settings-card-heading) h2 { font-weight: 700; }
 .club-app .panel-heading { border-color: var(--line); }
-.club-app .management-sidebar .brand-name { font-size: 22px; overflow-wrap: break-word; }
+.club-app .management-sidebar .brand-name { font-size: 15px; overflow-wrap: anywhere; }
 
 :is(.club-app, .player-dashboard) :is(.button, .console-button, .icon-button, .console-date, .field input, .field select, .field textarea) {
   border-radius: var(--dashboard-control-radius);
@@ -103,7 +103,7 @@ html:has(.player-dashboard-header) { scroll-padding-top: 84px; }
 
 .player-dashboard-header .club-wordmark { width: fit-content; max-width: 100%; }
 .player-dashboard-header .club-wordmark small { display: none; }
-.player-dashboard-header .club-wordmark-name { font-size: clamp(21px, 3vw, 30px); }
+.player-dashboard-header .club-wordmark-name { font-size: clamp(16px, 2.35vw, 24px); }
 .player-dashboard-header nav { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; }
 .player-dashboard-header :is(nav a, .player-signout) {
   display: inline-flex;

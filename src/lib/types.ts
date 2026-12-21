@@ -1,5 +1,6 @@
 import type { ScheduleConfig } from "./schedule";
 import type { Court } from "./courts";
+import { defaultVenueName } from "./venue-brand";
 export type VenueSettings = {
   courts?: Court[];
   schedule_config?: ScheduleConfig | null;
@@ -35,7 +36,7 @@ export type VenueSettings = {
 
 export const defaultVenue: VenueSettings = {
   id: true,
-  name: "Rally Club",
+  name: defaultVenueName,
   tagline: "Good games. Great company. Higher together.",
   address: "",
   city: "",

@@ -5,6 +5,7 @@ import { ArrowUp, ArrowUpRight } from "lucide-react";
 import { isPlayerDashboardPath } from "@/lib/player-bookings";
 import { isPlayerPath } from "@/lib/player";
 import { isPaddleStackDisplayPath } from "@/lib/paddle-stack";
+import { VenueLogo } from "./brand";
 
 export function Footer({ signedIn = false, staff = false, venueName }: { signedIn?: boolean; staff?: boolean; venueName: string }) {
   const path = usePathname();
@@ -44,12 +45,9 @@ export function Footer({ signedIn = false, staff = false, venueName }: { signedI
         </span>
       </div>
       <Link href="/" className="footer-masthead" aria-label={`${venueName} home`}>
+        <VenueLogo className="footer-venue-logo" large />
         <span className="footer-masthead-name">{venueName}</span>
         <span className="footer-masthead-arrow"><ArrowUpRight aria-hidden="true" focusable="false" strokeWidth={1.5} /></span>
-        <i>
-          PLAY IS A<br />
-          GOOD IDEA.
-        </i>
       </Link>
       <div className="club-footer-bottom">
         <span>© {new Date().getFullYear()} {venueName}</span>

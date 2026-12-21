@@ -792,9 +792,9 @@
   display: flex;
   min-width: 0;
 }
-.management-sidebar .brand-image {
-  width: 54px;
-  height: 54px;
+.management-sidebar .venue-brand-logo {
+  width: 42px;
+  height: 42px;
   object-fit: contain;
 }
 .management-collapse-toggle,
@@ -1021,13 +1021,6 @@
   overflow: hidden;
   overflow-wrap: anywhere;
   line-height: 1.12;
-}
-.management-sidebar .rally-initial {
-  display: grid;
-  place-items: center;
-  font-size: 26px;
-  line-height: 1;
-  letter-spacing: 0;
 }
 .club-app .management-sidebar .brand-subtitle {
   max-width: 105px;

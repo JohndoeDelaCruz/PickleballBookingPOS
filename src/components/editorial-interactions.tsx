@@ -12,7 +12,7 @@ import {
 import { money } from "@/lib/booking";
 import { Starburst } from "./starburst";
 
-export function ClubMarquee() {
+export function ClubMarquee({ venueName }: { venueName: string }) {
   const section = useRef<HTMLElement>(null);
   const [inView, setInView] = useState(false);
 
@@ -30,7 +30,7 @@ export function ClubMarquee() {
     <section
       ref={section}
       className="club-marquee"
-      aria-label="The Rally Club spirit"
+      aria-label={`The ${venueName} spirit`}
       data-paused={!inView}
     >
       <div className="club-marquee-window">
@@ -241,7 +241,7 @@ const frames = [
     className: "journal-refreshments",
   },
 ];
-export function CourtsideJournal() {
+export function CourtsideJournal({ venueName }: { venueName: string }) {
   const section = useRef<HTMLElement>(null);
   const track = useRef<HTMLDivElement>(null);
   const position = useRef(frames.length);
@@ -393,7 +393,7 @@ export function CourtsideJournal() {
                 fill
                 sizes="(max-width: 700px) 85vw, 43vw"
               />
-              <span>{frame.n} / RALLY CLUB</span>
+              <span>{frame.n} / {venueName}</span>
             </div>
             <div className="journal-caption">
               <span>{frame.category}</span>

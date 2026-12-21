@@ -8657,3 +8657,15 @@ returns jsonb language sql stable security definer set search_path = '' as $$
 $$;
 
 commit;
+
+
+-- Migration: 202612210075_casa_anastacia_branding.sql
+begin;
+
+alter table public.venue_settings alter column name set default 'Casa Anastacia';
+
+update public.venue_settings
+set name = 'Casa Anastacia'
+where id = true and name is distinct from 'Casa Anastacia';
+
+commit;

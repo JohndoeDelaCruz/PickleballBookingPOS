@@ -30,6 +30,8 @@ import { demoData } from "@/lib/demo";
 import { applyDemoCommand } from "@/lib/demo-command";
 import { WorkspacePageHeading } from "./workspace-page-heading";
 import { useWorkspace } from "./workspace-context";
+import { VenueLogo } from "./brand";
+import { defaultVenueName } from "@/lib/venue-brand";
 import { reservationsForDateHref, workspaceTab, workspaceTabLocation, workspaceTabs, type WorkspaceTab as Tab } from "@/lib/workspace";
 import { DashboardRetry } from "@/components/dashboard-retry";
 import { activeCourts, calendarCourts, courtName, defaultCourts } from "@/lib/courts";
@@ -341,7 +343,7 @@ export function ClubConsole({
     );
     const a = document.createElement("a");
     a.href = url;
-    a.download = `rally-${collections ? "collections" : "transactions"}-${date}.csv`;
+    a.download = `${collections ? "collections" : "transactions"}-${date}.csv`;
     a.click();
     URL.revokeObjectURL(url);
     showToast(collections ? "Collections export downloaded." : "Transactions export downloaded.");
@@ -1489,7 +1491,8 @@ export function ClubConsole({
             {modal === "receipt" && receipt ? (
               <>
                 <div className="print-area">
-                  <div className="receipt-brand">RALLY CLUB</div>
+                  <VenueLogo className="receipt-venue-logo" />
+                  <div className="receipt-brand">{workspace?.venueName ?? defaultVenueName}</div>
                   <p className="receipt-subtitle">
                     {demo ? "DEMONSTRATION RECEIPT" : "TRANSACTION SLIP"}
                     <br />
@@ -2101,7 +2104,7 @@ function ProductArt({ category, index }: { category: string; index: number }) {
             fontWeight="800"
             fill="#183d35"
           >
-            RALLY
+            DRINK
           </text>
           <circle
             cx="80"
@@ -2163,7 +2166,7 @@ function ProductArt({ category, index }: { category: string; index: number }) {
           fontWeight="800"
           fill="#314e42"
         >
-          RALLY
+          PICKLEBALL
         </text>
         <text x="80" y="74" textAnchor="middle" fontSize="5" fill="#314e42">
           CLUB ESSENTIALS

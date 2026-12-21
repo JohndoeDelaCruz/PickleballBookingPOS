@@ -10,6 +10,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Settings2,
+  UserRound,
   X,
 } from "lucide-react";
 import { Brand } from "./brand";
@@ -181,10 +182,10 @@ export function ManagementSidebar({
               <span className="management-label">Sign out</span>
           </button>}
           {demo ? <div className="sidebar-profile">
-            <span aria-hidden="true">RC</span>
+            <span aria-hidden="true"><UserRound size={17} /></span>
             <div className="management-label"><strong>Demo workspace</strong><small>Sample data</small></div>
           </div> : <Link href="/account" className="sidebar-profile" title="Account settings" aria-current={path === "/account" ? "page" : undefined} onNavigate={onMobileClose}>
-            <span aria-hidden="true">RC</span>
+            <span aria-hidden="true"><UserRound size={17} /></span>
             <div className="management-label">
               <strong>{role ? accountRoleLabels[role] : "Staff"}</strong>
               <small>Account settings</small>

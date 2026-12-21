@@ -60,20 +60,22 @@ textarea::placeholder {
 .button-lime:hover {
   background: #ff845d;
 }
-.brand.rally-brand {
+.brand.venue-brand {
   display: flex;
   width: auto;
   gap: 10px;
   font:
-    400 27px/0.9 var(--font-display),
+    750 19px/1.15 var(--font-body),
     sans-serif;
-  letter-spacing: -1px;
+  letter-spacing: -.04em;
 }
-.rally-brand .rally-symbol {
-  width: 27px;
-  height: 29px;
+.venue-brand-logo {
+  display: block;
+  width: 44px;
+  height: 44px;
   flex: none;
-  color: var(--accent);
+  object-fit: contain;
+  border-radius: 50%;
 }
 .brand-subtitle {
   display: block;
@@ -165,29 +167,33 @@ textarea::placeholder {
   width: fit-content;
   min-width: 0;
   max-width: 100%;
+  gap: 10px;
   font:
-    400 clamp(24px, 3vw, 42px)/1.08 var(--font-display),
+    800 clamp(18px, 2.05vw, 28px)/1.12 var(--font-body),
     sans-serif;
-  letter-spacing: -0.065em;
+  letter-spacing: -0.045em;
 }
+.club-wordmark-logo {
+  display: block;
+  width: clamp(42px, 4.5vw, 56px);
+  height: auto;
+  aspect-ratio: 1;
+  flex: none;
+  object-fit: contain;
+  border-radius: 50%;
+}
+.club-wordmark-copy { display: grid; min-width: 0; gap: 3px; }
 .club-wordmark-name {
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  padding: 0.05em 0.08em 0.09em 0;
-}
-.wordmark-dot {
-  color: var(--accent);
+  overflow-wrap: anywhere;
 }
 .club-wordmark small {
   display: block;
-  flex: none;
   font:
-    600 12px/1.6 var(--font-body),
+    650 10px/1.3 var(--font-body),
     sans-serif;
-  letter-spacing: 1.6px;
-  margin: 3px 0 0 17px;
+  letter-spacing: .08em;
+  text-transform: uppercase;
 }
 .club-desktop-links {
   display: flex;
@@ -1232,15 +1238,23 @@ textarea::placeholder {
 }
 .footer-masthead {
   font:
-    400 clamp(38px, 9.5vw, 155px)/1 var(--font-display),
+    750 clamp(28px, 6.5vw, 98px)/1.08 var(--font-body),
     sans-serif;
-  letter-spacing: -0.075em;
+  letter-spacing: -0.055em;
   display: flex;
   align-items: center;
   gap: clamp(8px, 2vw, 24px);
   width: fit-content;
   max-width: 100%;
   padding: 14px 0 30px;
+}
+.footer-venue-logo {
+  width: clamp(78px, 15vw, 188px);
+  height: auto;
+  aspect-ratio: 1;
+  flex: none;
+  border-radius: 50%;
+  object-fit: contain;
 }
 .footer-masthead-name {
   min-width: 0;
@@ -1259,22 +1273,6 @@ textarea::placeholder {
   display: block;
   width: 1em;
   height: 1em;
-}
-.footer-masthead > i {
-  flex: none;
-  transform: rotate(-10deg);
-  font:
-    600 clamp(9px, 1.25vw, 12px)/1.4 var(--font-body),
-    sans-serif;
-  letter-spacing: 0.4px;
-  background: var(--accent);
-  color: var(--ink);
-  width: clamp(58px, 9vw, 100px);
-  aspect-ratio: 1;
-  margin-inline: 8px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
 }
 .club-footer-bottom {
   display: flex;
@@ -1438,7 +1436,7 @@ html:has(.player-entry) {
   align-items: center;
 }
 .player-entry .club-wordmark {
-  font-size: clamp(22px, 2.5vw, 32px);
+  font-size: clamp(18px, 2.15vw, 28px);
 }
 .auth-form {
   display: grid;
@@ -1625,8 +1623,8 @@ html:has(.player-entry) {
 .club-app {
   --console-ink: #2c2c25;
 }
-.club-app .club-sidebar-brand .brand.rally-brand {
-  font-size: 28px !important;
+.club-app .club-sidebar-brand .brand.venue-brand {
+  font-size: 19px !important;
 }
 .club-app .brand-subtitle {
   font-size: 12px;
@@ -1916,7 +1914,11 @@ html:has(.player-entry) {
     gap: 16px;
   }
   .club-wordmark {
-    font-size: clamp(18px, 5.5vw, 28px);
+    font-size: clamp(14px, 4vw, 19px);
+    gap: 7px;
+  }
+  .club-wordmark-logo {
+    width: 40px;
   }
   .club-header-actions {
     gap: 10px;
@@ -2243,7 +2245,7 @@ html:has(.player-entry) {
     width: 13px;
   }
   .footer-masthead {
-    font-size: clamp(31px, 10vw, 59px);
+    font-size: clamp(26px, 6vw, 42px);
     padding: 22px 0 23px;
   }
   .club-footer-bottom {

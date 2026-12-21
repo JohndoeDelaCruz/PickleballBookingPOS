@@ -49,7 +49,7 @@ export async function GET(request: Request) {
         "Content-Type": format === "xlsx"
           ? "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
           : "text/csv; charset=utf-8",
-        "Content-Disposition": `attachment; filename="rally-${date ? "daily" : "monthly"}-finance-${date || month}.${format}"`,
+        "Content-Disposition": `attachment; filename="${date ? "daily" : "monthly"}-finance-${date || month}.${format}"`,
         "Cache-Control": "private, no-store",
         "X-Content-Type-Options": "nosniff",
       },

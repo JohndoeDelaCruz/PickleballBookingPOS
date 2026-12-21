@@ -9,6 +9,7 @@ import { isLandingReloadPending, LANDING_START_READY } from "@/lib/landing-start
 import { isPlayerDashboardPath } from "@/lib/player-bookings";
 import { isPlayerPath } from "@/lib/player";
 import { isPaddleStackDisplayPath } from "@/lib/paddle-stack";
+import { PublicWordmark } from "./brand";
 
 export function Header({
   signedIn,
@@ -91,12 +92,7 @@ export function Header({
   }, [open]);
   if (pathname === "/login" || pathname.startsWith("/demo") || pathname.startsWith("/staff") || pathname.startsWith("/admin") || (pathname === "/account" && staff) || isPaddleStackDisplayPath(pathname) || (signedIn && !staff && isPlayerPath(pathname)))
     return null;
-  const wordmark = (
-    <Link href="/" aria-label={`${venueName} home`} className="club-wordmark" title={venueName}>
-      <span className="club-wordmark-name">{venueName}<span className="wordmark-dot" aria-hidden="true">.</span></span>
-      <small>PICKLEBALL<br />SOCIAL CLUB</small>
-    </Link>
-  );
+  const wordmark = <PublicWordmark venueName={venueName} />;
   const links = [
     { href: "/#play", label: "The game" },
     { href: "/#club", label: "The club" },

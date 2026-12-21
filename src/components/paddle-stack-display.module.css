@@ -316,3 +316,5 @@
     grid-column: auto;
   }
 }
+.venueHeading { display: flex; align-items: center; gap: 14px; min-width: 0; }
+.venueLogo { width: clamp(48px, 6vw, 84px); height: auto; aspect-ratio: 1; flex: none; border-radius: 50%; }

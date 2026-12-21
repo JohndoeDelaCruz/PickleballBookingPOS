@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AuthForm } from "@/components/auth-form";
+import { PublicWordmark } from "@/components/brand";
 import { getSession, getVenueName } from "@/lib/data";
 import { authRedirect } from "@/lib/redirect";
 
@@ -31,13 +32,7 @@ export default async function LoginPage({
   ]);
   if (user && !recovery && !params.error)
     redirect(authRedirect(params.next, staff));
-  const wordmark = (
-    <Link href="/" aria-label={`${venueName} home`} className="club-wordmark" title={venueName}>
-      <span className="club-wordmark-name">
-        {venueName}<span className="wordmark-dot" aria-hidden="true">.</span>
-      </span>
-    </Link>
-  );
+  const wordmark = <PublicWordmark venueName={venueName} />;
 
   return (
     <main id="main" className={`player-entry ${googleSans.variable}`}>

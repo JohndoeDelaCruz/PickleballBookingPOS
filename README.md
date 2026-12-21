@@ -1,6 +1,6 @@
-# Rally Club — Pickleball booking + POS
+# Casa Anastacia — Pickleball booking + POS
 
-First client-presentation build. **Rally Club is placeholder branding.** Built with Next.js 16, TypeScript, Supabase Postgres/Auth/Storage, GSAP, and responsive CSS. The intended deployment target is Vercel.
+Casa Anastacia Private Resort and Events Place. Built with Next.js 16, TypeScript, Supabase Postgres/Auth/Storage, GSAP, and responsive CSS. The intended deployment target is Vercel.
 
 The public site now has its own editorial layout and visual identity: Manrope, Archivo Black and DM Serif Display typography, charcoal/orange accents, a direct session launcher, interactive play modes, and original generated concept photography. See `docs/DESIGN-SOURCES.md` for inspected references, local image paths and generation prompts. Ascent's photographs and old homepage layout are not used.
 
@@ -84,7 +84,7 @@ Court rows include a Delete action with confirmation for unused courts. Booking 
 ## Supabase upgrade — existing database
 
 1. Confirm the database is the client's PickleballPOS project. If court management is installed and court deletion is pending, start with `202611070015_court_deletion.sql`.
-2. Apply pending migrations in filename order. From migration 015, start with `202611080000_pos_compatibility.sql` and continue from `202611090016_paddle_stack.sql` through `202612170074_open_play_monthly_qualification.sql`. The repository intentionally skips 040. A database at 050 needs migrations 051 through 074.
+2. Apply pending migrations in filename order. From migration 015, start with `202611080000_pos_compatibility.sql` and continue from `202611090016_paddle_stack.sql` through `202612210075_casa_anastacia_branding.sql`. The repository intentionally skips 040. A database at 050 needs migrations 051 through 075.
 3. Deploy the matching app version. Verify cashier shifts and assignments, booking payment review, Paddle Stack, and the finance workbooks in the workspace. Enter and publish this venue’s membership prices and benefits from Venue settings. Enable and configure court discounts there if the venue offers them.
 
 The compatibility migration preserves existing sale numbers and keeps past payments in the ledger. It also makes cashier booking lookups use a restricted database function. The newer migrations add expenses, account roles and cashier assignments, open-play scoring and rotation, membership billing and booking discounts, and inventory photos.
@@ -94,6 +94,8 @@ Migration 049 enables deletion from **Account settings** and from **Access** for
 Migration 050 adds **Pick players** in Paddle Stack. Owners and managers can drag or tap four waiting players into the lineup on a free court during open play. Paddle Stack pairs the teams and keeps the other players in queue order.
 
 Migrations 051–074 add queue reordering, player profiles and account-linked check-ins, live and monthly rankings, session history, fairer matchmaking, game cancellation, reopening sessions, profile visits and membership sale cancellation. Apply them before enabling the matching features in production. Each database retains its own player, venue, scheduling and payment data.
+
+Migration 075 updates the saved venue name to Casa Anastacia and sets the new default. The supplied Casa Anastacia logo is a fixed asset under `public/branding`, shared by the site, staff workspace, receipts, browser icons, and installable app. Venue Settings can still change the displayed name.
 
 The player dashboard includes installable app navigation, booking history, profile and open-play standings. To enable Google sign-in, configure the Google provider with credentials for this project's Supabase Auth and allow this site's `/auth/callback` URL. Set `NEXT_PUBLIC_GOOGLE_SIGN_IN_ENABLED=true` for the deployment after configuration.
 

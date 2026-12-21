@@ -19,7 +19,7 @@ export function WorkspaceShell({ children, venueName, role, roleLoading = false,
   const params = useSearchParams();
   const consolePage = path === "/staff";
   const tab = workspaceTab(params.get("tab"));
-  const context = useMemo(() => ({ courtCount, totalCourtCount, setPendingCount }), [courtCount, totalCourtCount]);
+  const context = useMemo(() => ({ venueName, courtCount, totalCourtCount, setPendingCount }), [venueName, courtCount, totalCourtCount]);
   function selectTab(next: WorkspaceTab) {
     const current = window.location.href;
     const destination = workspaceTabLocation(current, next);

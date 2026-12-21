@@ -76,7 +76,7 @@ export default async function Home() {
           <ArrowUpRight size={30} />
         </Link>
       </div>
-      <ClubMarquee />
+      <ClubMarquee venueName={venue.name} />
       <PlaySelector
         courtRate={venue.hourly_rate ?? 100}
         openRate={venue.open_play_price}
@@ -98,7 +98,7 @@ export default async function Home() {
             )}
           </h2>
           <div className="manifesto-copy" data-slide="left">
-            <span>THIS IS RALLY.</span>
+            <span>This is {venue.name}.</span>
             <p>
               A place to put your phone down, pick a paddle up, and feel a
               little more like yourself. First game or fiftieth, there’s always
@@ -153,7 +153,7 @@ export default async function Home() {
           <CounterProductCard products={products} />
         </section>
       )}
-      <CourtsideJournal />
+      <CourtsideJournal venueName={venue.name} />
       <section className="club-finish" id="visit">
         <div className="finish-topline">
           <span className="editorial-label">

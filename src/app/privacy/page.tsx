@@ -9,7 +9,7 @@ export default async function Privacy() {
         <span className="eyebrow">YOUR DETAILS, HANDLED WITH CARE</span>
         <h1>PRIVACY POLICY.</h1>
         <p>
-          How Rally Club uses information you share through this website.
+          How {venue.name} uses information you share through this website.
         </p>
       </div>
       <div className="prose">
@@ -57,7 +57,7 @@ export default async function Privacy() {
               .
             </>
           ) : (
-            "Please contact Rally staff directly for privacy questions or account requests. Contact details will be added here before reservations open."
+            `Please contact ${venue.name} staff directly for privacy questions or account requests. Contact details will be added here before reservations open.`
           )}
         </p>
       </div>
