@@ -1538,9 +1538,9 @@ export function ClubConsole({
                     </b>
                   </div>
                   <p className="receipt-thanks">
-                    Good games. Great company.
+                    Thank you for visiting.
                     <br />
-                    See you at the net.
+                    See you again soon.
                   </p>
                   <small className="receipt-disclaimer">
                     A record of the transaction. Request the venue’s authorized invoice separately.
@@ -1557,7 +1557,7 @@ export function ClubConsole({
                   className="console-button full-width no-print"
                   onClick={() => setModal(null)}
                 >
-                  Back to the club
+                  Close receipt
                 </button>
               </>
             ) : (

@@ -8,7 +8,7 @@ import { ClubConsole } from "@/components/club-console";
 import { workspaceTab } from "@/lib/workspace";
 import { getRegisterDay } from "@/lib/register-data";
 export const metadata: Metadata = {
-  title: "Club management",
+  title: "Venue management",
   robots: { index: false, follow: false },
 };
 export default async function StaffPage({

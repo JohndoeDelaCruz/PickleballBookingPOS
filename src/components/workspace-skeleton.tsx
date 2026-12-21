@@ -3,7 +3,7 @@ import type { WorkspaceView } from "@/lib/workspace";
 import styles from "./workspace-skeleton.module.css";
 
 const labels: Record<WorkspaceView, string> = {
-  overview: "club overview", pos: "point of sale", bookings: "reservations",
+  overview: "venue overview", pos: "point of sale", bookings: "reservations",
   inventory: "inventory", transactions: "transactions", reports: "sales reports",
   expenses: "expenses",
   access: "account access",

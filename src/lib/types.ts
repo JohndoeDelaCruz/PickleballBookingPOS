@@ -37,7 +37,7 @@ export type VenueSettings = {
 export const defaultVenue: VenueSettings = {
   id: true,
   name: defaultVenueName,
-  tagline: "Good games. Great company. Higher together.",
+  tagline: "Private resort, events place and pickleball court.",
   address: "",
   city: "",
   phone: "",

@@ -343,7 +343,7 @@ export function CourtsideJournal({ venueName }: { venueName: string }) {
         <div className="journal-controls">
           <button
             type="button"
-            aria-label="Previous club image"
+            aria-label="Previous resort photo"
             aria-controls={`${id}-track`}
             onClick={() => move(-1)}
           >
@@ -351,7 +351,7 @@ export function CourtsideJournal({ venueName }: { venueName: string }) {
           </button>
           <button
             type="button"
-            aria-label="Next club image"
+            aria-label="Next resort photo"
             aria-controls={`${id}-track`}
             onClick={() => move(1)}
           >
