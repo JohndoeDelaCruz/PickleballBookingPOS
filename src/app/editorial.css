@@ -304,20 +304,19 @@ textarea::placeholder {
   pointer-events: none;
 }
 .hero-photo {
-  left: 38%;
   overflow: hidden;
   z-index: -2;
 }
 .hero-image {
   object-fit: cover;
-  object-position: 50% 65%;
+  object-position: 50% 62%;
   will-change: transform;
 }
 .hero-shade {
   z-index: -1;
   background:
-    linear-gradient(90deg, #10241c 0%, #10241c 38%, #10241c99 46%, #10241c00 64%),
-    linear-gradient(0deg, #10241c55, transparent 35%);
+    linear-gradient(90deg, #0b1715b8 0%, #0b171580 35%, #0b17151a 75%),
+    linear-gradient(0deg, #0b171550, transparent 40%);
 }
 .hero-content {
   display: flex;
@@ -547,15 +546,11 @@ textarea::placeholder {
   .club-hero {
     min-height: calc(620px + var(--header-height));
   }
-  .hero-photo {
-    left: 0;
-    bottom: 20%;
-  }
   .hero-image {
-    object-position: 50% 72%;
+    object-position: 46% 50%;
   }
   .hero-shade {
-    background: linear-gradient(0deg, #10241c 0%, #10241c 20%, #10241cc9 33%, #10241c25 53%, transparent 70%);
+    background: linear-gradient(0deg, #0b1715e6 0%, #0b1715b3 26%, #0b171533 55%, transparent 75%);
   }
   .hero-content {
     width: auto;

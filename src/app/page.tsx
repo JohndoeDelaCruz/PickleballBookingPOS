@@ -31,7 +31,7 @@ export default async function Home() {
               alt="Casa Anastacia's illuminated pickleball court beside the resort building and swimming pool"
               fill
               preload
-              sizes="(max-width: 600px) 100vw, 62vw"
+              sizes="100vw"
             />
           </div>
           <div className="hero-shade" aria-hidden="true" />
