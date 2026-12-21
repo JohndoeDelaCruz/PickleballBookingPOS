@@ -1,11 +1,24 @@
 "use server";
 
+import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { changeAccountPassword } from "@/lib/password";
 import { turnstileSiteKey } from "@/lib/captcha";
 import { deleteAccount, type AccountDeletionResult } from "@/lib/account-deletion";
 import { accountDeletionConfirmation } from "@/lib/account-roles";
 import { readVerifiedUser } from "@/lib/session-access";
+import { playerAccountPath } from "@/lib/player";
+
+export async function signOutPlayer() {
+  const db = await createClient();
+  const { error } = await db.auth.signOut({ scope: "local" });
+  if (error) {
+    // Supabase can clear the local session even if its logout request fails.
+    const { data: { session } } = await db.auth.getSession();
+    if (session) redirect(`${playerAccountPath}?signout=failed`);
+  }
+  redirect("/login");
+}
 
 export async function changePassword(input: unknown) {
   const supabase = await createClient();

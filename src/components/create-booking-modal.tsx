@@ -15,6 +15,7 @@ import { resolveSchedule, scheduleHours } from "@/lib/schedule";
 import type { PaymentOption, VenueSettings } from "@/lib/types";
 import { EquipmentRental } from "./equipment-rental";
 import { Modal } from "./modal";
+import { useToast } from "./toast";
 import { WalkInCustomerLookup } from "./walk-in-customer-lookup";
 
 type ReservationType = "court" | "open_play" | "block";
@@ -23,17 +24,17 @@ const customerDetails = bookingSchema.pick({ customer_name: true, customer_phone
 const blockDetails = bookingSchema.pick({ customer_name: true });
 
 export function CreateBookingModal({
-  date, venue, manager, onClose, onWalkInSaved, closing,
+  date, venue, manager, onClose, closing,
 }: {
   date: string;
   venue: VenueSettings;
   manager: boolean;
   onClose: () => void;
-  onWalkInSaved: () => void;
   closing: boolean;
 }) {
   const courts = activeCourts(venue.courts);
   const today = localDate();
+  const showToast = useToast();
   const [type, setType] = useState<ReservationType>("court");
   const [{ step, direction }, setStepPosition] = useState<StepPosition>({ step: 0, direction: null });
   const [bookingDate, setBookingDate] = useState(date < today ? today : date);
@@ -197,12 +198,11 @@ export function CreateBookingModal({
             return;
           }
         }
+        const walkIn = !manager || memberId;
+        showToast(walkIn ? "Walk-in booking saved." : blocked ? "Court time blocked." : "Booking saved.");
         onClose();
-        if ((!manager || memberId) && bookingDate !== date) router.push(`/admin?date=${bookingDate}`);
-        else {
-          if (!manager || memberId) onWalkInSaved();
-          router.refresh();
-        }
+        if (walkIn && bookingDate !== date) router.push(`/admin?date=${bookingDate}`);
+        else router.refresh();
       } catch {
         setError("Couldn’t confirm the update. Check the calendar before starting another booking.");
       }

@@ -2010,6 +2010,7 @@ test("full database: atomic checkout, ledger integrity, permissions, booking dep
         $$;
         alter table storage.objects add column owner uuid references auth.users, add column owner_id text;`);
       await db.exec(await readFile("supabase/migrations/202611270049_account_deletion.sql", "utf8"));
+      await db.exec(await readFile("supabase/migrations/202612060053_player_profiles.sql", "utf8"));
 
       const manager = randomUUID(), staff = randomUUID(), customer = randomUUID();
       await db.query(`insert into auth.users(id,email) values
@@ -2017,6 +2018,26 @@ test("full database: atomic checkout, ledger integrity, permissions, booking dep
         [manager, staff, customer]);
       await db.query("insert into public.staff_members(user_id,role) values ($1,'manager'),($2,'cashier')", [manager, staff]);
       await db.query("insert into auth.sessions select id,id from auth.users where id in ($1,$2,$3,$4)", [owner, manager, staff, customer]);
+
+      const avatar = "data:image/webp;base64,dGVzdA==";
+      const cover = "data:image/webp;base64,Y292ZXI=";
+      await assert.rejects(() => as(staff, () => db.query("insert into public.player_profiles(user_id) values($1)", [customer])), /row-level security/);
+      await as(customer, () => db.query("insert into public.player_profiles(user_id,nickname,avatar_data) values($1,'Mika',$2)", [customer, avatar]));
+      await db.exec(await readFile("supabase/migrations/202612060057_player_cover_photo.sql", "utf8"));
+      assert.deepEqual((await as(customer, () => db.query("select avatar_data,cover_data from public.player_profiles"))).rows,
+        [{ avatar_data: avatar, cover_data: null }]);
+      await assert.rejects(() => as("", () => db.query("select * from public.player_profiles"), "anon"), /permission denied/);
+      assert.deepEqual((await as(manager, () => db.query("select * from public.player_profiles"))).rows, []);
+      assert.deepEqual((await as(manager, () => db.query("update public.player_profiles set cover_data=$1 returning user_id", [cover]))).rows, []);
+      await assert.rejects(() => as(customer, () => db.query("update public.player_profiles set avatar_data='https://example.test/photo.png'")), /check constraint/);
+      await assert.rejects(() => as(customer, () => db.query("update public.player_profiles set cover_data='https://example.test/cover.png'")), /check constraint/);
+      await assert.rejects(() => as(customer, () => db.query(
+        "update public.player_profiles set cover_data='data:image/webp;base64,' || repeat('A', 262144)")), /check constraint/);
+      await as(customer, () => db.query("update public.player_profiles set cover_data=$1", [cover]));
+      await as(customer, () => db.query(`insert into public.player_profiles(user_id,bio) values($1,'Evening doubles')
+        on conflict (user_id) do update set bio=excluded.bio`, [customer]));
+      assert.deepEqual((await as(customer, () => db.query("select nickname,bio,avatar_data,cover_data from public.player_profiles"))).rows,
+        [{ nickname: "Mika", bio: "Evening doubles", avatar_data: avatar, cover_data: cover }]);
 
       const remove = async (actor: string, target = actor, role: string | null = null, confirmation = "DELETE", session = actor) => {
         await db.query("select set_config('request.jwt.claim.session_id',$1,false)", [session]);
@@ -2059,6 +2080,7 @@ test("full database: atomic checkout, ledger integrity, permissions, booking dep
       const [paidBooking] = await bookingPayment();
       assert.equal(paidBooking?.user_id, customer);
       await remove(customer);
+      assert.equal((await db.query("select user_id from public.player_profiles where user_id=$1", [customer])).rows.length, 0);
       await assert.rejects(() => remove(customer), /Log in again/);
       assert.deepEqual(await bookingPayment(), [{ ...paidBooking, user_id: null }]);
       assert.deepEqual((await db.query("select user_id from public.membership_applications where id = $1", [membership])).rows, [{ user_id: null }]);
@@ -2080,6 +2102,96 @@ test("full database: atomic checkout, ledger integrity, permissions, booking dep
       assert.equal(accounts.row_count, 0);
       assert.equal((await db.query("select id from auth.users where id in ($1,$2,$3)", [customer, staff, manager])).rows.length, 0);
       assert.equal((await db.query("select id from auth.sessions where user_id in ($1,$2,$3)", [customer, staff, manager])).rows.length, 0);
+    });
+
+    await t.test("profile names replace signup names in Access and membership sales", async () => {
+      const customer = randomUUID();
+      const email = "display-name@example.test";
+      const accountName = "Profile Search Fixture";
+      await db.query(`insert into auth.users(id, email, raw_user_meta_data)
+        values ($1, $2, jsonb_build_object('full_name', $3::text, 'picture', 'test-avatar'))`, [customer, email, accountName]);
+      const saveName = (name: string) => as(customer, () => db.query(`insert into public.player_profiles(user_id, nickname)
+        values ($1, $2) on conflict (user_id) do update set nickname = excluded.nickname`, [customer, name]));
+      await saveName("Fixture Ace");
+      await db.exec(await readFile("supabase/migrations/202612070058_staff_player_display_names.sql", "utf8"));
+
+      type Account = { id: string; full_name: string; email: string };
+      const list = (actor: string, text: string) =>
+        call<{ rows: Account[] }>(actor, "admin_list_accounts", [text, 1]).then(({ rows }) => rows);
+      const find = (actor: string, text: string) => as(actor, () =>
+        db.query<Account>("select * from public.pos_find_membership_customers($1)", [text])).then(({ rows }) => rows);
+
+      const [account] = await list(owner, "fixture ace");
+      assert.equal(account.id, customer);
+      assert.equal(account.full_name, "Fixture Ace");
+      assert.equal(account.email, email);
+      const [maskedMatch] = await find(owner, "Fixture Ace");
+      assert.equal(maskedMatch.id, customer);
+      assert.equal(maskedMatch.full_name, "Fixture Ace");
+      assert.equal(maskedMatch.email, "d•••@e•••");
+      assert.equal((await find(owner, email))[0].email, email);
+      assert.deepEqual(await list(owner, accountName), []);
+      assert.deepEqual(await find(owner, accountName), []);
+
+      const newName = "Fixture Updated With A Longer Name";
+      await saveName("Fixture  Updated With A Longer Name");
+      assert.deepEqual(await list(owner, "Fixture Ace"), []);
+      assert.deepEqual(await find(owner, "Fixture Ace"), []);
+      assert.equal((await list(owner, newName))[0].full_name, newName);
+      assert.equal((await find(owner, newName))[0].id, customer);
+      assert.deepEqual((await db.query("select raw_user_meta_data from auth.users where id=$1", [customer])).rows,
+        [{ raw_user_meta_data: { full_name: newName, picture: "test-avatar" } }]);
+
+      await saveName("");
+      assert.equal((await find(owner, email))[0].full_name, newName);
+      await assert.rejects(() => list(customer, newName), /Manager or owner authorization/);
+      await assert.rejects(() => find(customer, newName), /staff|permission/i);
+    });
+
+    await t.test("managers can reverse mistaken membership sales without charging a new cash drawer", async () => {
+      await db.exec(await readFile("supabase/migrations/202612070059_membership_sale_cancellation.sql", "utf8"));
+      const customer = randomUUID(), saleId = randomUUID();
+      await db.query("insert into auth.users(id,email) values ($1,'mistaken-membership@example.test')", [customer]);
+      const { revision, price } = (await db.query<{ revision: number; price: number }>(
+        "select revision, (details->>'price_cents')::integer as price from public.membership_settings where id")).rows[0];
+      const originalShift = await call<string>(owner, "pos_open_shift", [0]);
+      await as(owner, () => db.query(
+        "select * from public.pos_sell_membership($1,$2,'annual',$3,'cash',$4,null,false)", [saleId, customer, revision, price]));
+
+      type ActivePage = { row_count: number; rows: ActiveMembershipRow[] };
+      async function list(actor: string) {
+        const first = await call<ActivePage>(actor, "list_active_memberships", [1]);
+        const rows = [...first.rows];
+        for (let page = 2; rows.length < first.row_count; page++) {
+          rows.push(...(await call<ActivePage>(actor, "list_active_memberships", [page])).rows);
+        }
+        return rows;
+      }
+      const rows = await list(owner);
+      const membership = rows.find((row) => row.cancellable_sale?.id === saleId);
+      assert.ok(membership);
+      assert.equal(membership.cancellable_sale?.paid_cents, price);
+      assert.equal(membership.cancellable_sale?.payment_method, "cash");
+      assert.equal(rows.find((row) => row.email === "active-test-1@example.test")?.cancellable_sale, null);
+      assert.equal((await list(cashier)).find((row) => row.id === membership.id)?.cancellable_sale, null);
+      await assert.rejects(() => call(cashier, "pos_void_membership_sale", [saleId, "Accidentally entered"]), /Manager authorization/);
+      await assert.rejects(() => call(player, "pos_void_membership_sale", [saleId, "Accidentally entered"]), /Authorized staff/);
+
+      await call(owner, "pos_close_shift", [originalShift, 0]);
+      const newShift = await call<string>(owner, "pos_open_shift", [0]);
+      const voidSale = () => call(owner, "pos_void_membership_sale", [saleId, "Accidentally entered"]);
+      await voidSale();
+      await voidSale();
+      assert.ok(!(await list(owner)).some((row) => row.id === membership.id));
+      assert.deepEqual((await db.query("select status, review_note from public.membership_applications where id=$1", [membership.id])).rows,
+        [{ status: "refunded", review_note: "Sale cancelled. No payment was collected." }]);
+      assert.deepEqual((await db.query(
+        "select amount_cents, method, shift_id, reason from public.pos_refunds where sale_id=$1", [saleId])).rows,
+        [{ amount_cents: price, method: "cash", shift_id: originalShift, reason: "No payment collected. Accidentally entered" }]);
+      assert.deepEqual((await db.query("select paid_cents, refunded_cents, status from public.pos_sales where id=$1", [saleId])).rows,
+        [{ paid_cents: price, refunded_cents: price, status: "refunded" }]);
+      await call(owner, "pos_close_shift", [newShift, 0]);
+      assert.deepEqual((await db.query("select expected_cents from public.pos_shifts where id=$1", [newShift])).rows, [{ expected_cents: 0 }]);
     });
   } finally {
     await db.close();

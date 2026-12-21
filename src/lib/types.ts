@@ -136,6 +136,7 @@ export type OpenPlayAvailability = {
   players: number;
   remaining: number | null;
   conflict: boolean;
+  live_board_id?: string | null;
 };
 
 export const statusLabels: Record<BookingStatus, string> = {

@@ -11,6 +11,7 @@ import { getSession } from "@/lib/data";
 import { financeBookingSchema } from "@/lib/finance";
 import { bookingError } from "@/lib/customer-request";
 import { posMessage } from "@/lib/pos-message";
+import { playerHomePath } from "@/lib/player";
 import { membershipApplyPath, membershipReviewPath } from "@/lib/membership-applications";
 const id = z.uuid();
 const cents = z.int().min(0).max(100000000);
@@ -49,6 +50,12 @@ const schema = z.discriminatedUnion("op", [
     method: z.enum(["cash", "gcash"]),
     reason: z.string().trim().min(3).max(200),
     restock: z.boolean(),
+    verified: z.literal(true),
+  }),
+  z.object({
+    op: z.literal("void_membership_sale"),
+    id,
+    reason: z.string().trim().min(3).max(200),
     verified: z.literal(true),
   }),
 ]);
@@ -277,11 +284,17 @@ export async function posCommand(
           p_restock: c.restock,
         };
         break;
+      case "void_membership_sale":
+        rpc = "pos_void_membership_sale";
+        args = { p_sale: c.id, p_reason: c.reason };
+        break;
     }
     const { data, error } = await db.rpc(rpc, args);
     if (error) {
       if (c.op === "product" && c.photo !== undefined && error.code === "PGRST202")
         return { error: "Apply migration 038 to save product photos." };
+      if (c.op === "void_membership_sale" && error.code === "PGRST202")
+        return { error: "Apply migration 059 to cancel sales entered without payment." };
       const match = error.message.match(/(?:POS|Booking):\s*([\s\S]+)/);
       return {
         error: match ? posMessage(match[1]) : (c.op === "open" || c.op === "close"
@@ -297,8 +310,10 @@ export async function posCommand(
     revalidatePath("/my-bookings/all");
     if (c.op === "close") revalidatePath("/my-bookings");
     revalidatePath("/booking/[id]", "page");
-    if (c.op === "reject_payment" || c.op === "refund") revalidatePath("/book");
-    if (c.op === "refund") {
+    if (c.op === "reject_payment") revalidatePath("/book");
+    if (c.op === "refund" || c.op === "void_membership_sale") {
+      revalidatePath("/book");
+      revalidatePath(playerHomePath);
       revalidatePath(membershipReviewPath);
       revalidatePath(membershipApplyPath);
       revalidatePath("/account");
@@ -314,6 +329,8 @@ export async function posCommand(
           ? "Connection interrupted. Refresh the register to check the shift status."
           : parsed.data.op === "reject_payment"
           ? "Connection interrupted. Refresh to check the booking status before retrying."
+          : parsed.data.op === "refund" || parsed.data.op === "void_membership_sale"
+          ? "Connection interrupted. Check Transactions for the reversal before trying again."
           : "Connection interrupted. Retry the same checkout to check its saved result before starting another sale.",
     };
   }

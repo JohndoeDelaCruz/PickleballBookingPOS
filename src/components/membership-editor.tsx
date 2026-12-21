@@ -8,6 +8,7 @@ import { parseSettingNumber } from "@/lib/settings-input";
 import { membershipTerms } from "@/lib/membership-applications";
 import { benefitIcons } from "./membership-benefit-icons";
 import { MembershipDiscountEditor } from "./membership-discount-editor";
+import { useToast } from "./toast";
 import styles from "./membership-editor.module.css";
 
 const pageTextFields = [
@@ -26,13 +27,12 @@ export function MembershipEditor({ initial }: { initial: MembershipPlan }) {
   const [benefitKeys, setBenefitKeys] = useState(() => initial.details.benefits.map((_, id) => ({ id, startOpen: false })));
   const nextBenefitKey = useRef(initial.details.benefits.length);
   const [error, setError] = useState("");
-  const [message, setMessage] = useState("");
+  const showToast = useToast();
   const [pending, startTransition] = useTransition();
   const disabled = pending || revision === null;
 
   function update<K extends keyof MembershipDetails>(key: K, value: MembershipDetails[K]) {
     setDetails((current) => ({ ...current, [key]: value }));
-    setMessage("");
     setError("");
   }
 
@@ -43,7 +43,6 @@ export function MembershipEditor({ initial }: { initial: MembershipPlan }) {
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (pending || revision === null) return;
-    setMessage("");
     setError("");
     const amount = parseSettingNumber(price, { min: 0, max: maxMembershipPrice });
     if (amount.value == null) {
@@ -61,7 +60,7 @@ export function MembershipEditor({ initial }: { initial: MembershipPlan }) {
         setDetails(result.details);
         setPrice(String(result.details.price_cents / 100));
         setRevision(result.revision);
-        setMessage("Membership details published.");
+        showToast("Membership details published.");
       } catch {
         setError("Membership details couldn’t be saved. Please try again.");
       }
@@ -99,7 +98,6 @@ export function MembershipEditor({ initial }: { initial: MembershipPlan }) {
             <label className="field"><span>Price (PHP)</span>
               <input required inputMode="decimal" maxLength={9} value={price} onChange={(event) => {
                 setPrice(event.target.value);
-                setMessage("");
                 setError("");
               }} />
             </label>
@@ -170,7 +168,6 @@ export function MembershipEditor({ initial }: { initial: MembershipPlan }) {
       </div>
     </section>
     {error && <p className="error-message" role="alert">{error}</p>}
-    {message && <p className="success-message" role="status">{message}</p>}
     <div className="settings-save workspace-save-bar">
       <button className="console-button primary" disabled={disabled}>
         <Save size={16} aria-hidden="true" />{pending ? "Publishing…" : "Publish membership details"}

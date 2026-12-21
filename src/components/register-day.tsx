@@ -9,6 +9,7 @@ import { addDays, formatDate, localDate } from "@/lib/booking";
 import { centavos, peso, type Shift } from "@/lib/pos";
 import type { RegisterDay as RegisterData } from "@/lib/register";
 import { Modal } from "./modal";
+import { useToast } from "./toast";
 import { useAnimatedModal } from "./use-animated-modal";
 import styles from "./register-day.module.css";
 
@@ -18,7 +19,7 @@ export function OnDutyControl({ data, date, manager, followToday }: {
   const router = useRouter();
   const [expired, setExpired] = useState(false);
   const [editing, setEditing, editClosing] = useAnimatedModal<true>();
-  const [status, setStatus] = useState("");
+  const showToast = useToast();
 
   useEffect(() => {
     if (!followToday) return;
@@ -49,15 +50,14 @@ export function OnDutyControl({ data, date, manager, followToday }: {
         <p>{assignment?.name || assignment?.label || "Unassigned"}</p>
         {assignment && !assignment.eligible && <small>No longer eligible</small>}
         {data.operators.length > 0 && <small>Opened register: {data.operators.join(", ")}</small>}
-        {status && <small className={styles.saved} role="status">{status}</small>}
       </> : <p role="status">{waiting ? "Checking the new day’s assignment…" : "Staff assignment unavailable"}</p>}
     </div>
     {data && manager && !waiting && <button type="button" className="console-button small" aria-haspopup="dialog"
-      onClick={() => { setStatus(""); setEditing(true); }}>
+      onClick={() => setEditing(true)}>
       {assignment ? "Edit assignment" : "Assign staff"}
     </button>}
     {data && !waiting && editing && <AssignmentDialog data={data} date={date} closing={editClosing} onClose={() => setEditing(null)}
-      onSaved={(message) => { setStatus(message); setEditing(null); }} />}
+      onSaved={(message) => { showToast(message); setEditing(null); }} />}
   </div>;
 }
 
@@ -114,7 +114,7 @@ export function RegisterControl({ data, shift, operator, ready, compact = false 
   data: RegisterData | null; shift?: Shift; operator: string; ready: boolean; compact?: boolean;
 }) {
   const [dialog, setDialog, closing] = useAnimatedModal<true>();
-  const [status, setStatus] = useState("");
+  const showToast = useToast();
   const someoneElse = shift ? null : data?.active;
   return <div className={compact ? styles.compact : styles.row} role="group" aria-label="Front desk register">
     {!compact && <span className={styles.rowIcon}><Banknote size={16} aria-hidden="true" /></span>}
@@ -123,14 +123,13 @@ export function RegisterControl({ data, shift, operator, ready, compact = false 
       <p><span className={`${styles.dot} ${shift || someoneElse ? styles.active : ""}`} />
         {shift ? (compact ? "Register open" : "Shift open")
           : someoneElse ? `Open · ${someoneElse.label}` : compact ? "Register closed" : "Shift closed"}</p>
-      {status && <small className={styles.saved} role="status">{status}</small>}
     </div>
     {!someoneElse && <button type="button" className="console-button small" disabled={!ready} aria-haspopup="dialog"
-      onClick={() => { setStatus(""); setDialog(true); }}>
+      onClick={() => setDialog(true)}>
       {shift ? "Close shift" : "Open shift"}
     </button>}
     {dialog && <RegisterShiftDialog shift={shift} operator={operator} closing={closing} onClose={() => setDialog(null)}
-      onSaved={(message) => { setStatus(message); setDialog(null); }} />}
+      onSaved={(message) => { showToast(message); setDialog(null); }} />}
   </div>;
 }
 

@@ -177,6 +177,38 @@ test("missing or expired confirmation codes and account lookup failures return u
   );
 });
 
+test("Google auth uses the existing session exchange and preserves a booking return", async () => {
+  const next = "/book?play=open&date=2026-12-06";
+  const callback = new URL(authCallbackUrl("https://ascent.example", next, "google"));
+  assert.equal(callback.pathname, "/auth/callback");
+  assert.equal(callback.searchParams.get("provider"), "google");
+  callback.searchParams.set("code", "test-google-code");
+  callback.searchParams.set("sb_flow_id", "test-google-flow");
+  const { client, calls } = fixture();
+  assert.equal(await authCallbackDestination(callback.searchParams, client), next);
+  assert.deepEqual(calls, { code: "test-google-code", flowId: "test-google-flow", roleChecks: 1 });
+  callback.searchParams.delete("next");
+  assert.equal(await authCallbackDestination(callback.searchParams, fixture({ staff: true }).client), "/staff");
+});
+
+test("Google callback errors return to login without losing a safe next page", async () => {
+  const next = "/book?play=open";
+  const { client, calls } = fixture();
+  const cancelled = new URLSearchParams({ provider: "google", error: "access_denied", next });
+  const destination = new URL(await authCallbackDestination(cancelled, client), "https://ascent.example");
+  assert.equal(destination.pathname, "/login");
+  assert.equal(destination.searchParams.get("error"), "google-cancelled");
+  assert.equal(destination.searchParams.get("next"), next);
+  assert.equal(calls.code, undefined);
+  assert.equal(calls.roleChecks, 0);
+
+  const failed = new URLSearchParams({ provider: "google", code: "expired", next: "//outside.example" });
+  assert.equal(
+    await authCallbackDestination(failed, fixture({ exchangeError: true }).client),
+    "/login?error=google",
+  );
+});
+
 test("signup confirmation recovers the original local return path from the email", () => {
   const next = "/book?court=2&date=2026-10-24#availability";
   const emailUrl = new URL("https://rally.example/auth/confirm");

@@ -1,40 +1,39 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ArrowRight, ArrowUpRight, BadgeCheck, Settings, ShoppingBag } from "lucide-react";
+import { ArrowRight, ArrowUpRight, BadgeCheck, CalendarDays, History, Plus, Settings, ShoppingBag, Trophy } from "lucide-react";
 import { z } from "zod";
 import { CurrentMatches } from "@/components/current-matches";
 import { DashboardRetry } from "@/components/dashboard-retry";
 import { OffDutyCloseout } from "@/components/off-duty-closeout";
-import { formatDate, localDate, TIME_ZONE } from "@/lib/booking";
+import { PlayerIdentity } from "@/components/player-identity";
+import { PlayerMatchRecord } from "@/components/player-match-record";
+import app from "@/components/player-app.module.css";
+import { formatDate, upcomingBookingFilters } from "@/lib/booking";
 import { pickupDeadline, pickupOrderPath, pickupOrderSchema } from "@/lib/counter-orders";
 import { getCurrentMembership, getSession, getVenue } from "@/lib/data";
 import { membershipApplyPath, membershipStatus } from "@/lib/membership-applications";
 import { bookingSummaryColumns } from "@/lib/player-bookings";
+import { playerFinalResultsPath } from "@/lib/paddle-stack";
+import { playerLeaderboardPath, playerMatchRecordSchema, playerOpenPlayPath } from "@/lib/player";
+import { getPlayerProfile, getPlayerRecognition } from "@/lib/player-data";
 import type { Shift } from "@/lib/pos";
 import { createClient } from "@/lib/supabase/server";
 import { BookingOverview } from "./booking-overview";
 import styles from "./my-bookings.module.css";
 
-export const metadata: Metadata = { title: "My bookings" };
-
-const localHour = new Intl.DateTimeFormat("en-PH", { timeZone: TIME_ZONE, hour: "numeric", hourCycle: "h23" });
+export const metadata: Metadata = { title: "Player home", robots: { index: false, follow: false } };
 
 export default async function MyBookings() {
-  const { user, offDuty } = await getSession();
+  const { user, staff, offDuty } = await getSession();
   if (!user) redirect("/login?next=/my-bookings");
 
   const db = await createClient();
   const now = new Date();
-  const today = localDate(now);
-  const hour = Number(localHour.format(now));
+  const { today, dateFilter, statusFilter } = upcomingBookingFilters(now);
   const nowIso = now.toISOString();
-  // PostgREST compares individual columns. For earlier starts, require enough whole hours to end after the current hour.
-  const remainingToday = Array.from({ length: hour }, (_, start) =>
-    `and(start_hour.eq.${start},duration.gt.${hour - start})`);
-  remainingToday.push(`start_hour.gte.${hour}`);
   const upcoming = () => db.from("bookings").select(bookingSummaryColumns).eq("user_id", user.id)
-    .or(`booking_date.gt.${today},and(booking_date.eq.${today},or(${remainingToday.join(",")}))`);
+    .or(dateFilter);
 
   const [
     { venue },
@@ -43,10 +42,13 @@ export default async function MyBookings() {
     membership,
     { data: pickupRows, error: pickupError },
     openShiftResult,
+    player,
+    matchRecordResult,
+    recognition,
   ] = await Promise.all([
     getVenue(),
     upcoming()
-      .or(`status.in.(confirmed,awaiting_verification),and(status.eq.awaiting_payment,hold_expires_at.gt.${nowIso})`)
+      .or(statusFilter)
       .order("booking_date").order("start_hour").order("id").limit(3),
     upcoming()
       .eq("status", "awaiting_payment").gt("hold_expires_at", nowIso)
@@ -54,10 +56,14 @@ export default async function MyBookings() {
     getCurrentMembership(user.id),
     db.rpc("list_my_counter_orders"),
     offDuty ? db.rpc("pos_own_open_shift").maybeSingle() : null,
+    staff ? null : getPlayerProfile(user.id),
+    staff ? null : db.rpc("paddle_stack_my_match_record"),
+    staff ? null : getPlayerRecognition(false),
   ]);
 
   const openShift = openShiftResult?.data as Shift | null | undefined;
-  const currentMembershipStatus = membership ? membershipStatus(membership, today) : null;
+  const currentMembershipStatus = membership ? membershipStatus(membership, today) : membership;
+  const matchRecord = playerMatchRecordSchema.safeParse(matchRecordResult?.data).data;
   const pickupResult = z.array(pickupOrderSchema).safeParse(pickupRows);
   const pickup = pickupResult.data
     ?.filter((order) => order.status === "pending" && Date.parse(order.expires_at) > now.getTime())
@@ -69,13 +75,21 @@ export default async function MyBookings() {
     : venue.open_play_enabled;
 
   return (
-    <main id="main" className={`container content-page player-dashboard ${styles.page}`}>
-      <header className={styles.heading}>
+    <main id="main" className={player ? `${app.page} player-dashboard ${styles.playerHome}` : `container content-page player-dashboard ${styles.page}`}>
+      {player ? <>
+        <header className={app.header}>
+          <h1>Home</h1>
+          <Link href="/book" className="button button-lime button-small"><Plus size={17} aria-hidden="true" /> Book a court</Link>
+        </header>
+        <PlayerIdentity name={user.user_metadata?.full_name} email={user.email} joined={user.created_at}
+          profile={player.profile} membership={currentMembershipStatus} compact heading="h2"
+          coverAction={<Link href="/order" className={app.quietAction} aria-label="My pickup orders"><ShoppingBag size={18} aria-hidden="true" /></Link>} />
+      </> : <header className={styles.heading}>
         <h1>My bookings</h1>
         <Link href="/account" className={styles.textLink}>
           <Settings size={16} aria-hidden="true" /> Account settings
         </Link>
-      </header>
+      </header>}
       {offDuty && (
         <div className="notice" role="status">
           <span>Another front desk staff member is on duty today. If you’re covering the shift, ask a manager to update today’s assignment.</span>
@@ -92,7 +106,7 @@ export default async function MyBookings() {
         showOpenPlay={showOpenPlay}
       >
         <aside className={styles.sidebar} aria-label="Membership and pickup orders">
-          <section className={`panel ${styles.sideCard}`} aria-labelledby="customer-membership">
+          {(!player || membership === undefined) && <section className={`panel ${styles.sideCard}`} aria-labelledby="customer-membership">
             <h2 id="customer-membership"><BadgeCheck size={18} aria-hidden="true" /> Membership</h2>
             {membership && currentMembershipStatus && (
               <>
@@ -120,7 +134,7 @@ export default async function MyBookings() {
                 {membership === null ? "View membership plans" : "View membership"} <ArrowUpRight size={15} aria-hidden="true" />
               </Link>
             )}
-          </section>
+          </section>}
           {pickup && (
             <section className={`panel ${styles.sideCard}`} aria-labelledby="customer-pickup">
               <h2 id="customer-pickup"><ShoppingBag size={18} aria-hidden="true" /> Pickup order</h2>
@@ -140,12 +154,23 @@ export default async function MyBookings() {
               </div>
             </section>
           )}
-          <Link href="/order" prefetch={false} className={`${styles.textLink} ${styles.ordersLink}`}>
+          {!player && <Link href="/order" prefetch={false} className={`${styles.textLink} ${styles.ordersLink}`}>
             My pickup orders <ArrowUpRight size={15} aria-hidden="true" />
-          </Link>
+          </Link>}
         </aside>
       </BookingOverview>
-      <CurrentMatches />
+      <CurrentMatches playerHome={Boolean(player)} />
+      {player && <>
+        <PlayerMatchRecord id="customer-match-record" period="All time" record={matchRecord} emptyMessage="No matches linked to your account yet.">
+          {recognition?.latest_session && <Link href={playerFinalResultsPath(recognition.latest_session.session_id)} className={styles.textLink} prefetch={false}>
+            <CalendarDays size={17} aria-hidden="true" /> Your last session
+          </Link>}
+        </PlayerMatchRecord>
+        <div className={styles.openPlayLinks}>
+          <Link href={playerOpenPlayPath} className={`${app.card} ${styles.openPlayLink}`} prefetch={false}><History size={19} aria-hidden="true" /> Session history</Link>
+          <Link href={playerLeaderboardPath} className={`${app.card} ${styles.openPlayLink}`} prefetch={false}><Trophy size={19} aria-hidden="true" /> Monthly leaderboard</Link>
+        </div>
+      </>}
     </main>
   );
 }

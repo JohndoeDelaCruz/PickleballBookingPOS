@@ -31,8 +31,9 @@ export function siteOrigin(
   return url.origin;
 }
 
-export function authCallbackUrl(origin: string, next?: string) {
+export function authCallbackUrl(origin: string, next?: string, provider?: "google") {
   const url = new URL("/auth/callback", siteOrigin(origin));
+  if (provider) url.searchParams.set("provider", provider);
   if (next) url.searchParams.set("next", next);
   return url.toString();
 }

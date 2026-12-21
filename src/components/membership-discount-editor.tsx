@@ -5,6 +5,7 @@ import { KeyRound, Save, Users } from "lucide-react";
 import { saveMembershipDiscounts } from "@/app/(workspace)/admin/settings/membership-actions";
 import { maxMembershipPrice, type MembershipCourtDiscount, type MembershipOpenPlayDiscount, type MembershipPlan } from "@/lib/membership";
 import { parseSettingNumber } from "@/lib/settings-input";
+import { useToast } from "./toast";
 import styles from "./membership-editor.module.css";
 
 function courtDraft(settings: MembershipCourtDiscount | null) {
@@ -24,7 +25,8 @@ function parseDiscountAmount(amount: string, fallback: number | null) {
 export function MembershipDiscountEditor({ plan }: { plan: MembershipPlan }) {
   const [court, setCourt] = useState(() => courtDraft(plan.courtDiscount));
   const [openPlay, setOpenPlay] = useState(() => openPlayDraft(plan.openPlayDiscount));
-  const [feedback, setFeedback] = useState<{ error: string } | { message: string } | null>(null);
+  const showToast = useToast();
+  const [feedback, setFeedback] = useState<{ error: string } | null>(null);
   const [pending, startTransition] = useTransition();
   const heading = `membership-discounts-${plan.id}`;
   const courtHeading = `${heading}-court`;
@@ -65,7 +67,7 @@ export function MembershipDiscountEditor({ plan }: { plan: MembershipPlan }) {
         }
         setCourt(courtDraft(result.discounts.court));
         setOpenPlay(openPlayDraft(result.discounts.openPlay));
-        setFeedback({ message: "Booking discounts saved." });
+        showToast("Booking discounts saved.");
       } catch {
         setFeedback({ error: "Booking discounts couldn’t be saved. Please try again." });
       }
@@ -123,9 +125,7 @@ export function MembershipDiscountEditor({ plan }: { plan: MembershipPlan }) {
       </section>
 
       {(court || openPlay) && <footer className={styles.discountFooter}>
-        {feedback && ("error" in feedback
-          ? <p className="error-message" role="alert">{feedback.error}</p>
-          : <p className="success-message" role="status">{feedback.message}</p>)}
+        {feedback && <p className="error-message" role="alert">{feedback.error}</p>}
         <button className="console-button primary" disabled={pending} type="submit">
           <Save size={16} aria-hidden="true" />{pending ? "Saving…" : "Save discounts"}
         </button>

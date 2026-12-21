@@ -6093,3 +6093,2567 @@ $$;
 
 notify pgrst, 'reload schema';
 commit;
+
+-- Migration: 202612050051_paddle_stack_queue_stats.sql
+begin;
+
+-- Series points count completed wins in this session, independent of the board's recent results limit.
+create function private.paddle_stack_waiting_stats(p_session uuid)
+returns jsonb language sql stable set search_path = '' as $$
+  with finished as (
+    select g.id, g.started_at, g.finished_at, g.players,
+      cardinality(array_positions(g.points, 1::smallint)) as score_a,
+      cardinality(array_positions(g.points, 2::smallint)) as score_b
+    from private.paddle_stack_games g
+    where g.session_id = p_session and g.finished_at is not null
+  ), matches as (
+    select f.id, f.started_at, f.finished_at, player.id as player_id,
+      case when member.position <= 2 then f.score_a else f.score_b end as points_for,
+      case when member.position <= 2 then f.score_b else f.score_a end as points_against,
+      case when member.position <= 2 then f.players[3:4] else f.players[1:2] end as opponent_ids
+    from finished f
+    cross join lateral unnest(f.players) with ordinality as member(id, position)
+    join private.paddle_stack_players player on player.id = member.id
+    where player.session_id = p_session and player.state = 'waiting'
+  ), ranked as (
+    select m.*,
+      count(*) filter (where m.points_for > m.points_against) over (partition by m.player_id) as series_points,
+      row_number() over (partition by m.player_id order by m.finished_at desc, m.started_at desc, m.id desc) as recency
+    from matches m
+  )
+  select coalesce(jsonb_object_agg(r.player_id, jsonb_build_object(
+    'series_points', r.series_points,
+    'last_match', jsonb_build_object(
+      'points_for', r.points_for, 'points_against', r.points_against,
+      'opponents', (select jsonb_agg(p.name order by opponent.position)
+        from unnest(r.opponent_ids) with ordinality as opponent(id, position)
+        join private.paddle_stack_players p on p.id = opponent.id)
+    )
+  )), '{}'::jsonb)
+  from ranked r
+  where r.recency = 1;
+$$;
+
+revoke all on function private.paddle_stack_waiting_stats(uuid) from public, anon, authenticated;
+
+create or replace function public.get_paddle_stack(p_session uuid, p_key uuid default null, p_staff boolean default false)
+returns jsonb language plpgsql stable security definer set search_path = '' as $$
+declare
+  session private.paddle_stack_sessions%rowtype;
+  show_staff boolean := p_staff is true and public.is_club_staff();
+  today date := (now() at time zone 'Asia/Manila')::date;
+  expired boolean;
+begin
+  select * into session from private.paddle_stack_sessions where id = p_session;
+  if not found then return null; end if;
+  expired := now() >= private.paddle_stack_time(session.play_date, session.end_hour + 2);
+  if not show_staff and session.play_date < today and expired then return null; end if;
+  return jsonb_build_object(
+    'id', session.id, 'play_date', session.play_date, 'start_hour', session.start_hour,
+    'end_hour', session.end_hour, 'capacity', session.capacity,
+    'status', case
+      when session.closed_at is not null or expired then 'closed'
+      when now() >= private.paddle_stack_time(session.play_date, session.end_hour) then 'ending'
+      when now() < private.paddle_stack_time(session.play_date, session.start_hour) then 'check_in'
+      else 'playing' end,
+    'score_court', (select c.court_id from private.paddle_stack_courts c
+      where c.session_id = session.id and c.score_key = p_key and not expired and session.closed_at is null),
+    'next_players', case when session.closed_at is null and not expired
+      then to_jsonb(private.paddle_stack_next_players(p_session)) else '[]'::jsonb end,
+    'waiting', coalesce((select jsonb_agg(jsonb_build_object('id', p.id, 'name', p.name)
+      || case when show_staff and p.skill_level is not null
+        then jsonb_build_object('skill_level', p.skill_level) else '{}'::jsonb end
+      order by p.queue_number, p.id)
+      from private.paddle_stack_players p where p.session_id = session.id and p.state = 'waiting'
+        and session.closed_at is null and not expired), '[]'::jsonb),
+    'resting', coalesce((select jsonb_agg(jsonb_build_object('id', p.id, 'name', p.name)
+      || case when show_staff and p.skill_level is not null
+        then jsonb_build_object('skill_level', p.skill_level) else '{}'::jsonb end
+      order by p.queue_number, p.id)
+      from private.paddle_stack_players p where p.session_id = session.id and p.state = 'resting'
+        and show_staff and session.closed_at is null and not expired), '[]'::jsonb),
+    'checked_in', (select count(*) from private.paddle_stack_players p where p.session_id = session.id and p.state <> 'left'),
+    'courts', coalesce((select jsonb_agg(jsonb_build_object(
+      'id', c.court_id, 'name', c.name, 'active', coalesce(venue_court.active, false),
+      'has_scorekeeper', show_staff and c.score_key is not null,
+      'game', (select private.paddle_stack_game_view(g) from private.paddle_stack_games g
+        where g.session_id = session.id and g.court_id = c.court_id
+          and (g.finished_at is not null or not expired)
+        order by g.started_at desc, g.id desc limit 1)
+      ) order by c.court_id)
+      from private.paddle_stack_courts c left join public.courts venue_court on venue_court.id = c.court_id
+      where c.session_id = session.id), '[]'::jsonb),
+    'results', coalesce((select jsonb_agg(private.paddle_stack_game_view(g.game) ||
+      jsonb_build_object('court_name', g.court_name) order by g.finished_at desc, g.id desc)
+      from (select games as game, games.id, games.finished_at, c.name as court_name
+        from private.paddle_stack_games games
+        join private.paddle_stack_courts c using (session_id, court_id)
+        where games.session_id = session.id and games.finished_at is not null and show_staff
+        order by games.finished_at desc, games.id desc limit 12) g), '[]'::jsonb)
+  ) || case when show_staff and session.closed_at is null and not expired then
+    jsonb_build_object('player_stats', private.paddle_stack_waiting_stats(session.id))
+  else '{}'::jsonb end;
+end;
+$$;
+
+notify pgrst, 'reload schema';
+commit;
+
+-- Migration: 202612060052_paddle_stack_drag_queue.sql
+begin;
+
+alter table private.paddle_stack_sessions
+  add column use_waiting_order boolean not null default false;
+
+create or replace function private.paddle_stack_next_players(p_session uuid)
+returns uuid[] language sql stable set search_path = '' as $$
+  with waiting as (
+    select id, queue_number, skill_level, count(*) over (partition by skill_level) as at_level
+    from private.paddle_stack_players
+    where session_id = p_session and state = 'waiting'
+  ), first_player as (
+    select skill_level, at_level from waiting order by queue_number, id limit 1
+  )
+  select coalesce(array_agg(next.id order by next.queue_number, next.id), '{}'::uuid[])
+  from (
+    select w.id, w.queue_number
+    from waiting w cross join first_player first
+    join private.paddle_stack_sessions s on s.id = p_session
+    where s.use_waiting_order or first.skill_level is null or first.at_level < 4 or w.skill_level = first.skill_level
+    order by w.queue_number, w.id
+    limit 4
+  ) next;
+$$;
+
+create function public.paddle_stack_move_player(
+  p_session uuid, p_player uuid, p_from text, p_to text,
+  p_before uuid default null, p_expected uuid[] default null
+)
+returns void language plpgsql security definer set search_path = '' as $$
+declare
+  session private.paddle_stack_sessions%rowtype;
+  waiting_players uuid[];
+  queue_numbers bigint[];
+  remaining uuid[];
+  reordered uuid[];
+  target_position integer;
+begin
+  perform private.pos_require_staff();
+  if p_from is null or p_from not in ('waiting', 'resting') or p_to is null or p_to not in ('waiting', 'resting')
+    or (p_to = 'resting' and (p_from = 'resting' or p_before is not null)) then
+    raise exception 'Paddle Stack: Choose a valid queue move.';
+  end if;
+  if p_to = 'waiting' and (p_from = 'waiting' or p_before is not null) and public.is_staff() is not true then
+    raise exception 'Paddle Stack: Manager or owner access is required to reorder the queue.';
+  end if;
+
+  select * into session from private.paddle_stack_sessions where id = p_session for update;
+  if not found or session.closed_at is not null
+     or clock_timestamp() >= private.paddle_stack_time(session.play_date, session.end_hour) then
+    raise exception 'Paddle Stack: The waiting queue is closed.';
+  end if;
+  if not exists (select 1 from private.paddle_stack_players where id = p_player and session_id = p_session and state = p_from) then
+    raise exception 'Paddle Stack: That player moved. Review the current queue and try again.';
+  end if;
+
+  if p_to = 'resting' then
+    update private.paddle_stack_players set state = 'resting' where id = p_player;
+    return;
+  end if;
+  if p_from = 'resting' and p_before is null then
+    update private.paddle_stack_players set state = 'waiting', queue_number = nextval('private.paddle_stack_queue_number')
+    where id = p_player;
+    return;
+  end if;
+
+  select coalesce(array_agg(id order by queue_number, id), '{}'::uuid[]), array_agg(queue_number order by queue_number, id)
+  into waiting_players, queue_numbers
+  from private.paddle_stack_players where session_id = p_session and state = 'waiting';
+  if waiting_players is distinct from p_expected then
+    raise exception 'Paddle Stack: The queue changed. Review the current queue and try again.';
+  end if;
+  remaining := array_remove(waiting_players, p_player);
+  if p_before is null then
+    reordered := array_append(remaining, p_player);
+  else
+    target_position := array_position(remaining, p_before);
+    if target_position is null then
+      raise exception 'Paddle Stack: The queue changed. Review the current queue and try again.';
+    end if;
+    reordered := remaining[:target_position - 1] || array[p_player] || remaining[target_position:];
+  end if;
+  if reordered = waiting_players then return; end if;
+  if p_from = 'resting' then
+    queue_numbers := array_append(queue_numbers, nextval('private.paddle_stack_queue_number'));
+  end if;
+
+  update private.paddle_stack_players p set state = 'waiting', queue_number = ordered.queue_number
+  from unnest(reordered, queue_numbers) as ordered(id, queue_number)
+  where p.id = ordered.id and p.session_id = p_session;
+  update private.paddle_stack_sessions set use_waiting_order = true where id = p_session;
+end;
+$$;
+
+create function private.paddle_stack_restore_rotation()
+returns trigger language plpgsql set search_path = '' as $$
+begin
+  update private.paddle_stack_sessions set use_waiting_order = false where id = new.session_id and use_waiting_order;
+  return new;
+end;
+$$;
+
+create trigger paddle_stack_restore_rotation after insert on private.paddle_stack_games
+  for each row execute function private.paddle_stack_restore_rotation();
+
+create or replace function public.paddle_stack_shuffle(p_session uuid, p_expected uuid[])
+returns void language plpgsql security definer set search_path = '' as $$
+declare
+  session private.paddle_stack_sessions%rowtype;
+  waiting_players uuid[];
+  queue_numbers bigint[];
+  shuffled_players uuid[];
+begin
+  perform private.pos_require_staff();
+  select * into session from private.paddle_stack_sessions where id = p_session for update;
+  if not found or session.closed_at is not null
+     or clock_timestamp() >= private.paddle_stack_time(session.play_date, session.end_hour) then
+    raise exception 'Paddle Stack: The waiting queue is closed.';
+  end if;
+
+  select coalesce(array_agg(p.id order by p.queue_number), '{}'::uuid[]), array_agg(p.queue_number order by p.queue_number)
+    into waiting_players, queue_numbers
+    from private.paddle_stack_players p where p.session_id = p_session and p.state = 'waiting';
+  if waiting_players is distinct from p_expected then
+    raise exception 'Paddle Stack: The queue changed. Review the current queue and try again.';
+  end if;
+  if cardinality(waiting_players) < 2 then
+    raise exception 'Paddle Stack: At least two players must be waiting to shuffle the queue.';
+  end if;
+
+  -- Always change the order so replaying the same request cannot reshuffle the queue.
+  loop
+    select array_agg(player_id order by random()) into shuffled_players
+      from unnest(waiting_players) as player_id;
+    exit when shuffled_players <> waiting_players;
+  end loop;
+
+  update private.paddle_stack_players p set queue_number = shuffled.queue_number
+    from unnest(shuffled_players, queue_numbers) as shuffled(id, queue_number)
+    where p.id = shuffled.id and p.session_id = p_session and p.state = 'waiting';
+  update private.paddle_stack_sessions set use_waiting_order = false where id = p_session and use_waiting_order;
+end;
+$$;
+
+revoke all on function public.paddle_stack_move_player(uuid, uuid, text, text, uuid, uuid[]),
+  private.paddle_stack_restore_rotation() from public, anon, authenticated;
+grant execute on function public.paddle_stack_move_player(uuid, uuid, text, text, uuid, uuid[]) to authenticated;
+
+notify pgrst, 'reload schema';
+commit;
+
+-- Migration: 202612060053_player_profiles.sql
+begin;
+
+create table public.player_profiles (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  nickname text not null default '' check (char_length(nickname) <= 24),
+  bio text not null default '' check (char_length(bio) <= 120),
+  skill_level text check (skill_level in ('beginner', 'intermediate', 'advanced')),
+  playing_hand text check (playing_hand in ('left', 'right')),
+  avatar_data text check (
+    char_length(avatar_data) <= 98304
+    and avatar_data ~ '^data:image/webp;base64,[A-Za-z0-9+/]+={0,2}$'
+  )
+);
+
+alter table public.player_profiles enable row level security;
+revoke all on public.player_profiles from public, anon, authenticated;
+grant select, insert, update on public.player_profiles to authenticated;
+
+create policy "Players read their own profile" on public.player_profiles for select to authenticated
+  using (user_id = (select auth.uid()));
+create policy "Players create their own profile" on public.player_profiles for insert to authenticated
+  with check (user_id = (select auth.uid()));
+create policy "Players update their own profile" on public.player_profiles for update to authenticated
+  using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
+
+notify pgrst, 'reload schema';
+commit;
+
+-- Migration: 202612060054_open_play_rankings.sql
+begin;
+
+create function private.paddle_stack_finished_matches(p_session uuid)
+returns table (
+  player_id uuid, id uuid, started_at timestamptz, finished_at timestamptz,
+  points_for int, points_against int, opponent_ids uuid[]
+)
+language sql stable set search_path = '' as $$
+  with finished as (
+    select g.id, g.started_at, g.finished_at, g.players,
+      cardinality(array_positions(g.points, 1::smallint)) as score_a,
+      cardinality(array_positions(g.points, 2::smallint)) as score_b
+    from private.paddle_stack_games g
+    where g.session_id = p_session and g.finished_at is not null
+  )
+  select member.id, f.id, f.started_at, f.finished_at,
+    case when member.position <= 2 then f.score_a else f.score_b end,
+    case when member.position <= 2 then f.score_b else f.score_a end,
+    case when member.position <= 2 then f.players[3:4] else f.players[1:2] end
+  from finished f
+  cross join lateral unnest(f.players) with ordinality as member(id, position);
+$$;
+
+create or replace function private.paddle_stack_waiting_stats(p_session uuid)
+returns jsonb language sql stable set search_path = '' as $$
+  with ranked as (
+    select m.*,
+      count(*) filter (where m.points_for > m.points_against) over (partition by m.player_id) as series_points,
+      row_number() over (partition by m.player_id order by m.finished_at desc, m.started_at desc, m.id desc) as recency
+    from private.paddle_stack_finished_matches(p_session) m
+    join private.paddle_stack_players p on p.id = m.player_id
+    where p.session_id = p_session and p.state = 'waiting'
+  )
+  select coalesce(jsonb_object_agg(r.player_id, jsonb_build_object(
+    'series_points', r.series_points,
+    'last_match', jsonb_build_object(
+      'points_for', r.points_for, 'points_against', r.points_against,
+      'opponents', (select jsonb_agg(p.name order by opponent.position)
+        from unnest(r.opponent_ids) with ordinality as opponent(id, position)
+        join private.paddle_stack_players p on p.id = opponent.id)
+    )
+  )), '{}'::jsonb)
+  from ranked r
+  where r.recency = 1;
+$$;
+
+create function private.paddle_stack_rankings(p_session uuid)
+returns jsonb language sql stable set search_path = '' as $$
+  with rules as (select 3 as minimum_games),
+  totals as (
+    select p.id, p.name, count(*) as played,
+      count(*) filter (where m.points_for > m.points_against) as wins,
+      count(*) filter (where m.points_for < m.points_against) as losses,
+      count(*) filter (where m.points_for = m.points_against) as draws,
+      sum(m.points_for) as points_for, sum(m.points_against) as points_against
+    from private.paddle_stack_finished_matches(p_session) m
+    join private.paddle_stack_players p on p.id = m.player_id
+    where p.session_id = p_session and m.points_for + m.points_against > 0
+    group by p.id, p.name
+  ), ranked as (
+    select t.id, rank() over (order by t.wins::numeric / t.played desc, t.wins desc,
+      t.points_for - t.points_against desc) as place
+    from totals t
+    cross join rules
+    where t.played >= rules.minimum_games
+  )
+  select jsonb_build_object('minimum_games', rules.minimum_games, 'players', (
+    select coalesce(jsonb_agg(to_jsonb(t) || jsonb_build_object('rank', r.place)
+      order by r.place nulls last, lower(t.name), t.id), '[]'::jsonb)
+    from totals t left join ranked r using (id)
+  )) from rules;
+$$;
+
+revoke all on function private.paddle_stack_finished_matches(uuid), private.paddle_stack_rankings(uuid)
+  from public, anon, authenticated;
+
+create or replace function public.get_paddle_stack(p_session uuid, p_key uuid default null, p_staff boolean default false)
+returns jsonb language plpgsql stable security definer set search_path = '' as $$
+declare
+  session private.paddle_stack_sessions%rowtype;
+  show_staff boolean := p_staff is true and public.is_club_staff();
+  today date := (now() at time zone 'Asia/Manila')::date;
+  expired boolean;
+begin
+  select * into session from private.paddle_stack_sessions where id = p_session;
+  if not found then return null; end if;
+  expired := now() >= private.paddle_stack_time(session.play_date, session.end_hour + 2);
+  if not show_staff and session.play_date < today and expired then return null; end if;
+  return jsonb_build_object(
+    'id', session.id, 'play_date', session.play_date, 'start_hour', session.start_hour,
+    'end_hour', session.end_hour, 'capacity', session.capacity,
+    'status', case
+      when session.closed_at is not null or expired then 'closed'
+      when now() >= private.paddle_stack_time(session.play_date, session.end_hour) then 'ending'
+      when now() < private.paddle_stack_time(session.play_date, session.start_hour) then 'check_in'
+      else 'playing' end,
+    'score_court', (select c.court_id from private.paddle_stack_courts c
+      where c.session_id = session.id and c.score_key = p_key and not expired and session.closed_at is null),
+    'next_players', case when session.closed_at is null and not expired
+      then to_jsonb(private.paddle_stack_next_players(p_session)) else '[]'::jsonb end,
+    'waiting', coalesce((select jsonb_agg(jsonb_build_object('id', p.id, 'name', p.name)
+      || case when show_staff and p.skill_level is not null
+        then jsonb_build_object('skill_level', p.skill_level) else '{}'::jsonb end
+      order by p.queue_number, p.id)
+      from private.paddle_stack_players p where p.session_id = session.id and p.state = 'waiting'
+        and session.closed_at is null and not expired), '[]'::jsonb),
+    'resting', coalesce((select jsonb_agg(jsonb_build_object('id', p.id, 'name', p.name)
+      || case when show_staff and p.skill_level is not null
+        then jsonb_build_object('skill_level', p.skill_level) else '{}'::jsonb end
+      order by p.queue_number, p.id)
+      from private.paddle_stack_players p where p.session_id = session.id and p.state = 'resting'
+        and show_staff and session.closed_at is null and not expired), '[]'::jsonb),
+    'checked_in', (select count(*) from private.paddle_stack_players p where p.session_id = session.id and p.state <> 'left'),
+    'courts', coalesce((select jsonb_agg(jsonb_build_object(
+      'id', c.court_id, 'name', c.name, 'active', coalesce(venue_court.active, false),
+      'has_scorekeeper', show_staff and c.score_key is not null,
+      'game', (select private.paddle_stack_game_view(g) from private.paddle_stack_games g
+        where g.session_id = session.id and g.court_id = c.court_id
+          and (g.finished_at is not null or not expired)
+        order by g.started_at desc, g.id desc limit 1)
+      ) order by c.court_id)
+      from private.paddle_stack_courts c left join public.courts venue_court on venue_court.id = c.court_id
+      where c.session_id = session.id), '[]'::jsonb),
+    'results', coalesce((select jsonb_agg(private.paddle_stack_game_view(g.game) ||
+      jsonb_build_object('court_name', g.court_name) order by g.finished_at desc, g.id desc)
+      from (select games as game, games.id, games.finished_at, c.name as court_name
+        from private.paddle_stack_games games
+        join private.paddle_stack_courts c using (session_id, court_id)
+        where games.session_id = session.id and games.finished_at is not null and show_staff
+        order by games.finished_at desc, games.id desc limit 12) g), '[]'::jsonb),
+    'rankings', private.paddle_stack_rankings(session.id)
+  ) || case when show_staff and session.closed_at is null and not expired then
+    jsonb_build_object('player_stats', private.paddle_stack_waiting_stats(session.id))
+  else '{}'::jsonb end;
+end;
+$$;
+
+drop function public.get_open_play_sessions(date);
+create function public.get_open_play_sessions(p_date date)
+returns table (
+  enabled boolean, start_hour int, end_hour int, price numeric, capacity int,
+  players int, remaining int, conflict boolean, live_board_id uuid
+)
+language plpgsql security definer set search_path = '' as $$
+declare v public.venue_settings%rowtype;
+begin
+  if p_date is null or p_date < (now() at time zone 'Asia/Manila')::date or p_date > (now() at time zone 'Asia/Manila')::date + 30 then
+    raise exception 'Booking: Choose a date within the next 30 days.';
+  end if;
+  perform public.expire_unpaid_holds();
+  select * into v from public.venue_settings where id = true;
+  return query
+    select v.booking_enabled, s.start_hour, s.end_hour, s.rate, s.capacity, c.occupied,
+      case when s.capacity is null then null::int else greatest(0, s.capacity - c.occupied) end,
+      exists (select 1 from public.bookings b where b.booking_date = p_date and b.booking_type = 'court'
+        and b.status in ('awaiting_payment','awaiting_verification','confirmed','blocked')
+        and b.start_hour < s.end_hour and b.start_hour + b.duration > s.start_hour),
+      board.id
+    from public.resolve_schedule_blocks(to_jsonb(v), p_date) s
+    cross join lateral (
+      select coalesce(sum(b.participant_count), 0)::int occupied from public.bookings b
+      where b.booking_date = p_date and b.booking_type = 'open_play'
+        and b.start_hour = s.start_hour and b.start_hour + b.duration = s.end_hour
+        and b.status in ('awaiting_payment','awaiting_verification','confirmed')
+    ) c
+    left join private.paddle_stack_sessions board
+      on (board.play_date, board.start_hour, board.end_hour) = (p_date, s.start_hour, s.end_hour)
+      and auth.uid() is not null
+      and board.closed_at is null
+      and now() >= private.paddle_stack_time(board.play_date, board.start_hour)
+      and now() < private.paddle_stack_time(board.play_date, board.end_hour + 2)
+    where s.kind = 'open_play'
+    order by s.start_hour;
+end;
+$$;
+
+revoke all on function public.get_open_play_sessions(date) from public, anon, authenticated;
+grant execute on function public.get_open_play_sessions(date) to anon, authenticated;
+
+notify pgrst, 'reload schema';
+commit;
+
+-- Migration: 202612060055_paddle_stack_reopen.sql
+begin;
+
+create function public.paddle_stack_reopen(p_session uuid, p_closed_at timestamptz)
+returns void language plpgsql security definer set search_path = '' as $$
+declare
+  session private.paddle_stack_sessions%rowtype;
+  venue jsonb;
+begin
+  perform private.pos_require_staff(true);
+  select * into session from private.paddle_stack_sessions where id = p_session for update;
+  if not found then
+    raise exception 'Paddle Stack: This session is unavailable.';
+  end if;
+  select to_jsonb(v) into venue from public.venue_settings v where v.id for share;
+  if clock_timestamp() >= private.paddle_stack_time(session.play_date, session.end_hour) then
+    raise exception 'Paddle Stack: The scheduled session has ended.';
+  end if;
+  if session.closed_at is null then return; end if;
+  if session.closed_at is distinct from p_closed_at then
+    raise exception 'Paddle Stack: This session was closed again. Check the board before reopening.';
+  end if;
+  if not exists (
+    select 1 from public.resolve_schedule_blocks(venue, session.play_date) b
+    where b.kind = 'open_play' and (b.start_hour, b.end_hour) = (session.start_hour, session.end_hour)
+  ) then
+    raise exception 'Paddle Stack: This Open Play session is no longer on the schedule.';
+  end if;
+
+  -- Scorer links expired when the session closed.
+  update private.paddle_stack_courts set score_key = null
+    where session_id = p_session and score_key is not null;
+  update private.paddle_stack_sessions set closed_at = null where id = p_session;
+end;
+$$;
+
+revoke all on function public.paddle_stack_reopen(uuid, timestamptz) from public, anon, authenticated;
+grant execute on function public.paddle_stack_reopen(uuid, timestamptz) to authenticated;
+
+create or replace function public.get_paddle_stack(p_session uuid, p_key uuid default null, p_staff boolean default false)
+returns jsonb language plpgsql stable security definer set search_path = '' as $$
+declare
+  session private.paddle_stack_sessions%rowtype;
+  show_staff boolean := p_staff is true and public.is_club_staff();
+  today date := (now() at time zone 'Asia/Manila')::date;
+  expired boolean;
+begin
+  select * into session from private.paddle_stack_sessions where id = p_session;
+  if not found then return null; end if;
+  expired := now() >= private.paddle_stack_time(session.play_date, session.end_hour + 2);
+  if not show_staff and session.play_date < today and expired then return null; end if;
+  return jsonb_build_object(
+    'id', session.id, 'play_date', session.play_date, 'start_hour', session.start_hour,
+    'end_hour', session.end_hour, 'capacity', session.capacity,
+    'status', case
+      when session.closed_at is not null or expired then 'closed'
+      when now() >= private.paddle_stack_time(session.play_date, session.end_hour) then 'ending'
+      when now() < private.paddle_stack_time(session.play_date, session.start_hour) then 'check_in'
+      else 'playing' end,
+    'score_court', (select c.court_id from private.paddle_stack_courts c
+      where c.session_id = session.id and c.score_key = p_key and not expired and session.closed_at is null),
+    'next_players', case when session.closed_at is null and not expired
+      then to_jsonb(private.paddle_stack_next_players(p_session)) else '[]'::jsonb end,
+    'waiting', coalesce((select jsonb_agg(jsonb_build_object('id', p.id, 'name', p.name)
+      || case when show_staff and p.skill_level is not null
+        then jsonb_build_object('skill_level', p.skill_level) else '{}'::jsonb end
+      order by p.queue_number, p.id)
+      from private.paddle_stack_players p where p.session_id = session.id and p.state = 'waiting'
+        and session.closed_at is null and not expired), '[]'::jsonb),
+    'resting', coalesce((select jsonb_agg(jsonb_build_object('id', p.id, 'name', p.name)
+      || case when show_staff and p.skill_level is not null
+        then jsonb_build_object('skill_level', p.skill_level) else '{}'::jsonb end
+      order by p.queue_number, p.id)
+      from private.paddle_stack_players p where p.session_id = session.id and p.state = 'resting'
+        and show_staff and session.closed_at is null and not expired), '[]'::jsonb),
+    'checked_in', (select count(*) from private.paddle_stack_players p where p.session_id = session.id and p.state <> 'left'),
+    'courts', coalesce((select jsonb_agg(jsonb_build_object(
+      'id', c.court_id, 'name', c.name, 'active', coalesce(venue_court.active, false),
+      'has_scorekeeper', show_staff and c.score_key is not null,
+      'game', (select private.paddle_stack_game_view(g) from private.paddle_stack_games g
+        where g.session_id = session.id and g.court_id = c.court_id
+          and (g.finished_at is not null or not expired)
+        order by g.started_at desc, g.id desc limit 1)
+      ) order by c.court_id)
+      from private.paddle_stack_courts c left join public.courts venue_court on venue_court.id = c.court_id
+      where c.session_id = session.id), '[]'::jsonb),
+    'results', coalesce((select jsonb_agg(private.paddle_stack_game_view(g.game) ||
+      jsonb_build_object('court_name', g.court_name) order by g.finished_at desc, g.id desc)
+      from (select games as game, games.id, games.finished_at, c.name as court_name
+        from private.paddle_stack_games games
+        join private.paddle_stack_courts c using (session_id, court_id)
+        where games.session_id = session.id and games.finished_at is not null and show_staff
+        order by games.finished_at desc, games.id desc limit 12) g), '[]'::jsonb),
+    'rankings', private.paddle_stack_rankings(session.id)
+  ) || case when show_staff and session.closed_at is null and not expired then
+    jsonb_build_object('player_stats', private.paddle_stack_waiting_stats(session.id))
+  when show_staff and session.closed_at is not null
+    and now() < private.paddle_stack_time(session.play_date, session.end_hour)
+    and public.is_staff() then
+    jsonb_build_object('reopen_closed_at', session.closed_at)
+  else '{}'::jsonb end;
+end;
+$$;
+
+notify pgrst, 'reload schema';
+commit;
+
+-- Migration: 202612060056_paddle_stack_fair_rotation.sql
+begin;
+
+-- Queue order selects the players. Skill is used when the game trigger pairs them.
+create or replace function private.paddle_stack_next_players(p_session uuid)
+returns uuid[] language sql stable set search_path = '' as $$
+  select array(
+    select p.id
+    from private.paddle_stack_players p
+    where p.session_id = p_session and p.state = 'waiting'
+    order by p.queue_number, p.id
+    limit 4
+  );
+$$;
+
+drop trigger paddle_stack_restore_rotation on private.paddle_stack_games;
+drop function private.paddle_stack_restore_rotation();
+alter table private.paddle_stack_sessions drop column use_waiting_order;
+
+-- Callers hold the session lock so queue membership and positions stay stable.
+create function private.paddle_stack_randomize_waiting(p_session uuid, p_require_change boolean)
+returns uuid[] language plpgsql set search_path = '' as $$
+declare
+  waiting_players uuid[];
+  queue_numbers bigint[];
+  shuffled_players uuid[];
+begin
+  select array_agg(p.id order by p.queue_number, p.id), array_agg(p.queue_number order by p.queue_number, p.id)
+    into waiting_players, queue_numbers
+    from private.paddle_stack_players p where p.session_id = p_session and p.state = 'waiting';
+
+  loop
+    select array_agg(player_id order by random()) into shuffled_players from unnest(waiting_players) as player_id;
+    exit when not p_require_change or shuffled_players <> waiting_players;
+  end loop;
+
+  update private.paddle_stack_players p set queue_number = shuffled.queue_number
+    from unnest(shuffled_players, queue_numbers) as shuffled(id, queue_number)
+    where p.id = shuffled.id;
+  return shuffled_players;
+end;
+$$;
+
+revoke all on function private.paddle_stack_randomize_waiting(uuid, boolean) from public, anon, authenticated;
+
+-- Keep older staff clients compatible while preventing reshuffles during play.
+create or replace function public.paddle_stack_shuffle(p_session uuid, p_expected uuid[])
+returns void language plpgsql security definer set search_path = '' as $$
+declare
+  session private.paddle_stack_sessions%rowtype;
+  waiting_players uuid[];
+begin
+  perform private.pos_require_staff();
+  select * into session from private.paddle_stack_sessions where id = p_session for update;
+  if not found or session.closed_at is not null
+     or clock_timestamp() >= private.paddle_stack_time(session.play_date, session.end_hour) then
+    raise exception 'Paddle Stack: The waiting queue is closed.';
+  end if;
+  if exists (select 1 from private.paddle_stack_games where session_id = p_session) then
+    raise exception 'Paddle Stack: The queue can only be shuffled before the first game.';
+  end if;
+
+  select array(select p.id from private.paddle_stack_players p
+    where p.session_id = p_session and p.state = 'waiting' order by p.queue_number, p.id)
+    into waiting_players;
+  if waiting_players is distinct from p_expected then
+    raise exception 'Paddle Stack: The queue changed. Review the current queue and try again.';
+  end if;
+  if cardinality(waiting_players) < 2 then
+    raise exception 'Paddle Stack: At least two players must be waiting to shuffle the queue.';
+  end if;
+  perform private.paddle_stack_randomize_waiting(p_session, true);
+end;
+$$;
+
+create or replace function public.paddle_stack_move_player(
+  p_session uuid, p_player uuid, p_from text, p_to text,
+  p_before uuid default null, p_expected uuid[] default null
+)
+returns void language plpgsql security definer set search_path = '' as $$
+declare
+  session private.paddle_stack_sessions%rowtype;
+  waiting_players uuid[];
+  queue_numbers bigint[];
+  remaining uuid[];
+  reordered uuid[];
+  target_position integer;
+begin
+  perform private.pos_require_staff();
+  if p_from is null or p_from not in ('waiting', 'resting') or p_to is null or p_to not in ('waiting', 'resting')
+    or (p_to = 'resting' and (p_from = 'resting' or p_before is not null)) then
+    raise exception 'Paddle Stack: Choose a valid queue move.';
+  end if;
+  if p_to = 'waiting' and (p_from = 'waiting' or p_before is not null) and public.is_staff() is not true then
+    raise exception 'Paddle Stack: Manager or owner access is required to reorder the queue.';
+  end if;
+
+  select * into session from private.paddle_stack_sessions where id = p_session for update;
+  if not found or session.closed_at is not null
+     or clock_timestamp() >= private.paddle_stack_time(session.play_date, session.end_hour) then
+    raise exception 'Paddle Stack: The waiting queue is closed.';
+  end if;
+  if not exists (select 1 from private.paddle_stack_players where id = p_player and session_id = p_session and state = p_from) then
+    raise exception 'Paddle Stack: That player moved. Review the current queue and try again.';
+  end if;
+
+  if p_to = 'resting' then
+    update private.paddle_stack_players set state = 'resting' where id = p_player;
+    return;
+  end if;
+  if p_from = 'resting' and p_before is null then
+    update private.paddle_stack_players set state = 'waiting', queue_number = nextval('private.paddle_stack_queue_number')
+    where id = p_player;
+    return;
+  end if;
+
+  select coalesce(array_agg(id order by queue_number, id), '{}'::uuid[]), array_agg(queue_number order by queue_number, id)
+  into waiting_players, queue_numbers
+  from private.paddle_stack_players where session_id = p_session and state = 'waiting';
+  if waiting_players is distinct from p_expected then
+    raise exception 'Paddle Stack: The queue changed. Review the current queue and try again.';
+  end if;
+  remaining := array_remove(waiting_players, p_player);
+  if p_before is null then
+    reordered := array_append(remaining, p_player);
+  else
+    target_position := array_position(remaining, p_before);
+    if target_position is null then
+      raise exception 'Paddle Stack: The queue changed. Review the current queue and try again.';
+    end if;
+    reordered := remaining[:target_position - 1] || array[p_player] || remaining[target_position:];
+  end if;
+  if reordered = waiting_players then return; end if;
+  if p_from = 'resting' then
+    queue_numbers := array_append(queue_numbers, nextval('private.paddle_stack_queue_number'));
+  end if;
+
+  update private.paddle_stack_players p set state = 'waiting', queue_number = ordered.queue_number
+  from unnest(reordered, queue_numbers) as ordered(id, queue_number)
+  where p.id = ordered.id and p.session_id = p_session;
+end;
+$$;
+
+create or replace function public.paddle_stack_manage(
+  p_session uuid, p_action text, p_court int default null, p_player uuid default null,
+  p_name text default null, p_expected uuid[] default null, p_skill text default null
+)
+returns uuid language plpgsql security definer set search_path = '' as $$
+declare
+  session private.paddle_stack_sessions%rowtype;
+  next_players uuid[];
+  score_key uuid;
+  player_name text := btrim(p_name);
+  venue jsonb;
+  current_time_pht timestamptz := now();
+begin
+  perform private.pos_require_staff();
+  select * into session from private.paddle_stack_sessions where id = p_session for update;
+  if not found or session.closed_at is not null or current_time_pht >= private.paddle_stack_time(session.play_date, session.end_hour + 2) then
+    raise exception 'Paddle Stack: This session is closed.';
+  end if;
+  if p_skill is not null and p_skill not in ('beginner', 'intermediate', 'advanced') then
+    raise exception 'Paddle Stack: Choose a valid skill level.';
+  end if;
+
+  case p_action
+    when 'check_in' then
+      if current_time_pht >= private.paddle_stack_time(session.play_date, session.end_hour) then
+        raise exception 'Paddle Stack: Check-in has ended.';
+      end if;
+      if p_player is null or player_name is null or char_length(player_name) not between 2 and 40
+        or player_name ~ '[[:cntrl:]]' then
+        raise exception 'Paddle Stack: Enter a display name of 2 to 40 characters.';
+      end if;
+      if exists (select 1 from private.paddle_stack_players p where p.id = p_player
+        and p.session_id = p_session and p.name = player_name) then return null; end if;
+      if session.capacity is not null and session.capacity <= (
+        select count(*) from private.paddle_stack_players p where p.session_id = p_session and p.state <> 'left'
+      ) then
+        raise exception 'Paddle Stack: This session has reached its player limit.';
+      end if;
+      insert into private.paddle_stack_players(id, session_id, name, skill_level)
+        values (p_player, p_session, player_name, p_skill);
+    when 'set_skill' then
+      update private.paddle_stack_players set skill_level = p_skill
+      where id = p_player and session_id = p_session and state in ('waiting', 'resting')
+        and current_time_pht < private.paddle_stack_time(session.play_date, session.end_hour);
+      if not found then
+        raise exception 'Paddle Stack: Only waiting or resting players can change skill level during check-in or open play.';
+      end if;
+    when 'pause' then
+      update private.paddle_stack_players set state = 'resting'
+        where id = p_player and session_id = p_session and state = 'waiting';
+    when 'rejoin' then
+      if current_time_pht >= private.paddle_stack_time(session.play_date, session.end_hour) then
+        raise exception 'Paddle Stack: This session has ended.';
+      end if;
+      update private.paddle_stack_players
+        set state = 'waiting', queue_number = nextval('private.paddle_stack_queue_number')
+        where id = p_player and session_id = p_session and state = 'resting';
+    when 'leave' then
+      update private.paddle_stack_players set state = 'left'
+        where id = p_player and session_id = p_session and state in ('waiting', 'resting');
+    when 'call', 'call_selected' then
+      if p_action = 'call_selected' and public.is_staff() is not true then
+        raise exception 'Paddle Stack: Manager or owner access is required to pick players.';
+      end if;
+      if current_time_pht < private.paddle_stack_time(session.play_date, session.start_hour)
+         or current_time_pht >= private.paddle_stack_time(session.play_date, session.end_hour) then
+        raise exception 'Paddle Stack: Call games during the scheduled open-play hours.';
+      end if;
+      select to_jsonb(v) into venue from public.venue_settings v where v.id for share;
+      perform pg_advisory_xact_lock(hashtextextended('ascent-session:' || session.play_date::text, 0));
+      if not exists (select 1 from public.resolve_schedule_blocks(venue, session.play_date) b
+        where b.kind = 'open_play' and (b.start_hour, b.end_hour) = (session.start_hour, session.end_hour)) then
+        raise exception 'Paddle Stack: The open-play schedule has changed.';
+      end if;
+      if not exists (select 1 from private.paddle_stack_courts c join public.courts v on v.id = c.court_id
+        where c.session_id = p_session and c.court_id = p_court and v.active) then
+        raise exception 'Paddle Stack: Choose an active court for this session.';
+      end if;
+      if exists (select 1 from private.paddle_stack_games g join private.paddle_stack_sessions s on s.id = g.session_id
+        where g.court_id = p_court and g.finished_at is null and s.closed_at is null
+          and now() < private.paddle_stack_time(s.play_date, s.end_hour + 2)) then
+        raise exception 'Paddle Stack: Finish the current game on this court first.';
+      end if;
+      if exists (select 1 from public.bookings b where b.booking_date = session.play_date and b.court_id = p_court
+        and b.status in ('awaiting_payment', 'awaiting_verification', 'confirmed', 'blocked')
+        and (b.status <> 'awaiting_payment' or b.hold_expires_at > now())
+        and b.start_hour < session.end_hour and b.start_hour + b.duration > session.start_hour) then
+        raise exception 'Paddle Stack: This court has a conflicting booking or block.';
+      end if;
+      if p_action = 'call_selected' then
+        if coalesce(cardinality(p_expected), 0) <> 4 or array_ndims(p_expected) <> 1 then
+          raise exception 'Paddle Stack: Pick four waiting players.';
+        end if;
+        if (select count(*) from private.paddle_stack_players p
+          where p.session_id = p_session and p.state = 'waiting' and p.id = any(p_expected)) <> 4 then
+          raise exception 'Paddle Stack: Pick four different players who are still waiting in this session.';
+        end if;
+        next_players := p_expected;
+      else
+        next_players := private.paddle_stack_next_players(p_session);
+        if coalesce(cardinality(next_players), 0) <> 4 then
+          raise exception 'Paddle Stack: Four players must be waiting to call a game.';
+        end if;
+        if next_players is distinct from p_expected then
+          raise exception 'Paddle Stack: The queue changed. Check who is up next before calling.';
+        end if;
+        -- Serialize the opening draw with check-ins and other court calls.
+        if not exists (select 1 from private.paddle_stack_games where session_id = p_session) then
+          next_players := (private.paddle_stack_randomize_waiting(p_session, false))[1:4];
+        end if;
+      end if;
+      insert into private.paddle_stack_games(session_id, court_id, players) values (p_session, p_court, next_players);
+      update private.paddle_stack_players set state = 'playing' where id = any(next_players);
+    when 'assign', 'revoke' then
+      update private.paddle_stack_courts
+        set score_key = case when p_action = 'assign' then gen_random_uuid() else null end
+        where session_id = p_session and court_id = p_court
+        returning paddle_stack_courts.score_key into score_key;
+      if not found then raise exception 'Paddle Stack: Choose a court for this session.'; end if;
+      return score_key;
+    when 'close' then
+      if exists (select 1 from private.paddle_stack_games where session_id = p_session and finished_at is null) then
+        raise exception 'Paddle Stack: Finish the games on court before closing the session.';
+      end if;
+      update private.paddle_stack_sessions set closed_at = now() where id = p_session;
+    else
+      raise exception 'Paddle Stack: Choose a valid queue action.';
+  end case;
+  return null;
+end;
+$$;
+
+create or replace function private.paddle_stack_pair_game()
+returns trigger language plpgsql set search_path = '' as $$
+declare
+  teams uuid[];
+begin
+  -- Examine each player's last three games in this session.
+  with players as (
+    select p.id, player.position,
+      case p.skill_level when 'beginner' then 1 when 'advanced' then 3 else 2 end as skill
+    from unnest(new.players) with ordinality as player(id, position)
+    join private.paddle_stack_players p on p.id = player.id
+  ), recent_games as (
+    select p.id as player_id, g.players,
+      case when p.id = any(g.players[1:2]) then g.players[1:2] else g.players[3:4] end as previous_team,
+      case when p.id = any(g.players[1:2]) then g.result else -g.result end as result,
+      g.recency
+    from players p
+    cross join lateral (
+      select g.players,
+        sign(cardinality(array_positions(g.points, 1::smallint)) - cardinality(array_positions(g.points, 2::smallint))) as result,
+        row_number() over (order by g.finished_at desc, g.started_at desc, g.id desc) as recency
+      from private.paddle_stack_games g
+      where g.session_id = new.session_id and g.finished_at is not null and p.id = any(g.players)
+      order by g.finished_at desc, g.started_at desc, g.id desc
+      limit 3
+    ) g
+  ), player_history as (
+    select p.*, coalesce(g.result, 0) as last_result
+    from players p left join recent_games g on g.player_id = p.id and g.recency = 1
+  ), pairings as (
+    select array[a.id, b.id] as team_a, array[c.id, d.id] as team_b,
+      abs(a.skill + b.skill - c.skill - d.skill) as skill_gap,
+      abs(a.last_result + b.last_result - c.last_result - d.last_result) as result_gap
+    from (values (2, 3, 4), (3, 2, 4), (4, 2, 3)) as pairing(partner, opponent, other_opponent)
+    join player_history a on a.position = 1
+    join player_history b on b.position = pairing.partner
+    join player_history c on c.position = pairing.opponent
+    join player_history d on d.position = pairing.other_opponent
+  )
+  select pairing.team_a || pairing.team_b into teams
+  from pairings pairing
+  cross join lateral (
+    select count(*) filter (where other.id = any(g.previous_team) and other.id = any(side.team)) as repeat_partners,
+      count(*) filter (where other.id <> all(g.previous_team) and other.id = any(side.opponents)) as repeat_opponents
+    from (values (pairing.team_a, pairing.team_b), (pairing.team_b, pairing.team_a)) as side(team, opponents)
+    join recent_games g on g.player_id = any(side.team)
+    cross join lateral unnest(g.players) as other(id)
+    where other.id <> g.player_id
+  ) repeats
+  order by pairing.skill_gap, repeats.repeat_partners, repeats.repeat_opponents, pairing.result_gap, random()
+  limit 1;
+
+  new.players := teams;
+  return new;
+end;
+$$;
+
+create or replace function public.get_paddle_stack(p_session uuid, p_key uuid default null, p_staff boolean default false)
+returns jsonb language plpgsql stable security definer set search_path = '' as $$
+declare
+  session private.paddle_stack_sessions%rowtype;
+  show_staff boolean := p_staff is true and public.is_club_staff();
+  today date := (now() at time zone 'Asia/Manila')::date;
+  expired boolean;
+begin
+  select * into session from private.paddle_stack_sessions where id = p_session;
+  if not found then return null; end if;
+  expired := now() >= private.paddle_stack_time(session.play_date, session.end_hour + 2);
+  if not show_staff and session.play_date < today and expired then return null; end if;
+  return jsonb_build_object(
+    'id', session.id, 'play_date', session.play_date, 'start_hour', session.start_hour,
+    'end_hour', session.end_hour, 'capacity', session.capacity,
+    'status', case
+      when session.closed_at is not null or expired then 'closed'
+      when now() >= private.paddle_stack_time(session.play_date, session.end_hour) then 'ending'
+      when now() < private.paddle_stack_time(session.play_date, session.start_hour) then 'check_in'
+      else 'playing' end,
+    'score_court', (select c.court_id from private.paddle_stack_courts c
+      where c.session_id = session.id and c.score_key = p_key and not expired and session.closed_at is null),
+    'opening_shuffle_pending', session.closed_at is null
+      and now() < private.paddle_stack_time(session.play_date, session.end_hour)
+      and not exists (select 1 from private.paddle_stack_games where session_id = p_session),
+    'next_players', case when session.closed_at is null and not expired
+      then to_jsonb(private.paddle_stack_next_players(p_session)) else '[]'::jsonb end,
+    'waiting', coalesce((select jsonb_agg(jsonb_build_object('id', p.id, 'name', p.name)
+      || case when show_staff and p.skill_level is not null
+        then jsonb_build_object('skill_level', p.skill_level) else '{}'::jsonb end
+      order by p.queue_number, p.id)
+      from private.paddle_stack_players p where p.session_id = session.id and p.state = 'waiting'
+        and session.closed_at is null and not expired), '[]'::jsonb),
+    'resting', coalesce((select jsonb_agg(jsonb_build_object('id', p.id, 'name', p.name)
+      || case when show_staff and p.skill_level is not null
+        then jsonb_build_object('skill_level', p.skill_level) else '{}'::jsonb end
+      order by p.queue_number, p.id)
+      from private.paddle_stack_players p where p.session_id = session.id and p.state = 'resting'
+        and show_staff and session.closed_at is null and not expired), '[]'::jsonb),
+    'checked_in', (select count(*) from private.paddle_stack_players p where p.session_id = session.id and p.state <> 'left'),
+    'courts', coalesce((select jsonb_agg(jsonb_build_object(
+      'id', c.court_id, 'name', c.name, 'active', coalesce(venue_court.active, false),
+      'has_scorekeeper', show_staff and c.score_key is not null,
+      'game', (select private.paddle_stack_game_view(g) from private.paddle_stack_games g
+        where g.session_id = session.id and g.court_id = c.court_id
+          and (g.finished_at is not null or not expired)
+        order by g.started_at desc, g.id desc limit 1)
+      ) order by c.court_id)
+      from private.paddle_stack_courts c left join public.courts venue_court on venue_court.id = c.court_id
+      where c.session_id = session.id), '[]'::jsonb),
+    'results', coalesce((select jsonb_agg(private.paddle_stack_game_view(g.game) ||
+      jsonb_build_object('court_name', g.court_name) order by g.finished_at desc, g.id desc)
+      from (select games as game, games.id, games.finished_at, c.name as court_name
+        from private.paddle_stack_games games
+        join private.paddle_stack_courts c using (session_id, court_id)
+        where games.session_id = session.id and games.finished_at is not null and show_staff
+        order by games.finished_at desc, games.id desc limit 12) g), '[]'::jsonb),
+    'rankings', private.paddle_stack_rankings(session.id)
+  ) || case when show_staff and session.closed_at is null and not expired then
+    jsonb_build_object('player_stats', private.paddle_stack_waiting_stats(session.id))
+  when show_staff and session.closed_at is not null
+    and now() < private.paddle_stack_time(session.play_date, session.end_hour)
+    and public.is_staff() then
+    jsonb_build_object('reopen_closed_at', session.closed_at)
+  else '{}'::jsonb end;
+end;
+$$;
+
+notify pgrst, 'reload schema';
+commit;
+
+-- Migration: 202612060057_player_cover_photo.sql
+begin;
+
+alter table public.player_profiles add column cover_data text check (
+  char_length(cover_data) <= 262144
+  and cover_data ~ '^data:image/webp;base64,[A-Za-z0-9+/]+={0,2}$'
+);
+
+notify pgrst, 'reload schema';
+commit;
+
+-- Migration: 202612070058_staff_player_display_names.sql
+begin;
+
+alter table public.player_profiles
+  drop constraint player_profiles_nickname_check,
+  add constraint player_profiles_nickname_check check (char_length(nickname) <= 100);
+
+create function private.sync_player_account_name()
+returns trigger
+language plpgsql security definer set search_path = '' as $$
+declare
+  updated_name text := nullif(btrim(regexp_replace(new.nickname, '[[:space:]]+', ' ', 'g')), '');
+begin
+  if updated_name is not null then
+    update auth.users u
+      set raw_user_meta_data = jsonb_set(coalesce(u.raw_user_meta_data, '{}'::jsonb),
+        '{full_name}', to_jsonb(updated_name))
+      where u.id = new.user_id
+        and (u.raw_user_meta_data->>'full_name') is distinct from updated_name;
+  end if;
+  return new;
+end;
+$$;
+
+revoke all on function private.sync_player_account_name() from public, anon, authenticated;
+
+create trigger sync_player_account_name
+  after insert or update of nickname on public.player_profiles
+  for each row execute function private.sync_player_account_name();
+
+-- Carry over names players already chose before the profile and account name were synced.
+update auth.users u
+set raw_user_meta_data = jsonb_set(coalesce(u.raw_user_meta_data, '{}'::jsonb),
+  '{full_name}', to_jsonb(profile.updated_name))
+from (
+  select p.user_id, nullif(btrim(regexp_replace(p.nickname, '[[:space:]]+', ' ', 'g')), '') as updated_name
+  from public.player_profiles p
+  where not exists (select 1 from public.staff_members s where s.user_id = p.user_id)
+) profile
+where u.id = profile.user_id and profile.updated_name is not null
+  and (u.raw_user_meta_data->>'full_name') is distinct from profile.updated_name;
+
+commit;
+
+-- Migration: 202612070059_membership_sale_cancellation.sql
+begin;
+
+create or replace function public.list_active_memberships(p_page integer)
+returns jsonb language plpgsql stable security definer set search_path = '' as $$
+declare
+  today date := (now() at time zone 'Asia/Manila')::date;
+  can_refund boolean := public.club_role() in ('owner', 'manager');
+begin
+  perform private.pos_require_staff();
+  if p_page is null or p_page < 1 then raise exception 'Membership: Choose a valid page.'; end if;
+
+  return (
+    with active as (
+      select distinct on (a.user_id)
+        a.id, a.user_id, a.plan_name, a.starts_on, a.expires_on, a.pos_sale_id, a.payment_method
+      from public.membership_applications a
+      where a.user_id is not null and a.status = 'approved'
+        and a.starts_on <= today and today < a.expires_on
+      order by a.user_id, a.starts_on desc, a.reviewed_at desc, a.id desc
+    ), page as (
+      select a.id, a.plan_name, a.starts_on, a.expires_on,
+        nullif(left(btrim(u.raw_user_meta_data->>'full_name'), 100), '') as full_name,
+        case when a.pos_sale_id is not null and public.club_role() = 'cashier'
+          then left(u.email, 1) || '•••@' || left(split_part(u.email, '@', 2), 1) || '•••'
+          else u.email
+        end as email,
+        case when s.id is not null then
+          jsonb_build_object('id', s.id, 'receipt_number', s.number, 'paid_cents', s.paid_cents, 'payment_method', a.payment_method)
+        end as cancellable_sale
+      from active a join auth.users u on u.id = a.user_id
+      left join public.pos_sales s on can_refund and s.id = a.pos_sale_id
+        and s.kind = 'membership' and s.status = 'completed' and s.paid_cents > 0 and s.refunded_cents = 0
+      order by a.expires_on, a.id
+      limit 10 offset (p_page::bigint - 1) * 10
+    )
+    select jsonb_build_object('row_count', (select count(*) from active),
+      'rows', coalesce((select jsonb_agg(to_jsonb(page) order by expires_on, id) from page), '[]'::jsonb))
+  );
+end;
+$$;
+
+create function public.pos_void_membership_sale(p_sale uuid, p_reason text)
+returns void language plpgsql security definer set search_path = '' as $$
+declare
+  sale public.pos_sales%rowtype;
+  payment public.pos_payments%rowtype;
+  refund_shift uuid;
+  reason text := btrim(p_reason);
+begin
+  perform private.pos_require_staff(true);
+  if reason is null or char_length(reason) not between 3 and 200 then
+    raise exception 'POS: Enter a reason for cancelling this membership sale.';
+  end if;
+  if exists (
+    select 1 from public.pos_audit where entity_id = p_sale and action = 'membership.sale_voided'
+  ) then return; end if;
+
+  select p.* into payment
+  from public.pos_payments p join public.pos_sales s on s.id = p.sale_id
+  where s.id = p_sale and s.kind = 'membership' and s.paid_cents = p.amount_cents;
+  if not found or payment.method not in ('cash', 'gcash') then
+    raise exception 'POS: This membership payment could not be found.';
+  end if;
+  -- A cash entry error belongs to the original drawer, including after close.
+  -- Lock the shift before the sale, as pos_refund and shift close do.
+  if payment.method = 'cash' then
+    select id into refund_shift from public.pos_shifts where id = payment.shift_id for update;
+  else
+    refund_shift := private.pos_open_shift_lock();
+  end if;
+
+  select * into sale from public.pos_sales where id = p_sale for update;
+  if sale.status = 'refunded' and exists (
+    select 1 from public.pos_audit where entity_id = p_sale and action = 'membership.sale_voided'
+  ) then return; end if;
+  if sale.status <> 'completed' or sale.refunded_cents <> 0 or not exists (
+    select 1 from public.membership_applications where pos_sale_id = p_sale and status = 'approved'
+  ) then
+    raise exception 'POS: This membership sale has already been reversed or is no longer available.';
+  end if;
+
+  insert into public.pos_refunds(sale_id, amount_cents, method, reason, restock, shift_id, actor_id)
+  values (sale.id, sale.paid_cents, payment.method, left('No payment collected. ' || reason, 200), false, refund_shift, auth.uid());
+  update public.pos_sales set refunded_cents = paid_cents, status = 'refunded' where id = sale.id;
+  update public.membership_applications set review_note = 'Sale cancelled. No payment was collected.'
+  where pos_sale_id = sale.id and status = 'refunded';
+  insert into public.pos_audit(actor_id, action, entity_id, detail)
+  values (auth.uid(), 'membership.sale_voided', sale.id,
+    jsonb_build_object('amount_cents', sale.paid_cents, 'method', payment.method, 'reason', reason));
+end;
+$$;
+
+revoke all on function public.pos_void_membership_sale(uuid, text) from public, anon, authenticated;
+grant execute on function public.pos_void_membership_sale(uuid, text) to authenticated;
+
+notify pgrst, 'reload schema';
+commit;
+
+-- Migration: 202612070060_paddle_stack_player_accounts.sql
+begin;
+
+alter table private.paddle_stack_players
+  add column user_id uuid references auth.users(id) on delete set null;
+create unique index paddle_stack_players_account_session
+  on private.paddle_stack_players (user_id, session_id) where user_id is not null;
+
+create view private.paddle_stack_player_accounts as
+  select u.id, u.email::text,
+    nullif(btrim(regexp_replace(coalesce(nullif(btrim(p.nickname), ''),
+      private.walk_in_account_name(u.raw_user_meta_data)), '[[:space:][:cntrl:]]+', ' ', 'g')), '') as full_name,
+    p.skill_level
+  from auth.users u
+  left join public.player_profiles p on p.user_id = u.id
+  where u.email_confirmed_at is not null and nullif(btrim(u.email), '') is not null
+    and not exists (select 1 from public.staff_members s where s.user_id = u.id);
+
+revoke all on private.paddle_stack_player_accounts from public, anon, authenticated;
+
+create function public.paddle_stack_find_accounts(p_session uuid, p_query text)
+returns table (id uuid, full_name text, email text, skill_level text, checked_in boolean, return_queue_number text)
+language plpgsql stable security definer set search_path = '' as $$
+declare
+  search text := lower(btrim(p_query));
+begin
+  perform private.pos_require_staff();
+  if search is null or length(search) not between 2 and 254 then
+    raise exception 'Paddle Stack: Enter at least two characters of a name or the full email address.';
+  end if;
+
+  return query
+    select a.id, a.full_name, case when lower(a.email) = search then a.email
+      else left(a.email, 1) || '•••@' || left(split_part(a.email, '@', 2), 1) || '•••' end,
+      case when p.id is null then a.skill_level else p.skill_level end,
+      coalesce(p.state <> 'left', false),
+      case when p.state = 'left' then p.queue_number::text end
+    from private.paddle_stack_player_accounts a
+    left join private.paddle_stack_players p on p.user_id = a.id and p.session_id = p_session
+    where lower(a.email) = search or strpos(lower(a.full_name), search) > 0
+    order by (lower(a.email) = search) desc, lower(a.full_name) nulls last, a.id
+    limit 10;
+end;
+$$;
+
+create function public.paddle_stack_check_in_account(
+  p_session uuid, p_user uuid, p_return_queue_number text default null
+)
+returns boolean language plpgsql security definer set search_path = '' as $$
+declare
+  session private.paddle_stack_sessions%rowtype;
+  account private.paddle_stack_player_accounts%rowtype;
+  player private.paddle_stack_players%rowtype;
+  display_name text;
+begin
+  perform private.pos_require_staff();
+  select * into session from private.paddle_stack_sessions where id = p_session for update;
+  if not found or session.closed_at is not null then
+    raise exception 'Paddle Stack: This session is closed.';
+  end if;
+  if now() >= private.paddle_stack_time(session.play_date, session.end_hour) then
+    raise exception 'Paddle Stack: Check-in has ended.';
+  end if;
+
+  select * into account from private.paddle_stack_player_accounts where id = p_user;
+  if not found then
+    raise exception 'Paddle Stack: Choose a confirmed player account.';
+  end if;
+
+  select * into player from private.paddle_stack_players where session_id = p_session and user_id = p_user;
+  if player.id is not null and player.state <> 'left' then return false; end if;
+  -- A retry for an earlier check-in cannot move a checked-out player back to the queue.
+  if player.queue_number::text is distinct from p_return_queue_number then
+    raise exception 'Paddle Stack: This player’s check-in changed. Search for their account again.';
+  end if;
+  if session.capacity is not null and session.capacity <= (
+    select count(*) from private.paddle_stack_players p where p.session_id = p_session and p.state <> 'left'
+  ) then
+    raise exception 'Paddle Stack: This session has reached its player limit.';
+  end if;
+
+  if player.id is not null then
+    update private.paddle_stack_players
+      set state = 'waiting', queue_number = nextval('private.paddle_stack_queue_number')
+      where id = player.id and user_id = p_user;
+    if not found then
+      raise exception 'Paddle Stack: This player account is no longer available.';
+    end if;
+  else
+    display_name := btrim(left(account.full_name, 40));
+    insert into private.paddle_stack_players(id, session_id, user_id, name, skill_level)
+      values (gen_random_uuid(), p_session, p_user,
+        case when length(display_name) >= 2 then display_name else 'Player' end, account.skill_level);
+  end if;
+  return true;
+end;
+$$;
+
+create function public.paddle_stack_my_match_record()
+returns jsonb language sql stable security definer set search_path = '' as $$
+  select jsonb_build_object(
+    'played', count(*),
+    'wins', count(*) filter (where m.points_for > m.points_against),
+    'losses', count(*) filter (where m.points_for < m.points_against)
+  )
+  from private.paddle_stack_players p
+  join lateral private.paddle_stack_finished_matches(p.session_id) m on m.player_id = p.id
+  where p.user_id = auth.uid() and m.points_for + m.points_against > 0;
+$$;
+
+revoke all on function public.paddle_stack_find_accounts(uuid, text),
+  public.paddle_stack_check_in_account(uuid, uuid, text), public.paddle_stack_my_match_record()
+  from public, anon, authenticated;
+grant execute on function public.paddle_stack_find_accounts(uuid, text),
+  public.paddle_stack_check_in_account(uuid, uuid, text), public.paddle_stack_my_match_record()
+  to authenticated;
+
+notify pgrst, 'reload schema';
+commit;
+
+-- Migration: 202612070061_paddle_stack_player_home.sql
+begin;
+
+create function public.paddle_stack_player_home()
+returns jsonb language sql stable security definer set search_path = '' as $$
+  with entries as (
+    select s.id as session_id, s.play_date, s.start_hour, s.end_hour,
+      case
+        when game.id is not null then 'playing'
+        when now() >= private.paddle_stack_time(s.play_date, s.end_hour) then 'ending'
+        when p.state = 'resting' then 'resting'
+        when not lineup.started then 'opening'
+        when cardinality(lineup.next_players) = 4 and p.id = any(lineup.next_players) then 'next'
+        else 'waiting'
+      end as status,
+      game.court_name,
+      case when p.state = 'waiting' and lineup.started
+        and now() < private.paddle_stack_time(s.play_date, s.end_hour) then (
+          select 1 + count(*)
+          from private.paddle_stack_players earlier
+          where earlier.session_id = p.session_id and earlier.state = 'waiting'
+            and (earlier.queue_number, earlier.id) < (p.queue_number, p.id)
+        ) end as position
+    from private.paddle_stack_players p
+    join private.paddle_stack_sessions s on s.id = p.session_id
+    cross join lateral (
+      select exists (select 1 from private.paddle_stack_games g where g.session_id = s.id) as started,
+        private.paddle_stack_next_players(s.id) as next_players
+    ) lineup
+    left join lateral (
+      select g.id, c.name as court_name
+      from private.paddle_stack_games g
+      join private.paddle_stack_courts c on (c.session_id, c.court_id) = (g.session_id, g.court_id)
+      where g.session_id = s.id and g.finished_at is null and p.state = 'playing' and p.id = any(g.players)
+      order by g.started_at desc, g.id desc
+      limit 1
+    ) game on true
+    where p.user_id = (select auth.uid()) and p.state <> 'left' and s.closed_at is null
+      and now() < private.paddle_stack_time(s.play_date, s.end_hour + 2)
+  )
+  select jsonb_build_object(
+    'matches', coalesce((select jsonb_agg(to_jsonb(m) order by m.court_name, m.session_id, m.game->>'id')
+      from public.current_paddle_stack_matches() m), '[]'::jsonb),
+    'queue', coalesce((select jsonb_agg(to_jsonb(e) order by (e.status = 'playing') desc, e.play_date, e.start_hour)
+      from entries e), '[]'::jsonb)
+  );
+$$;
+
+revoke all on function public.paddle_stack_player_home() from public, anon, authenticated;
+grant execute on function public.paddle_stack_player_home() to authenticated;
+
+notify pgrst, 'reload schema';
+commit;
+
+-- Migration: 202612070062_paddle_stack_session_kudos.sql
+begin;
+
+create table private.paddle_stack_kudos (
+  player_id uuid not null references private.paddle_stack_players(id) on delete cascade,
+  finalized_at timestamptz not null,
+  giver_id uuid not null references auth.users(id) on delete cascade,
+  primary key (player_id, finalized_at, giver_id)
+);
+
+create index paddle_stack_kudos_giver on private.paddle_stack_kudos (giver_id);
+alter table private.paddle_stack_kudos enable row level security;
+revoke all on private.paddle_stack_kudos from public, anon, authenticated;
+
+create function private.paddle_stack_finalized_at(p_session private.paddle_stack_sessions)
+returns timestamptz language sql stable set search_path = '' as $$
+  select case
+    when exists (select 1 from private.paddle_stack_games g
+      where g.session_id = p_session.id and g.finished_at is null) then null
+    when p_session.closed_at is not null then p_session.closed_at
+    when now() >= private.paddle_stack_time(p_session.play_date, p_session.end_hour + 2)
+      then private.paddle_stack_time(p_session.play_date, p_session.end_hour + 2)
+  end;
+$$;
+
+create function public.paddle_stack_final_results(p_session uuid)
+returns jsonb language plpgsql stable security definer set search_path = '' as $$
+declare
+  session private.paddle_stack_sessions%rowtype;
+  viewer uuid := auth.uid();
+  participated boolean;
+  finished_at timestamptz;
+  rankings jsonb;
+  champions jsonb;
+begin
+  select * into session from private.paddle_stack_sessions where id = p_session;
+  if not found then return null; end if;
+  finished_at := private.paddle_stack_finalized_at(session);
+  if finished_at is null then return null; end if;
+
+  participated := exists (select 1 from private.paddle_stack_players p
+    where p.session_id = p_session and p.user_id = viewer);
+  -- Keep the live board's public viewing window. Participants can revisit their own results later.
+  if session.play_date < (now() at time zone 'Asia/Manila')::date
+    and now() >= private.paddle_stack_time(session.play_date, session.end_hour + 2)
+    and not participated and public.is_club_staff() is not true then
+    return null;
+  end if;
+
+  rankings := private.paddle_stack_rankings(p_session);
+  select coalesce(jsonb_agg(jsonb_build_object(
+    'player_id', p.id, 'kudos', reactions.total, 'given', reactions.given,
+    'can_give', participated and p.user_id is distinct from viewer
+  ) order by winner.position), '[]'::jsonb)
+  into champions
+  from jsonb_array_elements(rankings->'players') with ordinality as winner(player, position)
+  join private.paddle_stack_players p on p.id = (winner.player->>'id')::uuid
+  cross join lateral (
+    select count(*) as total, coalesce(bool_or(k.giver_id = viewer), false) as given
+    from private.paddle_stack_kudos k where k.player_id = p.id and k.finalized_at = finished_at
+  ) reactions
+  where winner.player->>'rank' = '1';
+
+  return jsonb_build_object('session_id', p_session, 'play_date', session.play_date,
+    'start_hour', session.start_hour, 'end_hour', session.end_hour,
+    'finalized_at', finished_at, 'rankings', rankings, 'champions', champions);
+end;
+$$;
+
+create function public.paddle_stack_set_kudos(
+  p_session uuid, p_player uuid, p_finalized_at timestamptz, p_given boolean
+)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare
+  viewer uuid := auth.uid();
+  session private.paddle_stack_sessions%rowtype;
+  finished_at timestamptz;
+begin
+  if viewer is null or not exists (select 1 from private.paddle_stack_players p
+    where p.session_id = p_session and p.user_id = viewer) then
+    raise exception 'Paddle Stack: Only players checked into this session can give kudos.';
+  end if;
+  select * into session from private.paddle_stack_sessions where id = p_session for update;
+  if not found then raise exception 'Paddle Stack: This session is unavailable.'; end if;
+  finished_at := private.paddle_stack_finalized_at(session);
+  if finished_at is null or finished_at is distinct from p_finalized_at then
+    raise exception 'Paddle Stack: Session results changed. Refresh to see the latest rankings.';
+  end if;
+
+  if p_given is null or not exists (
+    select 1 from jsonb_array_elements(private.paddle_stack_rankings(p_session)->'players') as ranked(player)
+    join private.paddle_stack_players p on p.id = p_player and p.id = (ranked.player->>'id')::uuid
+    where ranked.player->>'rank' = '1' and p.user_id is distinct from viewer
+  ) then
+    raise exception 'Paddle Stack: Choose another player who finished in first place.';
+  end if;
+
+  if p_given then
+    insert into private.paddle_stack_kudos(player_id, finalized_at, giver_id)
+      values (p_player, finished_at, viewer) on conflict do nothing;
+  else
+    delete from private.paddle_stack_kudos k
+      where k.player_id = p_player and k.finalized_at = finished_at and k.giver_id = viewer;
+  end if;
+
+  return jsonb_build_object('given', p_given, 'kudos', (
+    select count(*) from private.paddle_stack_kudos k
+    where k.player_id = p_player and k.finalized_at = finished_at
+  ));
+end;
+$$;
+
+create function private.paddle_stack_my_final_sessions()
+returns table (session_id uuid, play_date date, start_hour int, end_hour int, player_id uuid)
+language sql stable set search_path = '' as $$
+  select s.id, s.play_date, s.start_hour, s.end_hour, p.id
+  from private.paddle_stack_players p
+  join private.paddle_stack_sessions s on s.id = p.session_id
+  where p.user_id = (select auth.uid()) and private.paddle_stack_finalized_at(s) is not null
+    and exists (select 1 from private.paddle_stack_games g
+      where g.session_id = s.id and g.finished_at is not null and cardinality(g.points) > 0);
+$$;
+
+create function public.paddle_stack_my_recognition(p_include_titles boolean default true)
+returns jsonb language plpgsql stable security definer set search_path = '' as $$
+declare
+  latest jsonb;
+  titles jsonb := '[]'::jsonb;
+begin
+  select to_jsonb(s) - 'player_id' into latest
+  from private.paddle_stack_my_final_sessions() s
+  order by s.play_date desc, s.start_hour desc, s.session_id
+  limit 1;
+
+  if p_include_titles then
+    select coalesce(jsonb_agg(to_jsonb(title) order by title.play_date desc, title.start_hour desc, title.session_id), '[]'::jsonb)
+    into titles
+    from (
+      select s.session_id, s.play_date, s.start_hour, s.end_hour
+      from private.paddle_stack_my_final_sessions() s
+      where exists (
+        select 1 from jsonb_array_elements(private.paddle_stack_rankings(s.session_id)->'players') as ranked(player)
+        where ranked.player->>'rank' = '1' and ranked.player->>'id' = s.player_id::text
+      )
+      order by s.play_date desc, s.start_hour desc, s.session_id
+      limit 6
+    ) title;
+  end if;
+
+  return jsonb_build_object('latest_session', latest, 'titles', titles);
+end;
+$$;
+
+revoke all on function private.paddle_stack_my_final_sessions(),
+  private.paddle_stack_finalized_at(private.paddle_stack_sessions),
+  public.paddle_stack_final_results(uuid),
+  public.paddle_stack_set_kudos(uuid, uuid, timestamptz, boolean),
+  public.paddle_stack_my_recognition(boolean) from public, anon, authenticated;
+grant execute on function public.paddle_stack_final_results(uuid) to anon, authenticated;
+grant execute on function public.paddle_stack_set_kudos(uuid, uuid, timestamptz, boolean),
+  public.paddle_stack_my_recognition(boolean) to authenticated;
+
+notify pgrst, 'reload schema';
+commit;
+
+-- Migration: 202612070063_player_kudos_received.sql
+begin;
+
+create or replace function public.paddle_stack_my_recognition(p_include_titles boolean default true)
+returns jsonb language plpgsql stable security definer set search_path = '' as $$
+declare
+  latest jsonb;
+  titles jsonb := '[]'::jsonb;
+  total_kudos bigint := 0;
+begin
+  select to_jsonb(s) - 'player_id' into latest
+  from private.paddle_stack_my_final_sessions() s
+  order by s.play_date desc, s.start_hour desc, s.session_id
+  limit 1;
+
+  if p_include_titles then
+    with awards as (
+      select s.session_id, s.play_date, s.start_hour, s.end_hour, (
+        select count(*) from private.paddle_stack_kudos k
+        where k.player_id = s.player_id and k.finalized_at = private.paddle_stack_finalized_at(session)
+      ) as kudos_received
+      from private.paddle_stack_my_final_sessions() s
+      join private.paddle_stack_sessions session on session.id = s.session_id
+      where exists (
+        select 1 from jsonb_array_elements(private.paddle_stack_rankings(s.session_id)->'players') as ranked(player)
+        where ranked.player->>'rank' = '1' and ranked.player->>'id' = s.player_id::text
+      )
+    ), recent_awards as (
+      select * from awards order by play_date desc, start_hour desc, session_id limit 6
+    )
+    select
+      coalesce((select jsonb_agg(to_jsonb(a) order by a.play_date desc, a.start_hour desc, a.session_id) from recent_awards a), '[]'::jsonb),
+      coalesce((select sum(a.kudos_received) from awards a), 0)
+    into titles, total_kudos;
+  end if;
+
+  return jsonb_build_object('latest_session', latest, 'titles', titles, 'total_kudos', total_kudos);
+end;
+$$;
+
+notify pgrst, 'reload schema';
+commit;
+
+-- Migration: 202612070064_paddle_stack_cancel_games.sql
+begin;
+
+alter table private.paddle_stack_games
+  add column voided_at timestamptz check (voided_at is null or finished_at is not null);
+
+create or replace function public.paddle_stack_score(
+  p_session uuid, p_game uuid, p_revision int, p_action text, p_key uuid default null
+)
+returns void language plpgsql security definer set search_path = '' as $$
+declare
+  session private.paddle_stack_sessions%rowtype;
+  game private.paddle_stack_games%rowtype;
+  team smallint;
+  player_id uuid;
+begin
+  -- Check the capability before locking, then recheck after locking in case
+  -- staff revoked or rotated the link while this request was waiting.
+  select * into game from private.paddle_stack_games where id = p_game and session_id = p_session;
+  if not found or not (public.is_club_staff() or exists (select 1 from private.paddle_stack_courts c
+    where c.session_id = p_session and c.court_id = game.court_id and c.score_key = p_key)) then
+    raise exception 'Paddle Stack: A valid scorekeeper link is required.';
+  end if;
+  select * into session from private.paddle_stack_sessions where id = p_session for update;
+  if session.closed_at is not null or now() >= private.paddle_stack_time(session.play_date, session.end_hour + 2) then
+    raise exception 'Paddle Stack: This session is closed.';
+  end if;
+  if not public.is_club_staff() and not exists (select 1 from private.paddle_stack_courts c
+    where c.session_id = p_session and c.court_id = game.court_id and c.score_key = p_key) then
+    raise exception 'Paddle Stack: This scorekeeper link has expired.';
+  end if;
+  select * into game from private.paddle_stack_games where id = p_game and session_id = p_session;
+  if game.finished_at is not null or game.revision is distinct from p_revision then
+    raise exception 'Paddle Stack: The game changed. Check the latest score before trying again.';
+  end if;
+  if p_action = 'cancel' and public.is_club_staff() is not true then
+    raise exception 'Paddle Stack: Staff access is required to cancel a game.';
+  end if;
+  case p_action
+    when 'point_a', 'point_b' then
+      team := case when p_action = 'point_a' then 1 else 2 end;
+      if cardinality(array_positions(game.points, team)) >= 99 then
+        raise exception 'Paddle Stack: The maximum score is 99.';
+      end if;
+      update private.paddle_stack_games set points = array_append(points, team), revision = revision + 1 where id = p_game;
+    when 'undo' then
+      if cardinality(game.points) = 0 then raise exception 'Paddle Stack: There is no point to undo.'; end if;
+      update private.paddle_stack_games set points = points[1:cardinality(points)-1], revision = revision + 1 where id = p_game;
+    when 'cancel' then
+      update private.paddle_stack_games
+        set finished_at = now(), voided_at = now(), revision = revision + 1
+        where id = p_game;
+      -- A missed call keeps the players' existing places in the waiting queue.
+      update private.paddle_stack_players set state = 'waiting'
+        where session_id = p_session and state = 'playing' and id = any(game.players);
+    when 'finish' then
+      if cardinality(game.points) = 0 then
+        raise exception 'Paddle Stack: Add a point before finishing, or ask staff to cancel the game.';
+      end if;
+      update private.paddle_stack_games set finished_at = now(), revision = revision + 1 where id = p_game;
+      -- The session lock keeps this group behind anyone already waiting.
+      -- Retain the players' original queue order even if teams were rearranged.
+      for player_id in
+        select id from private.paddle_stack_players
+        where session_id = p_session and state = 'playing' and id = any(game.players)
+        order by queue_number, id
+      loop
+        update private.paddle_stack_players
+          set state = 'waiting', queue_number = nextval('private.paddle_stack_queue_number')
+          where id = player_id;
+      end loop;
+    else
+      raise exception 'Paddle Stack: Choose a valid scoring action.';
+  end case;
+end;
+$$;
+
+create or replace function private.paddle_stack_finished_matches(p_session uuid)
+returns table (
+  player_id uuid, id uuid, started_at timestamptz, finished_at timestamptz,
+  points_for int, points_against int, opponent_ids uuid[]
+)
+language sql stable set search_path = '' as $$
+  with finished as (
+    select g.id, g.started_at, g.finished_at, g.players,
+      cardinality(array_positions(g.points, 1::smallint)) as score_a,
+      cardinality(array_positions(g.points, 2::smallint)) as score_b
+    from private.paddle_stack_games g
+    where g.session_id = p_session and g.finished_at is not null
+      and g.voided_at is null and cardinality(g.points) > 0
+  )
+  select member.id, f.id, f.started_at, f.finished_at,
+    case when member.position <= 2 then f.score_a else f.score_b end,
+    case when member.position <= 2 then f.score_b else f.score_a end,
+    case when member.position <= 2 then f.players[3:4] else f.players[1:2] end
+  from finished f
+  cross join lateral unnest(f.players) with ordinality as member(id, position);
+$$;
+
+create or replace function private.paddle_stack_pair_game()
+returns trigger language plpgsql set search_path = '' as $$
+declare
+  teams uuid[];
+begin
+  -- Examine each player's last three games in this session.
+  with players as (
+    select p.id, player.position,
+      case p.skill_level when 'beginner' then 1 when 'advanced' then 3 else 2 end as skill
+    from unnest(new.players) with ordinality as player(id, position)
+    join private.paddle_stack_players p on p.id = player.id
+  ), recent_games as (
+    select p.id as player_id, g.players,
+      case when p.id = any(g.players[1:2]) then g.players[1:2] else g.players[3:4] end as previous_team,
+      case when p.id = any(g.players[1:2]) then g.result else -g.result end as result,
+      g.recency
+    from players p
+    cross join lateral (
+      select g.players,
+        sign(cardinality(array_positions(g.points, 1::smallint)) - cardinality(array_positions(g.points, 2::smallint))) as result,
+        row_number() over (order by g.finished_at desc, g.started_at desc, g.id desc) as recency
+      from private.paddle_stack_games g
+      where g.session_id = new.session_id and g.finished_at is not null and p.id = any(g.players)
+        and g.voided_at is null and cardinality(g.points) > 0
+      order by g.finished_at desc, g.started_at desc, g.id desc
+      limit 3
+    ) g
+  ), player_history as (
+    select p.*, coalesce(g.result, 0) as last_result
+    from players p left join recent_games g on g.player_id = p.id and g.recency = 1
+  ), pairings as (
+    select array[a.id, b.id] as team_a, array[c.id, d.id] as team_b,
+      abs(a.skill + b.skill - c.skill - d.skill) as skill_gap,
+      abs(a.last_result + b.last_result - c.last_result - d.last_result) as result_gap
+    from (values (2, 3, 4), (3, 2, 4), (4, 2, 3)) as pairing(partner, opponent, other_opponent)
+    join player_history a on a.position = 1
+    join player_history b on b.position = pairing.partner
+    join player_history c on c.position = pairing.opponent
+    join player_history d on d.position = pairing.other_opponent
+  )
+  select pairing.team_a || pairing.team_b into teams
+  from pairings pairing
+  cross join lateral (
+    select count(*) filter (where other.id = any(g.previous_team) and other.id = any(side.team)) as repeat_partners,
+      count(*) filter (where other.id <> all(g.previous_team) and other.id = any(side.opponents)) as repeat_opponents
+    from (values (pairing.team_a, pairing.team_b), (pairing.team_b, pairing.team_a)) as side(team, opponents)
+    join recent_games g on g.player_id = any(side.team)
+    cross join lateral unnest(g.players) as other(id)
+    where other.id <> g.player_id
+  ) repeats
+  order by pairing.skill_gap, repeats.repeat_partners, repeats.repeat_opponents, pairing.result_gap, random()
+  limit 1;
+
+  new.players := teams;
+  return new;
+end;
+$$;
+
+create or replace function public.get_paddle_stack(p_session uuid, p_key uuid default null, p_staff boolean default false)
+returns jsonb language plpgsql stable security definer set search_path = '' as $$
+declare
+  session private.paddle_stack_sessions%rowtype;
+  show_staff boolean := p_staff is true and public.is_club_staff();
+  today date := (now() at time zone 'Asia/Manila')::date;
+  expired boolean;
+begin
+  select * into session from private.paddle_stack_sessions where id = p_session;
+  if not found then return null; end if;
+  expired := now() >= private.paddle_stack_time(session.play_date, session.end_hour + 2);
+  if not show_staff and session.play_date < today and expired then return null; end if;
+  return jsonb_build_object(
+    'id', session.id, 'play_date', session.play_date, 'start_hour', session.start_hour,
+    'end_hour', session.end_hour, 'capacity', session.capacity,
+    'status', case
+      when session.closed_at is not null or expired then 'closed'
+      when now() >= private.paddle_stack_time(session.play_date, session.end_hour) then 'ending'
+      when now() < private.paddle_stack_time(session.play_date, session.start_hour) then 'check_in'
+      else 'playing' end,
+    'score_court', (select c.court_id from private.paddle_stack_courts c
+      where c.session_id = session.id and c.score_key = p_key and not expired and session.closed_at is null),
+    'opening_shuffle_pending', session.closed_at is null
+      and now() < private.paddle_stack_time(session.play_date, session.end_hour)
+      and not exists (select 1 from private.paddle_stack_games where session_id = p_session),
+    'next_players', case when session.closed_at is null and not expired
+      then to_jsonb(private.paddle_stack_next_players(p_session)) else '[]'::jsonb end,
+    'waiting', coalesce((select jsonb_agg(jsonb_build_object('id', p.id, 'name', p.name)
+      || case when show_staff and p.skill_level is not null
+        then jsonb_build_object('skill_level', p.skill_level) else '{}'::jsonb end
+      order by p.queue_number, p.id)
+      from private.paddle_stack_players p where p.session_id = session.id and p.state = 'waiting'
+        and session.closed_at is null and not expired), '[]'::jsonb),
+    'resting', coalesce((select jsonb_agg(jsonb_build_object('id', p.id, 'name', p.name)
+      || case when show_staff and p.skill_level is not null
+        then jsonb_build_object('skill_level', p.skill_level) else '{}'::jsonb end
+      order by p.queue_number, p.id)
+      from private.paddle_stack_players p where p.session_id = session.id and p.state = 'resting'
+        and show_staff and session.closed_at is null and not expired), '[]'::jsonb),
+    'checked_in', (select count(*) from private.paddle_stack_players p where p.session_id = session.id and p.state <> 'left'),
+    'courts', coalesce((select jsonb_agg(jsonb_build_object(
+      'id', c.court_id, 'name', c.name, 'active', coalesce(venue_court.active, false),
+      'has_scorekeeper', show_staff and c.score_key is not null,
+      'game', (select private.paddle_stack_game_view(g) from private.paddle_stack_games g
+        where g.session_id = session.id and g.court_id = c.court_id
+          and g.voided_at is null
+          and (case when g.finished_at is null then not expired else cardinality(g.points) > 0 end)
+        order by g.started_at desc, g.id desc limit 1)
+      ) order by c.court_id)
+      from private.paddle_stack_courts c left join public.courts venue_court on venue_court.id = c.court_id
+      where c.session_id = session.id), '[]'::jsonb),
+    'results', coalesce((select jsonb_agg(private.paddle_stack_game_view(g.game) ||
+      jsonb_build_object('court_name', g.court_name) order by g.finished_at desc, g.id desc)
+      from (select games as game, games.id, games.finished_at, c.name as court_name
+        from private.paddle_stack_games games
+        join private.paddle_stack_courts c using (session_id, court_id)
+        where games.session_id = session.id and games.finished_at is not null and show_staff
+          and games.voided_at is null and cardinality(games.points) > 0
+        order by games.finished_at desc, games.id desc limit 12) g), '[]'::jsonb),
+    'rankings', private.paddle_stack_rankings(session.id)
+  ) || case when show_staff and session.closed_at is null and not expired then
+    jsonb_build_object('player_stats', private.paddle_stack_waiting_stats(session.id))
+  when show_staff and session.closed_at is not null
+    and now() < private.paddle_stack_time(session.play_date, session.end_hour)
+    and public.is_staff() then
+    jsonb_build_object('reopen_closed_at', session.closed_at)
+  else '{}'::jsonb end;
+end;
+$$;
+
+notify pgrst, 'reload schema';
+commit;
+
+-- Migration: 202612080065_paddle_stack_result_avatars.sql
+begin;
+
+create or replace function public.paddle_stack_final_results(p_session uuid)
+returns jsonb language plpgsql stable security definer set search_path = '' as $$
+declare
+  session private.paddle_stack_sessions%rowtype;
+  viewer uuid := auth.uid();
+  participated boolean;
+  finished_at timestamptz;
+  rankings jsonb;
+  champions jsonb;
+  player_avatars jsonb;
+begin
+  select * into session from private.paddle_stack_sessions where id = p_session;
+  if not found then return null; end if;
+  finished_at := private.paddle_stack_finalized_at(session);
+  if finished_at is null then return null; end if;
+
+  participated := exists (select 1 from private.paddle_stack_players p
+    where p.session_id = p_session and p.user_id = viewer);
+  -- Keep the live board's public viewing window. Participants can revisit their own results later.
+  if session.play_date < (now() at time zone 'Asia/Manila')::date
+    and now() >= private.paddle_stack_time(session.play_date, session.end_hour + 2)
+    and not participated and public.is_club_staff() is not true then
+    return null;
+  end if;
+
+  rankings := private.paddle_stack_rankings(p_session);
+  select coalesce(jsonb_agg(jsonb_build_object(
+    'player_id', p.id, 'kudos', reactions.total, 'given', reactions.given,
+    'can_give', participated and p.user_id is distinct from viewer
+  ) order by winner.position), '[]'::jsonb)
+  into champions
+  from jsonb_array_elements(rankings->'players') with ordinality as winner(player, position)
+  join private.paddle_stack_players p on p.id = (winner.player->>'id')::uuid
+  cross join lateral (
+    select count(*) as total, coalesce(bool_or(k.giver_id = viewer), false) as given
+    from private.paddle_stack_kudos k where k.player_id = p.id and k.finalized_at = finished_at
+  ) reactions
+  where winner.player->>'rank' = '1';
+
+  select coalesce(jsonb_object_agg(p.id, profile.avatar_data), '{}'::jsonb)
+  into player_avatars
+  from jsonb_array_elements(rankings->'players') as ranked(player)
+  join private.paddle_stack_players p on p.session_id = p_session and p.id = (ranked.player->>'id')::uuid
+  join public.player_profiles profile on profile.user_id = p.user_id
+  where profile.avatar_data is not null;
+
+  return jsonb_build_object('session_id', p_session, 'play_date', session.play_date,
+    'start_hour', session.start_hour, 'end_hour', session.end_hour,
+    'finalized_at', finished_at, 'rankings', rankings, 'champions', champions, 'player_avatars', player_avatars);
+end;
+$$;
+
+notify pgrst, 'reload schema';
+commit;
+
+-- Migration: 202612080066_paddle_stack_result_names.sql
+begin;
+
+alter table private.paddle_stack_players
+  add column result_name text check (char_length(result_name) between 1 and 100);
+
+create function private.paddle_stack_latest_result_player(p_user uuid)
+returns uuid language sql stable set search_path = '' as $$
+  select p.id
+  from private.paddle_stack_players p
+  join private.paddle_stack_sessions s on s.id = p.session_id
+  where p.user_id = p_user and private.paddle_stack_finalized_at(s) is not null
+    and exists (
+      select 1 from private.paddle_stack_finished_matches(s.id) m
+      where m.player_id = p.id and m.points_for + m.points_against > 0
+    )
+  order by s.play_date desc, s.start_hour desc, s.id
+  limit 1;
+$$;
+
+revoke all on function private.paddle_stack_latest_result_player(uuid) from public, anon, authenticated;
+
+create or replace function private.sync_player_account_name()
+returns trigger
+language plpgsql security definer set search_path = '' as $$
+declare
+  updated_name text := nullif(btrim(regexp_replace(new.nickname, '[[:space:]]+', ' ', 'g')), '');
+begin
+  if updated_name is not null then
+    update auth.users u
+      set raw_user_meta_data = jsonb_set(coalesce(u.raw_user_meta_data, '{}'::jsonb),
+        '{full_name}', to_jsonb(updated_name))
+      where u.id = new.user_id
+        and (u.raw_user_meta_data->>'full_name') is distinct from updated_name;
+
+    if tg_op = 'INSERT' or new.nickname is distinct from old.nickname then
+      update private.paddle_stack_players p set result_name = updated_name
+      where p.id = private.paddle_stack_latest_result_player(new.user_id)
+        and coalesce(p.result_name, p.name) is distinct from updated_name;
+    end if;
+  end if;
+  return new;
+end;
+$$;
+
+create or replace function private.paddle_stack_rankings(p_session uuid)
+returns jsonb language sql stable set search_path = '' as $$
+  with rules as (select 3 as minimum_games),
+  totals as (
+    select p.id, coalesce(p.result_name, p.name) as name, count(*) as played,
+      count(*) filter (where m.points_for > m.points_against) as wins,
+      count(*) filter (where m.points_for < m.points_against) as losses,
+      count(*) filter (where m.points_for = m.points_against) as draws,
+      sum(m.points_for) as points_for, sum(m.points_against) as points_against
+    from private.paddle_stack_finished_matches(p_session) m
+    join private.paddle_stack_players p on p.id = m.player_id
+    where p.session_id = p_session and m.points_for + m.points_against > 0
+    group by p.id
+  ), ranked as (
+    select t.id, rank() over (order by t.wins::numeric / t.played desc, t.wins desc,
+      t.points_for - t.points_against desc) as place
+    from totals t
+    cross join rules
+    where t.played >= rules.minimum_games
+  )
+  select jsonb_build_object('minimum_games', rules.minimum_games, 'players', (
+    select coalesce(jsonb_agg(to_jsonb(t) || jsonb_build_object('rank', r.place)
+      order by r.place nulls last, lower(t.name), t.id), '[]'::jsonb)
+    from totals t left join ranked r using (id)
+  )) from rules;
+$$;
+
+-- Apply existing profile names to each player's latest result as part of the rollout.
+with profile_names as (
+  select user_id, nullif(btrim(regexp_replace(nickname, '[[:space:]]+', ' ', 'g')), '') as name
+  from public.player_profiles
+)
+update private.paddle_stack_players p set result_name = profile.name
+from profile_names profile
+where profile.name is not null
+  and p.id = private.paddle_stack_latest_result_player(profile.user_id)
+  and p.name is distinct from profile.name;
+
+commit;
+
+-- Migration: 202612080067_paddle_stack_result_profiles.sql
+begin;
+
+create function private.paddle_stack_visible_results_at(
+  p_session private.paddle_stack_sessions, p_participated boolean
+)
+returns timestamptz language sql stable set search_path = '' as $$
+  select case
+    when p_session.play_date < (now() at time zone 'Asia/Manila')::date
+      and now() >= private.paddle_stack_time(p_session.play_date, p_session.end_hour + 2)
+      and not p_participated and public.is_club_staff() is not true then null
+    else private.paddle_stack_finalized_at(p_session)
+  end;
+$$;
+
+create or replace function public.paddle_stack_final_results(p_session uuid)
+returns jsonb language plpgsql stable security definer set search_path = '' as $$
+declare
+  session private.paddle_stack_sessions%rowtype;
+  viewer uuid := auth.uid();
+  participated boolean;
+  finished_at timestamptz;
+  rankings jsonb;
+  champions jsonb;
+  player_avatars jsonb;
+  profile_player_ids jsonb;
+begin
+  select * into session from private.paddle_stack_sessions where id = p_session;
+  if not found then return null; end if;
+  participated := exists (select 1 from private.paddle_stack_players p
+    where p.session_id = p_session and p.user_id = viewer);
+  finished_at := private.paddle_stack_visible_results_at(session, participated);
+  if finished_at is null then return null; end if;
+
+  rankings := private.paddle_stack_rankings(p_session);
+  select coalesce(jsonb_agg(jsonb_build_object(
+    'player_id', p.id, 'kudos', reactions.total, 'given', reactions.given,
+    'can_give', participated and p.user_id is distinct from viewer
+  ) order by winner.position), '[]'::jsonb)
+  into champions
+  from jsonb_array_elements(rankings->'players') with ordinality as winner(player, position)
+  join private.paddle_stack_players p on p.id = (winner.player->>'id')::uuid
+  cross join lateral (
+    select count(*) as total, coalesce(bool_or(k.giver_id = viewer), false) as given
+    from private.paddle_stack_kudos k where k.player_id = p.id and k.finalized_at = finished_at
+  ) reactions
+  where winner.player->>'rank' = '1';
+
+  select coalesce(jsonb_object_agg(p.id, profile.avatar_data) filter (where profile.avatar_data is not null), '{}'::jsonb),
+    coalesce(jsonb_agg(p.id order by ranked.position), '[]'::jsonb)
+  into player_avatars, profile_player_ids
+  from jsonb_array_elements(rankings->'players') with ordinality as ranked(player, position)
+  join private.paddle_stack_players p on p.session_id = p_session and p.id = (ranked.player->>'id')::uuid
+  left join public.player_profiles profile on profile.user_id = p.user_id
+  where p.user_id is not null;
+
+  return jsonb_build_object('session_id', p_session, 'play_date', session.play_date,
+    'start_hour', session.start_hour, 'end_hour', session.end_hour,
+    'finalized_at', finished_at, 'rankings', rankings, 'champions', champions,
+    'player_avatars', player_avatars, 'profile_player_ids', profile_player_ids);
+end;
+$$;
+
+create function public.paddle_stack_result_profile(p_session uuid, p_player uuid)
+returns jsonb language sql stable security definer set search_path = '' as $$
+  select jsonb_build_object(
+    'nickname', coalesce(nullif(btrim(profile.nickname), ''), p.result_name, p.name),
+    'bio', coalesce(profile.bio, ''),
+    'skill_level', profile.skill_level,
+    'playing_hand', profile.playing_hand,
+    'avatar_data', profile.avatar_data,
+    'cover_data', profile.cover_data
+  )
+  from private.paddle_stack_players p
+  join private.paddle_stack_sessions s on s.id = p.session_id
+  left join public.player_profiles profile on profile.user_id = p.user_id
+  where p.session_id = p_session and p.id = p_player and p.user_id is not null
+    and private.paddle_stack_visible_results_at(s, exists (
+      select 1 from private.paddle_stack_players viewer
+      where viewer.session_id = p_session and viewer.user_id = (select auth.uid())
+    )) is not null
+    and exists (
+      select 1 from private.paddle_stack_finished_matches(s.id) m
+      where m.player_id = p.id and m.points_for + m.points_against > 0
+    );
+$$;
+
+revoke all on function private.paddle_stack_visible_results_at(private.paddle_stack_sessions, boolean),
+  public.paddle_stack_result_profile(uuid, uuid) from public, anon, authenticated;
+grant execute on function public.paddle_stack_result_profile(uuid, uuid) to anon, authenticated;
+
+notify pgrst, 'reload schema';
+commit;
+
+-- Migration: 202612080068_paddle_stack_monitor_avatars.sql
+begin;
+
+create function public.paddle_stack_monitor_avatars(p_session uuid)
+returns jsonb language sql stable security definer set search_path = '' as $$
+  select coalesce(jsonb_object_agg(p.id, profile.avatar_data), '{}'::jsonb)
+  from jsonb_array_elements(public.get_paddle_stack(p_session)->'rankings'->'players') as ranked(player)
+  join private.paddle_stack_players p on p.session_id = p_session and p.id = (ranked.player->>'id')::uuid
+  join public.player_profiles profile on profile.user_id = p.user_id
+  where profile.avatar_data is not null;
+$$;
+
+revoke all on function public.paddle_stack_monitor_avatars(uuid) from public, anon, authenticated;
+grant execute on function public.paddle_stack_monitor_avatars(uuid) to anon, authenticated;
+
+notify pgrst, 'reload schema';
+commit;
+
+-- Migration: 202612090069_paddle_stack_varied_matchups.sql
+begin;
+
+create index paddle_stack_scored_match_history
+  on private.paddle_stack_games(session_id, finished_at desc, started_at desc, id desc)
+  where finished_at is not null and voided_at is null and cardinality(points) > 0;
+
+-- The first two players are fixed. The remaining two can come from the next four.
+-- Once four leave the first six, anyone passed over is among the next two waiting.
+create function private.paddle_stack_choose_match(p_session uuid, p_pool uuid[])
+returns table (lineup uuid[], teams uuid[])
+language sql stable set search_path = '' as $$
+  with candidates as materialized (
+    select p.id, candidate.position,
+      case p.skill_level when 'beginner' then 1 when 'advanced' then 3 else 2 end as skill
+    from unnest(p_pool) with ordinality as candidate(id, position)
+    join private.paddle_stack_players p on p.id = candidate.id and p.session_id = p_session
+  ), recent as materialized (
+    select c.id as player_id, g.players,
+      case when c.id = any(g.players[1:2]) then g.players[1:2] else g.players[3:4] end as partners,
+      case when c.id = any(g.players[1:2]) then g.result else -g.result end as result,
+      row_number() over (partition by c.id order by g.finished_at desc, g.started_at desc, g.id desc) as recency
+    from candidates c
+    cross join lateral (
+      select game.id, game.players, game.finished_at, game.started_at,
+        sign(cardinality(array_positions(game.points, 1::smallint)) - cardinality(array_positions(game.points, 2::smallint))) as result
+      from private.paddle_stack_games game
+      where game.session_id = p_session and c.id = any(game.players)
+        and game.finished_at is not null and game.voided_at is null and cardinality(game.points) > 0
+      order by game.finished_at desc, game.started_at desc, game.id desc
+      limit 6
+    ) g
+  ), players as (
+    select c.*, coalesce(r.result, 0) as last_result
+    from candidates c left join recent r on r.player_id = c.id and r.recency = 1
+  ), matchups as (
+    select array[a.id, b.id, c.id, d.id] as lineup,
+      array[c.position, d.position] as queue_order, split.team_a, split.team_b, split.order_in_lineup,
+      abs(split.skill_difference) as skill_gap, abs(split.result_difference) as result_gap
+    from players a
+    join players b on b.position = 2
+    join players c on c.position >= 3
+    join players d on d.position > c.position
+    cross join lateral (values
+      (array[a.id, b.id], array[c.id, d.id], 1,
+        a.skill + b.skill - c.skill - d.skill, a.last_result + b.last_result - c.last_result - d.last_result),
+      (array[a.id, c.id], array[b.id, d.id], 2,
+        a.skill + c.skill - b.skill - d.skill, a.last_result + c.last_result - b.last_result - d.last_result),
+      (array[a.id, d.id], array[b.id, c.id], 3,
+        a.skill + d.skill - b.skill - c.skill, a.last_result + d.last_result - b.last_result - c.last_result)
+    ) split(team_a, team_b, order_in_lineup, skill_difference, result_difference)
+    where a.position = 1
+  )
+  select m.lineup, m.team_a || m.team_b
+  from matchups m
+  cross join lateral (
+    select coalesce(max(7 - r.recency) filter (where r.players @> m.lineup), 0) as recent_rematch,
+      coalesce(sum((7 - r.recency) * (
+        -- Seeing the same player still counts when they switch sides. Repeat
+        -- partners cost more than repeat opponents, especially in the last game.
+        1 + case
+          when other.id = any(side.team) and other.id = any(r.partners) then 3
+          when other.id = any(side.opponents) and other.id <> all(r.partners) then 2
+          else 0
+        end
+      )), 0) as repeat_cost
+    from (values (m.team_a, m.team_b), (m.team_b, m.team_a)) side(team, opponents)
+    join recent r on r.player_id = any(side.team)
+    cross join lateral unnest(r.players) as other(id)
+    where other.id <> r.player_id and other.id = any(m.lineup)
+  ) history
+  -- Consider variety among reasonably balanced teams. Larger skill gaps lose first.
+  -- Tie-breaking by queue order keeps predictions stable across all boards.
+  order by greatest(m.skill_gap - 2, 0), history.recent_rematch, history.repeat_cost,
+    m.queue_order, m.skill_gap, m.result_gap, m.order_in_lineup
+  limit 1;
+$$;
+
+revoke all on function private.paddle_stack_choose_match(uuid, uuid[]) from public, anon, authenticated;
+
+create or replace function private.paddle_stack_next_players(p_session uuid)
+returns uuid[] language sql stable set search_path = '' as $$
+  with pool as (
+    select array(
+      select p.id
+      from private.paddle_stack_players p
+      where p.session_id = p_session and p.state = 'waiting'
+      order by p.queue_number, p.id
+      limit 6
+    ) as ids
+  )
+  select case
+    when cardinality(pool.ids) <= 4 or not exists (
+      select 1 from private.paddle_stack_games g
+      where g.session_id = p_session and g.finished_at is not null
+        and g.voided_at is null and cardinality(g.points) > 0
+        and g.players && pool.ids
+    ) then pool.ids[1:4]
+    else (select matchup.lineup from private.paddle_stack_choose_match(p_session, pool.ids) matchup)
+  end
+  from pool;
+$$;
+
+create or replace function private.paddle_stack_pair_game()
+returns trigger language plpgsql set search_path = '' as $$
+begin
+  select matchup.teams into new.players
+  from private.paddle_stack_choose_match(new.session_id, new.players) matchup;
+  return new;
+end;
+$$;
+
+notify pgrst, 'reload schema';
+commit;
+
+-- Migration: 202612090070_open_play_history_leaderboard.sql
+begin;
+
+create function public.paddle_stack_session_history(p_page integer default 1)
+returns jsonb language sql stable security definer set search_path = '' as $$
+  with page as materialized (
+    select s.id as session_id, s.play_date, s.start_hour, s.end_hour
+    from private.paddle_stack_sessions s
+    where (select auth.uid()) is not null and private.paddle_stack_finalized_at(s) is not null
+    order by s.play_date desc, s.start_hour desc, s.end_hour desc
+    limit 13 offset ((greatest(p_page, 1)::bigint - 1) * 12)
+  ), summaries as (
+    select s.*, stats.match_count, stats.player_count, exists (
+      select 1 from private.paddle_stack_players p
+      where p.session_id = s.session_id and p.user_id = (select auth.uid())
+    ) as attended
+    from (select * from page order by play_date desc, start_hour desc, end_hour desc limit 12) s
+    cross join lateral (
+      select count(distinct m.id) as match_count, count(distinct m.player_id) as player_count
+      from private.paddle_stack_finished_matches(s.session_id) m
+    ) stats
+  )
+  select jsonb_build_object('has_more', (select count(*) > 12 from page),
+    'sessions', coalesce(jsonb_agg(to_jsonb(s) order by s.play_date desc, s.start_hour desc, s.end_hour desc), '[]'::jsonb))
+  from summaries s;
+$$;
+
+create function public.paddle_stack_monthly_leaderboard(p_month date default null)
+returns jsonb language sql stable security definer set search_path = '' as $$
+  with rules as (
+    select 6 as minimum_matches, 2 as minimum_sessions,
+      date_trunc('month', now() at time zone 'Asia/Manila')::date as current_month
+  ), period as (
+    select r.*, least(coalesce(date_trunc('month', p_month::timestamp)::date, r.current_month), r.current_month) as start_date
+    from rules r
+  ), sessions as materialized (
+    select s.id, s.play_date, s.start_hour
+    from private.paddle_stack_sessions s cross join period r
+    where (select auth.uid()) is not null and s.play_date >= r.start_date
+      and s.play_date < r.start_date + interval '1 month'
+      and private.paddle_stack_finalized_at(s) is not null
+  ), totals as (
+    select p.user_id,
+      (array_agg(coalesce(p.result_name, p.name) order by s.play_date desc, s.start_hour desc, s.id desc))[1] as check_in_name,
+      count(distinct s.id) as sessions, count(*) as played,
+      count(*) filter (where m.points_for > m.points_against) as wins,
+      count(*) filter (where m.points_for < m.points_against) as losses,
+      count(*) filter (where m.points_for = m.points_against) as draws,
+      sum(m.points_for - m.points_against) as point_difference
+    from sessions s
+    cross join lateral private.paddle_stack_finished_matches(s.id) m
+    join private.paddle_stack_players p on p.id = m.player_id and p.session_id = s.id
+    where p.user_id is not null
+    group by p.user_id
+  ), places as (
+    select t.user_id, rank() over (
+      order by t.wins::numeric / t.played desc, t.wins desc, t.point_difference desc
+    ) as place
+    from totals t cross join rules r
+    where t.played >= r.minimum_matches and t.sessions >= r.minimum_sessions
+  ), standings as (
+    select coalesce(nullif(btrim(profile.nickname), ''), t.check_in_name) as name,
+      t.sessions, t.played, t.wins, t.losses, t.draws, t.point_difference, ranking.place,
+      t.user_id = (select auth.uid()) as is_you,
+      case when ranking.place = 1 and count(*) filter (where ranking.place = 1) over () = 1
+        then profile.avatar_data end as leader_photo,
+      row_number() over (order by ranking.place nulls last, t.wins::numeric / t.played desc,
+        t.played desc, lower(coalesce(nullif(btrim(profile.nickname), ''), t.check_in_name)), t.user_id) as position
+    from totals t
+    left join places ranking using (user_id)
+    left join public.player_profiles profile on profile.user_id = t.user_id
+  )
+  select jsonb_build_object(
+    'month', r.start_date, 'current_month', r.current_month,
+    'minimum_matches', r.minimum_matches, 'minimum_sessions', r.minimum_sessions,
+    'first_month', coalesce((select date_trunc('month', min(s.play_date)::timestamp)::date
+      from private.paddle_stack_sessions s where (select auth.uid()) is not null
+        and private.paddle_stack_finalized_at(s) is not null), r.current_month),
+    'players', coalesce((select jsonb_agg(to_jsonb(t) order by t.position) from standings t), '[]'::jsonb)
+  ) from period r;
+$$;
+
+create or replace function public.paddle_stack_final_results(p_session uuid)
+returns jsonb language plpgsql stable security definer set search_path = '' as $$
+declare
+  session private.paddle_stack_sessions%rowtype;
+  viewer uuid := auth.uid();
+  participated boolean;
+  profile_access boolean;
+  finished_at timestamptz;
+  rankings jsonb;
+  champions jsonb;
+  player_avatars jsonb;
+  profile_player_ids jsonb;
+  matches jsonb;
+begin
+  select * into session from private.paddle_stack_sessions where id = p_session;
+  if not found then return null; end if;
+
+  participated := exists (select 1 from private.paddle_stack_players p
+    where p.session_id = p_session and p.user_id = viewer);
+  finished_at := private.paddle_stack_visible_results_at(session, participated);
+  profile_access := finished_at is not null;
+  if viewer is not null and finished_at is null then
+    finished_at := private.paddle_stack_finalized_at(session);
+  end if;
+  if finished_at is null then return null; end if;
+
+  rankings := private.paddle_stack_rankings(p_session);
+  select coalesce(jsonb_agg(jsonb_build_object(
+    'player_id', p.id, 'kudos', reactions.total, 'given', reactions.given,
+    'can_give', participated and p.user_id is distinct from viewer
+  ) order by winner.position), '[]'::jsonb)
+  into champions
+  from jsonb_array_elements(rankings->'players') with ordinality as winner(player, position)
+  join private.paddle_stack_players p on p.id = (winner.player->>'id')::uuid
+  cross join lateral (
+    select count(*) as total, coalesce(bool_or(k.giver_id = viewer), false) as given
+    from private.paddle_stack_kudos k where k.player_id = p.id and k.finalized_at = finished_at
+  ) reactions
+  where winner.player->>'rank' = '1';
+
+  select coalesce(jsonb_object_agg(p.id, profile.avatar_data) filter (where profile.avatar_data is not null), '{}'::jsonb),
+    coalesce(jsonb_agg(p.id order by ranked.position) filter (where profile_access), '[]'::jsonb)
+  into player_avatars, profile_player_ids
+  from jsonb_array_elements(rankings->'players') with ordinality as ranked(player, position)
+  join private.paddle_stack_players p on p.session_id = p_session and p.id = (ranked.player->>'id')::uuid
+  left join public.player_profiles profile on profile.user_id = p.user_id
+  where p.user_id is not null;
+
+  if viewer is not null then
+    select coalesce(jsonb_agg(jsonb_build_object(
+      'id', m.id, 'court_name', c.name, 'team_a', m.points_for, 'team_b', m.points_against,
+      'players', (select jsonb_agg(coalesce(p.result_name, p.name, 'Player') order by member.position)
+        from unnest(g.players) with ordinality as member(id, position)
+        left join private.paddle_stack_players p on p.id = member.id and p.session_id = p_session)
+    ) order by m.finished_at desc, m.id), '[]'::jsonb)
+    into matches
+    from private.paddle_stack_finished_matches(p_session) m
+    join private.paddle_stack_games g on g.id = m.id and m.player_id = g.players[1]
+    join private.paddle_stack_courts c using (session_id, court_id);
+  end if;
+
+  return jsonb_build_object('session_id', p_session, 'play_date', session.play_date,
+    'start_hour', session.start_hour, 'end_hour', session.end_hour, 'finalized_at', finished_at,
+    'rankings', rankings, 'champions', champions, 'player_avatars', player_avatars,
+    'profile_player_ids', profile_player_ids) ||
+    case when matches is not null then jsonb_build_object('matches', matches) else '{}'::jsonb end;
+end;
+$$;
+
+revoke all on function public.paddle_stack_session_history(integer), public.paddle_stack_monthly_leaderboard(date)
+  from public, anon, authenticated;
+grant execute on function public.paddle_stack_session_history(integer), public.paddle_stack_monthly_leaderboard(date)
+  to authenticated;
+
+notify pgrst, 'reload schema';
+commit;
+
+-- Migration: 202612090071_paddle_stack_session_variety.sql
+begin;
+
+create or replace function private.paddle_stack_choose_match(p_session uuid, p_pool uuid[])
+returns table (lineup uuid[], teams uuid[])
+language sql stable set search_path = '' as $$
+  with candidates as materialized (
+    select p.id, candidate.position,
+      case p.skill_level when 'beginner' then 1 when 'advanced' then 3 else 2 end as skill
+    from unnest(p_pool) with ordinality as candidate(id, position)
+    join private.paddle_stack_players p on p.id = candidate.id and p.session_id = p_session
+  ), scored_games as materialized (
+    select g.id, g.players, g.finished_at, g.started_at,
+      sign(cardinality(array_positions(g.points, 1::smallint)) - cardinality(array_positions(g.points, 2::smallint))) as result
+    from private.paddle_stack_games g
+    where g.session_id = p_session and g.players && p_pool
+      and g.finished_at is not null and g.voided_at is null and cardinality(g.points) > 0
+  ), appearances as materialized (
+    select c.id as player_id, g.players, member.position <= 2 as team_a,
+      case when member.position <= 2 then g.result else -g.result end as result,
+      row_number() over (partition by c.id order by g.finished_at desc, g.started_at desc, g.id desc) as recency
+    from scored_games g
+    cross join lateral unnest(g.players) with ordinality as member(id, position)
+    join candidates c on c.id = member.id
+  ), roles as materialized (
+    select a.player_id, peer.id as peer_id, a.team_a = (peer.position <= 2) as teamed,
+      count(*) as encounters, min(a.recency) as last_encounter
+    from appearances a
+    cross join lateral unnest(a.players) with ordinality as peer(id, position)
+    where peer.id <> a.player_id
+    group by a.player_id, peer.id, teamed
+  ), coverage as (
+    -- Each player has one teammate and two opponents per game. Give the two roles equal total weight.
+    select player_id,
+      sum((encounters - 1) * case when teamed then 2 else 1 end)::numeric /
+        sum(encounters * case when teamed then 2 else 1 end) as repeat_share
+    from roles group by player_id
+  ), players as materialized (
+    select c.*, coalesce(a.result, 0) as last_result, coalesce(v.repeat_share, 0) as repeat_share
+    from candidates c
+    left join appearances a on a.player_id = c.id and a.recency = 1
+    left join coverage v on v.player_id = c.id
+  ), matchups as (
+    select array[a.id, b.id, c.id, d.id] as lineup, array[c.position, d.position] as queue_order,
+      split.teams, split.order_in_lineup, abs(split.skill_difference) as skill_gap, abs(split.result_difference) as result_gap
+    from players a
+    join players b on b.position = 2
+    join players c on c.position >= 3
+    join players d on d.position > c.position
+    cross join lateral (values
+      (array[a.id, b.id, c.id, d.id], 1,
+        a.skill + b.skill - c.skill - d.skill, a.last_result + b.last_result - c.last_result - d.last_result),
+      (array[a.id, c.id, b.id, d.id], 2,
+        a.skill + c.skill - b.skill - d.skill, a.last_result + c.last_result - b.last_result - d.last_result),
+      (array[a.id, d.id, b.id, c.id], 3,
+        a.skill + d.skill - b.skill - c.skill, a.last_result + d.last_result - b.last_result - c.last_result)
+    ) split(teams, order_in_lineup, skill_difference, result_difference)
+    where a.position = 1
+  )
+  select m.lineup, m.teams
+  from matchups m
+  cross join lateral (
+    select count(*) as repeat_group
+    from scored_games g where g.players @> m.lineup
+  ) groups
+  cross join lateral (
+    select coalesce(sum(weight.value) filter (where r.encounters is null), 0) as first_encounters,
+      coalesce(sum(weight.value * p.repeat_share) filter (where r.encounters is null), 0) as variety_for_players_with_repeats,
+      coalesce(sum(weight.value) filter (where r.last_encounter = 1), 0) as immediate_repeats,
+      coalesce(sum(weight.value * r.encounters), 0) as total_repeats
+    from unnest(m.teams) with ordinality as member(id, position)
+    join players p on p.id = member.id
+    cross join unnest(m.teams) with ordinality as peer(id, position)
+    cross join lateral (values ((member.position <= 2) = (peer.position <= 2))) as relationship(teamed)
+    cross join lateral (values (case when relationship.teamed then 2 else 1 end)) as weight(value)
+    left join roles r on r.player_id = member.id and r.peer_id = peer.id and r.teamed = relationship.teamed
+    where peer.id <> member.id
+  ) variety
+  -- The first two queue positions are protected by the candidate combinations above.
+  -- Keep the existing skill tolerance, then maximize first-time teammates and opponents.
+  order by greatest(m.skill_gap - 2, 0), variety.first_encounters desc, variety.variety_for_players_with_repeats desc,
+    groups.repeat_group, variety.immediate_repeats, variety.total_repeats,
+    m.queue_order, m.skill_gap, m.result_gap, m.order_in_lineup
+  limit 1;
+$$;
+
+commit;
+
+-- Migration: 202612090072_open_play_leaderboard_avatars.sql
+begin;
+
+create or replace function public.paddle_stack_monthly_leaderboard(p_month date default null)
+returns jsonb language sql stable security definer set search_path = '' as $$
+  with rules as (
+    select 6 as minimum_matches, 2 as minimum_sessions,
+      date_trunc('month', now() at time zone 'Asia/Manila')::date as current_month
+  ), period as (
+    select r.*, least(coalesce(date_trunc('month', p_month::timestamp)::date, r.current_month), r.current_month) as start_date
+    from rules r
+  ), sessions as materialized (
+    select s.id, s.play_date, s.start_hour
+    from private.paddle_stack_sessions s cross join period r
+    where (select auth.uid()) is not null and s.play_date >= r.start_date
+      and s.play_date < r.start_date + interval '1 month'
+      and private.paddle_stack_finalized_at(s) is not null
+  ), totals as (
+    select p.user_id,
+      (array_agg(coalesce(p.result_name, p.name) order by s.play_date desc, s.start_hour desc, s.id desc))[1] as check_in_name,
+      count(distinct s.id) as sessions, count(*) as played,
+      count(*) filter (where m.points_for > m.points_against) as wins,
+      count(*) filter (where m.points_for < m.points_against) as losses,
+      count(*) filter (where m.points_for = m.points_against) as draws,
+      sum(m.points_for - m.points_against) as point_difference
+    from sessions s
+    cross join lateral private.paddle_stack_finished_matches(s.id) m
+    join private.paddle_stack_players p on p.id = m.player_id and p.session_id = s.id
+    where p.user_id is not null
+    group by p.user_id
+  ), places as (
+    select t.user_id, rank() over (
+      order by t.wins::numeric / t.played desc, t.wins desc, t.point_difference desc
+    ) as place
+    from totals t cross join rules r
+    where t.played >= r.minimum_matches and t.sessions >= r.minimum_sessions
+  ), standings as (
+    select coalesce(nullif(btrim(profile.nickname), ''), t.check_in_name) as name,
+      t.sessions, t.played, t.wins, t.losses, t.draws, t.point_difference, ranking.place,
+      t.user_id = (select auth.uid()) as is_you,
+      profile.avatar_data,
+      -- Retain the previous leader field for clients that have yet to update.
+      case when ranking.place = 1 and count(*) filter (where ranking.place = 1) over () = 1
+        then profile.avatar_data end as leader_photo,
+      row_number() over (order by ranking.place nulls last, t.wins::numeric / t.played desc,
+        t.played desc, lower(coalesce(nullif(btrim(profile.nickname), ''), t.check_in_name)), t.user_id) as position
+    from totals t
+    left join places ranking using (user_id)
+    left join public.player_profiles profile on profile.user_id = t.user_id
+  )
+  select jsonb_build_object(
+    'month', r.start_date, 'current_month', r.current_month,
+    'minimum_matches', r.minimum_matches, 'minimum_sessions', r.minimum_sessions,
+    'first_month', coalesce((select date_trunc('month', min(s.play_date)::timestamp)::date
+      from private.paddle_stack_sessions s where (select auth.uid()) is not null
+        and private.paddle_stack_finalized_at(s) is not null), r.current_month),
+    'players', coalesce((select jsonb_agg(to_jsonb(t) order by t.position) from standings t), '[]'::jsonb)
+  ) from period r;
+$$;
+
+commit;
+
+-- Migration: 202612090073_player_result_profile_stats_and_visits.sql
+begin;
+
+create table private.player_profile_visits (
+  profile_user_id uuid not null references auth.users(id) on delete cascade,
+  viewer_user_id uuid not null references auth.users(id) on delete cascade,
+  visit_date date not null,
+  primary key (profile_user_id, viewer_user_id, visit_date),
+  check (profile_user_id <> viewer_user_id)
+);
+create index player_profile_visits_viewer on private.player_profile_visits(viewer_user_id);
+alter table private.player_profile_visits enable row level security;
+revoke all on private.player_profile_visits from public, anon, authenticated;
+
+create function private.paddle_stack_visible_result_player(p_session uuid, p_player uuid)
+returns table (user_id uuid, display_name text, play_date date)
+language sql stable set search_path = '' as $$
+  select p.user_id, coalesce(p.result_name, p.name), s.play_date
+  from private.paddle_stack_players p
+  join private.paddle_stack_sessions s on s.id = p.session_id
+  where p.session_id = p_session and p.id = p_player and p.user_id is not null
+    and private.paddle_stack_visible_results_at(s, exists (
+      select 1 from private.paddle_stack_players viewer
+      where viewer.session_id = p_session and viewer.user_id = (select auth.uid())
+    )) is not null
+    and exists (
+      select 1 from private.paddle_stack_finished_matches(s.id) m
+      where m.player_id = p.id and m.points_for + m.points_against > 0
+    );
+$$;
+
+create or replace function public.paddle_stack_result_profile(p_session uuid, p_player uuid)
+returns jsonb language sql stable security definer set search_path = '' as $$
+  select jsonb_build_object(
+    'nickname', coalesce(nullif(btrim(profile.nickname), ''), p.display_name),
+    'bio', coalesce(profile.bio, ''),
+    'skill_level', profile.skill_level,
+    'playing_hand', profile.playing_hand,
+    'avatar_data', profile.avatar_data,
+    'cover_data', profile.cover_data,
+    'session_date', p.play_date,
+    'session_record', ranked.player - 'id' - 'name',
+    'can_record_visit', coalesce((select auth.uid()) <> p.user_id, false)
+  )
+  from private.paddle_stack_visible_result_player(p_session, p_player) p
+  left join public.player_profiles profile on profile.user_id = p.user_id
+  cross join lateral jsonb_array_elements(private.paddle_stack_rankings(p_session)->'players') ranked(player)
+  where ranked.player->>'id' = p_player::text;
+$$;
+
+create function public.record_player_profile_visit(p_session uuid, p_player uuid)
+returns void language sql volatile security definer set search_path = '' as $$
+  insert into private.player_profile_visits (profile_user_id, viewer_user_id, visit_date)
+  select p.user_id, viewer.id, (now() at time zone 'Asia/Manila')::date
+  from (select auth.uid() as id) viewer
+  cross join private.paddle_stack_visible_result_player(p_session, p_player) p
+  where viewer.id is not null and viewer.id <> p.user_id
+  on conflict do nothing;
+$$;
+
+create function public.my_player_profile_visit_count()
+returns bigint language sql stable security definer set search_path = '' as $$
+  select count(*) from private.player_profile_visits v
+  where v.profile_user_id = (select auth.uid());
+$$;
+
+revoke all on function private.paddle_stack_visible_result_player(uuid, uuid),
+  public.record_player_profile_visit(uuid, uuid), public.my_player_profile_visit_count() from public, anon, authenticated;
+grant execute on function public.record_player_profile_visit(uuid, uuid), public.my_player_profile_visit_count() to authenticated;
+
+notify pgrst, 'reload schema';
+commit;
+
+-- Migration: 202612170074_open_play_monthly_qualification.sql
+begin;
+
+create or replace function public.paddle_stack_monthly_leaderboard(p_month date default null)
+returns jsonb language sql stable security definer set search_path = '' as $$
+  with calendar as (
+    select date_trunc('month', now() at time zone 'Asia/Manila')::date as current_month
+  ), period as (
+    select c.current_month,
+      least(coalesce(date_trunc('month', p_month::timestamp)::date, c.current_month), c.current_month) as start_date
+    from calendar c
+  ), rules as (
+    select p.*,
+      case when p.start_date >= date '2026-12-01' then 25 else 6 end as minimum_matches,
+      case when p.start_date >= date '2026-12-01' then 5 else 2 end as minimum_sessions
+    from period p
+  ), sessions as materialized (
+    select s.id, s.play_date, s.start_hour
+    from private.paddle_stack_sessions s cross join period r
+    where (select auth.uid()) is not null and s.play_date >= r.start_date
+      and s.play_date < r.start_date + interval '1 month'
+      and private.paddle_stack_finalized_at(s) is not null
+  ), totals as (
+    select p.user_id,
+      (array_agg(coalesce(p.result_name, p.name) order by s.play_date desc, s.start_hour desc, s.id desc))[1] as check_in_name,
+      count(distinct s.id) as sessions, count(*) as played,
+      count(*) filter (where m.points_for > m.points_against) as wins,
+      count(*) filter (where m.points_for < m.points_against) as losses,
+      count(*) filter (where m.points_for = m.points_against) as draws,
+      sum(m.points_for - m.points_against) as point_difference
+    from sessions s
+    cross join lateral private.paddle_stack_finished_matches(s.id) m
+    join private.paddle_stack_players p on p.id = m.player_id and p.session_id = s.id
+    where p.user_id is not null
+    group by p.user_id
+  ), places as (
+    select t.user_id, rank() over (
+      order by t.wins::numeric / t.played desc, t.wins desc, t.point_difference desc
+    ) as place
+    from totals t cross join rules r
+    where t.played >= r.minimum_matches and t.sessions >= r.minimum_sessions
+  ), standings as (
+    select coalesce(nullif(btrim(profile.nickname), ''), t.check_in_name) as name,
+      t.sessions, t.played, t.wins, t.losses, t.draws, t.point_difference, ranking.place,
+      t.user_id = (select auth.uid()) as is_you,
+      profile.avatar_data,
+      -- Retain the previous leader field for clients that have yet to update.
+      case when ranking.place = 1 and count(*) filter (where ranking.place = 1) over () = 1
+        then profile.avatar_data end as leader_photo,
+      row_number() over (order by ranking.place nulls last, t.wins::numeric / t.played desc,
+        t.played desc, lower(coalesce(nullif(btrim(profile.nickname), ''), t.check_in_name)), t.user_id) as position
+    from totals t
+    left join places ranking using (user_id)
+    left join public.player_profiles profile on profile.user_id = t.user_id
+  )
+  select jsonb_build_object(
+    'month', r.start_date, 'current_month', r.current_month,
+    'minimum_matches', r.minimum_matches, 'minimum_sessions', r.minimum_sessions,
+    'first_month', coalesce((select date_trunc('month', min(s.play_date)::timestamp)::date
+      from private.paddle_stack_sessions s where (select auth.uid()) is not null
+        and private.paddle_stack_finalized_at(s) is not null), r.current_month),
+    'players', coalesce((select jsonb_agg(to_jsonb(t) order by t.position) from standings t), '[]'::jsonb)
+  ) from rules r;
+$$;
+
+commit;

@@ -6,6 +6,7 @@ import { CalendarDays, Plus, Save, Trash2 } from "lucide-react";
 import { deleteCourt, saveCourt } from "@/app/actions";
 import { activeCourts, type Court } from "@/lib/courts";
 import { Modal } from "./modal";
+import { useToast } from "./toast";
 import { useAnimatedModal } from "./use-animated-modal";
 
 export function CourtManager({ initial, ready, onChange }: {
@@ -15,7 +16,7 @@ export function CourtManager({ initial, ready, onChange }: {
   const currentCourts = useRef(initial);
   const [name, setName] = useState("");
   const [error, setError] = useState("");
-  const [message, setMessage] = useState("");
+  const showToast = useToast();
   const [pending, startTransition] = useTransition();
   const [deleting, setDeleting, deleteClosing] = useAnimatedModal<Court>();
   const router = useRouter();
@@ -26,7 +27,7 @@ export function CourtManager({ initial, ready, onChange }: {
     currentCourts.current = next;
     setCourts(next);
     onChange(next);
-    setMessage(`${court.name} saved. ${activeCourts(next).length} active courts are available.`);
+    showToast(`${court.name} saved.`);
     router.refresh();
   }
   function deleted(court: Court) {
@@ -34,7 +35,7 @@ export function CourtManager({ initial, ready, onChange }: {
     currentCourts.current = next;
     setCourts(next);
     onChange(next);
-    setMessage(`${court.name} deleted.`);
+    showToast(`${court.name} deleted.`);
     router.refresh();
   }
   return (
@@ -51,7 +52,7 @@ export function CourtManager({ initial, ready, onChange }: {
         </div>
         {!courts.length && <p className="small-print">No courts yet. Add your first court to get started.</p>}
         <form className="court-add-form" onSubmit={(event) => {
-          event.preventDefault(); setError(""); setMessage("");
+          event.preventDefault(); setError("");
           startTransition(async () => {
             const result = await saveCourt({ id: null, revision: null, name, active: true });
             if (result.error) setError(result.error);
@@ -67,7 +68,6 @@ export function CourtManager({ initial, ready, onChange }: {
           </button>
         </form>
         {error && <div className="error-message" role="alert">{error}</div>}
-        {message && <div className="success-message" role="status">{message}</div>}
         <details className="workspace-disclosure">
           <summary>About deactivating and deleting courts</summary>
           <p className="small-print">Inactive courts keep their booking history. Resolve upcoming bookings, blocks, and shared open-play reservations before deactivating. Only courts without booking or block records can be deleted. Adding courts does not change open-play player limits.</p>

@@ -9,6 +9,7 @@ import { formatDate } from "@/lib/booking";
 import { expenseCategories, expensePaymentMethods, expensesPageSize, expensesPath, type Expense, type ExpenseReport } from "@/lib/expenses";
 import { peso } from "@/lib/pos";
 import { Modal } from "./modal";
+import { useToast } from "./toast";
 import { useAnimatedModal } from "./use-animated-modal";
 import { WorkspacePageHeading } from "./workspace-page-heading";
 import { TablePagination } from "./table-pagination";
@@ -28,7 +29,7 @@ export function ExpenseTracker({ report, month, page, today, manager }: {
   const [dialog, setDialog, closing] = useAnimatedModal<
     { kind: "record"; id: string; shift: string | null } | { kind: "void"; expense: Expense }
   >();
-  const [status, setStatus] = useState("");
+  const showToast = useToast();
   const close = () => setDialog(null);
 
   return <>
@@ -50,7 +51,6 @@ export function ExpenseTracker({ report, month, page, today, manager }: {
     {!manager && !report.active_shift && (
       <p className="notice"><span><Link href="/staff?tab=reports" className="text-link">Open your shift</Link> to record cash expenses from the register.</span></p>
     )}
-    {status && <p className="notice" role="status">{status}</p>}
     <dl className={styles.totals}>
       <div className="panel">
         <dt>{manager ? "Total expenses" : "Your drawer expenses"}</dt>
@@ -106,13 +106,13 @@ export function ExpenseTracker({ report, month, page, today, manager }: {
     {dialog?.kind === "record" && <RecordExpenseDialog key={dialog.id} id={dialog.id} shift={dialog.shift}
       today={today} manager={manager} closing={closing} onClose={close} onSaved={(date) => {
         close();
-        setStatus("Expense recorded.");
+        showToast("Expense recorded.");
         if (date.slice(0, 7) !== month || page !== 1) router.push(reportHref(date.slice(0, 7)));
       }} />}
     {dialog?.kind === "void" && <VoidExpenseDialog key={dialog.expense.id} expense={dialog.expense}
       closing={closing} onClose={close} onSaved={() => {
         close();
-        setStatus("Expense voided.");
+        showToast("Expense voided.");
       }} />}
   </>;
 }

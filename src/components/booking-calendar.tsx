@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowRight, CalendarDays, Info, RefreshCw } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { activeCourts, courtName } from "@/lib/courts";
@@ -44,6 +44,7 @@ export function BookingCalendar({
   initialDate,
   openPlayReady,
   initialOpenPlay = false,
+  syncPlayerMode = false,
   initialSession,
   initialCourt,
   initialHour,
@@ -58,6 +59,7 @@ export function BookingCalendar({
   initialDate?: string;
   openPlayReady: boolean;
   initialOpenPlay?: boolean;
+  syncPlayerMode?: boolean;
   initialSession?: number;
   initialCourt?: number;
   initialHour?: number;
@@ -66,9 +68,14 @@ export function BookingCalendar({
   initialReview?: boolean;
 }) {
   const courts = activeCourts(initialVenue.courts);
-  const [mode, setMode] = useState<"court" | "open_play">(
+  const searchParams = useSearchParams();
+  const [localMode, setLocalMode] = useState<"court" | "open_play">(
     initialOpenPlay ? "open_play" : "court",
   );
+  const mode = syncPlayerMode
+    ? (searchParams.get("play") === "open" ? "open_play" : "court")
+    : localMode;
+  const [previousMode, setPreviousMode] = useState(mode);
   const [today] = useState(localDate);
   const validInitial =
     isValidDate(initialDate) &&
@@ -138,6 +145,14 @@ export function BookingCalendar({
   const layoutRef = useRef<HTMLDivElement>(null);
   const focusStep = useRef(reviewing);
   const router = useRouter();
+  if (mode !== previousMode) {
+    setPreviousMode(mode);
+    setReviewing(false);
+    setSelection(null);
+    setOpenBookingBar(null);
+    setAccepted(false);
+    setError("");
+  }
   const open = ready && openPlayReady && canBook(venue);
   const selectedHour = selection?.hour;
   const quoteKey = open && signedIn && mode === "court" && selectedHour !== undefined
@@ -303,12 +318,15 @@ export function BookingCalendar({
   }
   function changeMode(next: typeof mode) {
     if (mode === next) return;
-    setMode(next);
-    setReviewing(false);
-    setSelection(null);
-    setOpenBookingBar(null);
-    setAccepted(false);
-    setError("");
+    if (syncPlayerMode) {
+      const url = new URL(window.location.href);
+      if (next === "open_play") url.searchParams.set("play", "open");
+      else url.searchParams.delete("play");
+      for (const field of ["session", "court", "start", "duration", "players", "review"]) url.searchParams.delete(field);
+      window.history.replaceState(null, "", url);
+    } else {
+      setLocalMode(next);
+    }
   }
   function viewOpenPlay(start: number) {
     focusStep.current = true;

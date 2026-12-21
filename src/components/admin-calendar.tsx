@@ -1,6 +1,5 @@
 "use client";
 
-import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowUpRight, CalendarDays, Plus } from "lucide-react";
@@ -16,6 +15,7 @@ import { StaffCancelBookingModal } from "./staff-cancel-booking-modal";
 import { TablePagination, useTablePage } from "./table-pagination";
 import { useAnimatedModal } from "./use-animated-modal";
 import { WorkspacePageHeading } from "./workspace-page-heading";
+import { useToast } from "./toast";
 import styles from "./admin-calendar.module.css";
 
 type CalendarRow = { hour: number; session?: ScheduleBlock };
@@ -31,7 +31,7 @@ export function AdminCalendar({ bookings, date, venue, manager, register, operat
   const router = useRouter();
   const [createOpen, setCreateOpen, createClosing] = useAnimatedModal<true>();
   const [blockedBooking, setBlockedBooking, releaseClosing] = useAnimatedModal<CalendarBooking>();
-  const [walkInSaved, setWalkInSaved] = useState(false);
+  const showToast = useToast();
   const courts = calendarCourts(venue.courts ?? defaultCourts, bookings);
   const activeCourtCount = activeCourts(venue.courts).length;
   const activeBookings = bookings.filter(({ status }) => status !== "cancelled" && status !== "expired");
@@ -61,10 +61,7 @@ export function AdminCalendar({ bookings, date, venue, manager, register, operat
           min={addDays(localDate(), -365)} max={addDays(localDate(), 30)}
           onChange={(event) => event.target.value && router.push(`/admin?date=${event.target.value}`)} />
       </label>
-      <button type="button" className="console-button primary" onClick={() => {
-        setWalkInSaved(false);
-        setCreateOpen(true);
-      }}>
+      <button type="button" className="console-button primary" onClick={() => setCreateOpen(true)}>
         <Plus size={16} aria-hidden="true" /> {manager ? "Add booking or block" : "Add walk-in"}
       </button>
     </>} />
@@ -75,7 +72,6 @@ export function AdminCalendar({ bookings, date, venue, manager, register, operat
       </div>
       {register && <RegisterControl compact data={register} shift={register.active?.own_shift ?? undefined} operator={operator} ready />}
     </div>
-    {walkInSaved && <p className="success-message" role="status">Walk-in booking saved.</p>}
     {schedule.override && <p className={styles.override}>
       {schedule.override.name} · through {formatDate(schedule.override.end_date)}.
       {" "}Regular hours resume {formatDate(addDays(schedule.override.end_date, 1))}.
@@ -137,9 +133,12 @@ export function AdminCalendar({ bookings, date, venue, manager, register, operat
       </Link>
     </footer>
     {createOpen && <CreateBookingModal date={date} venue={venue} manager={manager}
-      onClose={() => setCreateOpen(null)} onWalkInSaved={() => setWalkInSaved(true)} closing={createClosing} />}
+      onClose={() => setCreateOpen(null)} closing={createClosing} />}
     {blockedBooking && <StaffCancelBookingModal booking={blockedBooking} releaseBlock closing={releaseClosing}
-      onClose={() => setBlockedBooking(null)} onSaved={() => setBlockedBooking(null)} />}
+      onClose={() => setBlockedBooking(null)} onSaved={() => {
+        showToast("Court block released.");
+        setBlockedBooking(null);
+      }} />}
   </div>;
 }
 

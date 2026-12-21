@@ -105,7 +105,7 @@ export function BookingOverview({
         <section aria-labelledby="customer-upcoming">
           <header className={styles.sectionHeader}>
             <h2 id="customer-upcoming">{upcoming.some(({ booking_date }) => booking_date === today) ? "Today and upcoming" : "Upcoming bookings"}</h2>
-            <Link href="/my-bookings/all" prefetch={false} className={styles.textLink}>
+            <Link href="/my-bookings/all?view=all" prefetch={false} className={styles.textLink}>
               All bookings <ArrowUpRight size={15} aria-hidden="true" />
             </Link>
           </header>

@@ -1,7 +1,11 @@
-import type { Metadata } from "next";
+import { Suspense } from "react";
+import type { Metadata, Viewport } from "next";
 import { Archivo_Black, Manrope, DM_Serif_Display } from "next/font/google";
 import { Header } from "@/components/header";
 import { Footer } from "@/components/footer";
+import { PlayerNavigation } from "@/components/player-navigation";
+import { PlayerServiceWorker } from "@/components/player-service-worker";
+import { ToastProvider } from "@/components/toast";
 import { getSession, getVenueName } from "@/lib/data";
 import { getVenueInitial } from "@/lib/venue-brand";
 import "lenis/dist/lenis.css";
@@ -40,9 +44,10 @@ export async function generateMetadata(): Promise<Metadata> {
     },
     description:
       "Less screen time. More court time. Find your next pickleball game, reserve a court, and make a little time for good company.",
-    icons: { icon: { url: icon, type: "image/svg+xml", sizes: "any" } },
+    icons: { icon: { url: icon, type: "image/svg+xml", sizes: "any" }, apple: `/venue-icon.png?initial=${encodeURIComponent(initial)}&size=192` },
   };
 }
+export const viewport: Viewport = { themeColor: "#f5f4ef", viewportFit: "cover" };
 export default async function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
@@ -56,8 +61,10 @@ export default async function RootLayout({
           Skip to content
         </a>
         <Header signedIn={Boolean(user)} staff={staff} venueName={venueName} />
-        {children}
-        <Footer staff={staff} venueName={venueName} />
+        <ToastProvider>{children}</ToastProvider>
+        {user && !staff && <Suspense><PlayerNavigation /></Suspense>}
+        <Footer signedIn={Boolean(user)} staff={staff} venueName={venueName} />
+        <PlayerServiceWorker />
       </body>
     </html>
   );

@@ -6,6 +6,7 @@ import { formatDate, localDate, money } from "@/lib/booking";
 import { membershipSectionHref, membershipSections, membershipReviewPageSize, membershipStatus,
   type MembershipApplicationFocus, type MembershipPages, type MembershipReviewRow } from "@/lib/membership-applications";
 import { Modal } from "./modal";
+import { useToast } from "./toast";
 import { TablePagination } from "./table-pagination";
 import { useAnimatedModal } from "./use-animated-modal";
 
@@ -13,13 +14,12 @@ export function MembershipReviewTable({ rows, count, pages, focus, reviewed }: {
   rows: MembershipReviewRow[]; count: number; pages: MembershipPages; focus?: MembershipApplicationFocus; reviewed: boolean;
 }) {
   const [application, setApplication, closing] = useAnimatedModal<MembershipReviewRow>();
-  const [message, setMessage] = useState("");
+  const showToast = useToast();
   const section = reviewed ? "reviewed" : "pending";
   const emptyMessage = focus?.section === section ? "This application is no longer available in this section."
     : reviewed ? "No applications have been reviewed." : "No applications are waiting for verification.";
 
   return <>
-    {message && <p className="success-message membership-review-message" role="status">{message}</p>}
     {rows.length === 0 ? <p className="panel-empty-note">{emptyMessage}</p> : <>
       <TablePagination count={count} page={pages[section]} pageSize={membershipReviewPageSize}
         label={reviewed ? "Review history pages" : "Pending verification pages"}
@@ -42,14 +42,14 @@ export function MembershipReviewTable({ rows, count, pages, focus, reviewed }: {
               <strong>{membershipStatus(row)}</strong>
               {row.status === "approved" && row.expires_on && <small>Expiry {formatDate(row.expires_on)}</small>}
               {row.review_note && <small>{row.review_note}</small>}
-            </> : <button className="console-button" onClick={() => { setMessage(""); setApplication(row); }}>Review payment</button>}</td>
+            </> : <button className="console-button" onClick={() => setApplication(row)}>Review payment</button>}</td>
           </tr>)}</tbody>
         </table>
       </div>
     </>}
     {application && <ReviewMembershipPayment key={application.id} row={application} closing={closing}
       onClose={() => setApplication(null)} onReviewed={(approved) => {
-        setMessage(approved ? "Payment verified and membership activated." : "Payment rejected. The applicant can view the reason in their account.");
+        showToast(approved ? "Payment verified and membership activated." : "Payment rejected. The applicant can view the reason in their account.");
         setApplication(null);
       }} />}
   </>;

@@ -19,6 +19,7 @@ import {
 } from "@/lib/booking";
 import { bookingStatusLabel, type Booking, type VenueSettings } from "@/lib/types";
 import { bookingPayments } from "@/lib/payment";
+import { useToast } from "./toast";
 
 export function BookingDetail({
   booking: b,
@@ -37,6 +38,7 @@ export function BookingDetail({
   const [downloadError, setDownloadError] = useState(false);
   const memberDiscount = Number(b.membership_discount_amount ?? 0);
   const router = useRouter();
+  const showToast = useToast();
   useEffect(() => {
     if (!b.hold_expires_at || b.status !== "awaiting_payment") return;
     const tick = () =>
@@ -62,7 +64,10 @@ export function BookingDetail({
     startTransition(async () => {
       const result = await submitPayment(b.id, reference);
       if (result.error) setError(result.error);
-      else router.refresh();
+      else {
+        showToast("Payment reference submitted for review.");
+        router.refresh();
+      }
     });
   }
   function cancel() {
@@ -72,6 +77,7 @@ export function BookingDetail({
       if (result.error) setError(result.error);
       else {
         setCancelOpen(false);
+        showToast("Reservation cancelled.");
         router.refresh();
       }
     });

@@ -41,7 +41,7 @@ function MembershipSectionCard({ section, count, children, action }: {
 }
 
 export default async function MembershipReviewPage({ searchParams }: { searchParams: Promise<Query> }) {
-  const { user, staff, verificationUnavailable } = await getSession();
+  const { user, staff, role, verificationUnavailable } = await getSession();
   if (verificationUnavailable) throw new Error("Unable to verify the staff session. Please try again.");
   if (!user) redirect(`/login?next=${membershipReviewPath}`);
   if (!staff) redirect("/my-bookings");
@@ -95,7 +95,8 @@ export default async function MembershipReviewPage({ searchParams }: { searchPar
     Membership applications couldn’t be loaded. Check that migration 033 is applied, then refresh.
   </p>;
   return <>
-    <WorkspacePageHeading title="Memberships" actions={<MembershipSale plans={salePlans} gcash={gcash} />} />
+    <WorkspacePageHeading title="Memberships" actions={<MembershipSale plans={salePlans} gcash={gcash}
+      canCancelSale={role === "owner" || role === "manager"} />} />
     <div className="membership-sections">
       <MembershipSectionCard section="pending" count={counts.pending} action={focus?.section === "pending" && allApplications}>
         {pendingList ? <MembershipReviewTable rows={pendingList.rows} count={pendingList.row_count} pages={pages} focus={focus} reviewed={false} />

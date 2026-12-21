@@ -16,6 +16,7 @@ import {
 } from "@/lib/schedule";
 import type { VenueSettings } from "@/lib/types";
 import { TypedSettingField } from "./typed-setting-field";
+import { useToast } from "./toast";
 import { TablePagination, useTablePage } from "./table-pagination";
 
 export function ScheduleEditor({ initial }: { initial: VenueSettings }) {
@@ -28,7 +29,7 @@ export function ScheduleEditor({ initial }: { initial: VenueSettings }) {
   );
   const [active, setActive] = useState("weekly");
   const [error, setError] = useState("");
-  const [message, setMessage] = useState("");
+  const showToast = useToast();
   const [pending, startTransition] = useTransition();
   const ready = "schedule_config" in initial;
   const period = config.overrides.find((p) => p.id === active);
@@ -39,7 +40,6 @@ export function ScheduleEditor({ initial }: { initial: VenueSettings }) {
   function change(next: ScheduleConfig) {
     setConfig(next);
     setError("");
-    setMessage("");
   }
   function updateBlocks(next: ScheduleBlock[]) {
     change(
@@ -93,7 +93,6 @@ export function ScheduleEditor({ initial }: { initial: VenueSettings }) {
   function submit(event: React.FormEvent) {
     event.preventDefault();
     setError("");
-    setMessage("");
     const parsed = scheduleConfigSchema.safeParse(config);
     if (!parsed.success) {
       setError(parsed.error.issues[0].message);
@@ -106,9 +105,7 @@ export function ScheduleEditor({ initial }: { initial: VenueSettings }) {
         else {
           setConfig(parsed.data);
           setSaved(structuredClone(parsed.data));
-          setMessage(
-            "Schedule saved. New reservations use these time blocks; existing reservation prices are unchanged.",
-          );
+          showToast("Schedule saved. New reservations use the updated time blocks. Existing reservation prices stay the same.");
           router.refresh();
         }
       } catch {
@@ -431,11 +428,6 @@ export function ScheduleEditor({ initial }: { initial: VenueSettings }) {
       {error && (
         <div className="error-message" role="alert">
           {error}
-        </div>
-      )}
-      {message && (
-        <div className="success-message" role="status">
-          {message}
         </div>
       )}
       <div className="schedule-editor-save">

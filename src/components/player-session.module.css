@@ -1,0 +1,146 @@
+.layout, .heading { display: grid; gap: 16px; min-width: 0; }
+
+.hero {
+  display: grid;
+  gap: 7px;
+  padding: clamp(16px, 4.5vw, 24px);
+  border-radius: 26px;
+  background: linear-gradient(95deg, #143629 5%, #173c2eef 47%, #173c2e88),
+    #173e2d url("/images/rally-courts-v2.webp") center 54% / cover;
+  color: #fffdf5;
+}
+.heroTop { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px 12px; }
+.heroTop time, .timeZone { display: flex; align-items: center; gap: 6px; margin: 0; color: #e4efda; font-size: .82rem; }
+.heroTop time { font-weight: 700; }
+.heroStatus {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 9px;
+  border: 1px solid #e8f5cd48;
+  border-radius: 999px;
+  background: #102d23bb;
+  color: #f4fae9;
+  font-size: .73rem;
+  font-weight: 750;
+}
+.heroStatus[data-live] { background: #d9ed9a; border-color: transparent; color: #20392a; }
+.heroStatus[data-live]::before, .courtCard [data-live]::before {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  content: "";
+}
+.hours {
+  margin: 5px 0 0;
+  font: 800 clamp(1.43rem, 5.5vw, 2.2rem)/1.08 var(--font-body), Arial, sans-serif;
+  letter-spacing: -.04em;
+  font-variant-numeric: tabular-nums;
+}
+.views { min-width: 0; }
+.views :global(.workspace-tabs) {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: repeat(var(--view-count), minmax(0, 1fr));
+  padding: 3px;
+  border: 1px solid #e1e5d9;
+  border-radius: 999px;
+  background: #e9ece2;
+}
+.views :global(.workspace-tabs)::before {
+  position: absolute;
+  z-index: -1;
+  inset: 3px auto 3px 3px;
+  width: calc((100% - 6px) / var(--view-count));
+  border-radius: inherit;
+  background: #fffefa;
+  box-shadow: 0 1px 4px #243e321d;
+  transform: translateX(calc(var(--view-index) * 100%));
+  content: "";
+}
+.views button {
+  min-height: 44px;
+  padding: 5px 7px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: #344f40;
+  font-size: .85rem;
+  font-weight: 650;
+  line-height: 1.2;
+}
+.views button[aria-selected="true"] { color: #173526; font-weight: 800; }
+.views button:not([aria-selected="true"]):hover { background: #ffffff60; }
+.viewPanel { min-width: 0; border-radius: 12px; }
+
+.courts { display: grid; gap: 12px; }
+.courtCard {
+  border: 1px solid #dfe5d7;
+  border-radius: 22px;
+  background: var(--player-paper, #fffefa);
+}
+.courtCard h2 { font-family: var(--font-body), Arial, sans-serif; letter-spacing: -.025em; }
+.courtCard [data-live] { display: inline-flex; align-items: center; gap: 6px; background: #e4eed6; }
+.courtCard button { border-radius: 999px; }
+
+.scoreLines { display: grid; overflow: hidden; border: 1px solid #e3e9da; border-radius: 16px; }
+.scoreLine {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 12px;
+  padding: 10px 12px;
+  background: #f7f9f2;
+}
+.scoreLine + .scoreLine { border-top: 1px solid #e3e9da; }
+.scoreLine[data-leading] { background: #edf3e5; }
+.scoreLine h3 { margin: 0; color: #506453; font: 650 .72rem/1.3 var(--font-body), Arial, sans-serif; }
+.scoreLine p { margin: 2px 0 0; color: #20372a; font-size: .88rem; font-weight: 750; line-height: 1.38; overflow-wrap: anywhere; }
+.scoreLine strong { padding-inline: 2px; font: 800 1.68rem/1 var(--font-body), Arial, sans-serif; font-variant-numeric: tabular-nums; }
+.scoreLine > button { grid-column: 1 / -1; justify-self: end; min-height: 44px; padding-inline: 15px; border-radius: 999px; }
+
+.results { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.results li { display: grid; gap: 8px; padding: 12px 14px 14px; }
+.resultCourt { margin: 0; color: #465e4d; font-size: .82rem; font-weight: 750; }
+
+.queue { margin: 0; padding: 0; overflow: hidden; list-style: none; }
+.queue li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  min-height: 52px;
+  padding: 8px 12px;
+  font-size: .9rem;
+}
+.queue li + li { border-top: 1px solid #e5e9dc; }
+.queue li[data-next] { background: #eef4e6; }
+.queue li strong { overflow-wrap: anywhere; }
+.position {
+  display: grid;
+  width: 30px;
+  height: 30px;
+  place-items: center;
+  border-radius: 10px;
+  background: #e9efe0;
+  color: #31583e;
+  font-size: .78rem;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+}
+.nextBadge { color: #31583e; font-size: .74rem; font-weight: 750; }
+.groupMeta { margin: 0; color: #506453; font-size: .83rem; }
+.empty { display: grid; justify-items: center; gap: 7px; padding: 23px 16px; color: #465d4d; text-align: center; }
+.empty p { margin: 0; font-size: .88rem; }
+.empty strong { color: #20372a; font-size: .98rem; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .views :global(.workspace-tabs)::before { transition: transform 245ms cubic-bezier(.2, .75, .25, 1); }
+  .viewPanel:not([hidden]) { animation: session-view-in 200ms ease-out both; }
+}
+@keyframes session-view-in {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}

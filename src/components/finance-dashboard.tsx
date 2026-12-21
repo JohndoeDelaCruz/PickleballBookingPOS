@@ -27,6 +27,7 @@ import { financePageSize } from "@/lib/finance";
 import { statusLabels } from "@/lib/types";
 import { saveBookingFinance, saveFinanceDay } from "@/app/actions";
 import { Modal } from "./modal";
+import { useToast } from "./toast";
 import { useAnimatedModal } from "./use-animated-modal";
 import { bookingPayments } from "@/lib/payment";
 import { BalancePaymentModal } from "./balance-payment-modal";
@@ -67,7 +68,7 @@ export function FinanceDashboard({
   const [worker, setWorker] = useState(notes.worker_on_duty);
   const [managerNotes, setManagerNotes] = useState(notes.manager_notes);
   const [error, setError] = useState("");
-  const [saved, setSaved] = useState(false);
+  const showToast = useToast();
   const [pending, startTransition] = useTransition();
   const [refreshing, startRefresh] = useTransition();
   const href = (date: string, nextPage = 1) =>
@@ -75,7 +76,6 @@ export function FinanceDashboard({
   function saveNotes(event: React.FormEvent) {
     event.preventDefault();
     setError("");
-    setSaved(false);
     startTransition(async () => {
       const result = await saveFinanceDay({
         report_date: period.date,
@@ -84,7 +84,7 @@ export function FinanceDashboard({
       });
       if (result.error) setError(result.error);
       else {
-        setSaved(true);
+        showToast("Daily notes saved.");
         router.refresh();
       }
     });
@@ -316,10 +316,7 @@ export function FinanceDashboard({
               <span>Worker on duty</span>
               <input
                 value={worker}
-                onChange={(e) => {
-                  setWorker(e.target.value);
-                  setSaved(false);
-                }}
+                onChange={(e) => setWorker(e.target.value)}
                 maxLength={200}
                 placeholder="Name or shift team"
               />
@@ -328,10 +325,7 @@ export function FinanceDashboard({
               <span>Manager review / notes</span>
               <textarea
                 value={managerNotes}
-                onChange={(e) => {
-                  setManagerNotes(e.target.value);
-                  setSaved(false);
-                }}
+                onChange={(e) => setManagerNotes(e.target.value)}
                 maxLength={4000}
                 rows={2}
                 placeholder="Notes for this day"
@@ -350,11 +344,6 @@ export function FinanceDashboard({
             >
               {pending ? "Saving…" : "Save daily notes"}
             </button>
-            {saved && (
-              <span className="small-print" role="status">
-                Daily notes saved.
-              </span>
-            )}
             <span className="small-print">Visible to staff only.</span>
           </div>
         </form>
@@ -522,6 +511,7 @@ function FinanceBookingEditor({
   const [error, setError] = useState("");
   const [pending, startTransition] = useTransition();
   const router = useRouter();
+  const showToast = useToast();
   function submit(event: React.FormEvent) {
     event.preventDefault();
     setError("");
@@ -533,6 +523,7 @@ function FinanceBookingEditor({
       });
       if (result.error) setError(result.error);
       else {
+        showToast("Finance details saved.");
         router.refresh();
         onClose();
       }

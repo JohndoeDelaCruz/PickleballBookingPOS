@@ -32,7 +32,7 @@ export default async function PaddleStackPage({
         </p>
       ) : (
         <PaddleStackStaff sessions={(data ?? []) as StackSession[]} initialId={params.session}
-          canPickPlayers={role === "owner" || role === "manager"} />
+          canReorderQueue={role === "owner" || role === "manager"} />
       )}
     </>
   );

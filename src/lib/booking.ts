@@ -16,6 +16,23 @@ export function localDate(date = new Date()) {
   }).formatToParts(date);
   return `${parts.find((p) => p.type === "year")!.value}-${parts.find((p) => p.type === "month")!.value}-${parts.find((p) => p.type === "day")!.value}`;
 }
+
+const manilaHour = new Intl.DateTimeFormat("en-PH", { timeZone: TIME_ZONE, hour: "numeric", hourCycle: "h23" });
+
+export function upcomingBookingFilters(now: Date) {
+  const today = localDate(now);
+  const hour = Number(manilaHour.format(now));
+  // Booking start times and durations are stored as whole hours.
+  const remainingToday = Array.from({ length: hour }, (_, start) =>
+    `and(start_hour.eq.${start},duration.gt.${hour - start})`);
+  remainingToday.push(`start_hour.gte.${hour}`);
+  return {
+    today,
+    hour,
+    dateFilter: `booking_date.gt.${today},and(booking_date.eq.${today},or(${remainingToday.join(",")}))`,
+    statusFilter: `status.in.(confirmed,awaiting_verification),and(status.eq.awaiting_payment,hold_expires_at.gt.${now.toISOString()})`,
+  };
+}
 export function addDays(date: string, days: number) {
   const value = new Date(`${date}T12:00:00+08:00`);
   value.setUTCDate(value.getUTCDate() + days);

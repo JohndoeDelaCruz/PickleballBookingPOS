@@ -17,6 +17,7 @@ import { isEditableVenueSection, venueSectionFields, type EditableVenueSection, 
 import { membershipPlanLabels, type MembershipPlan, type MembershipPlanId } from "@/lib/membership";
 import { WorkspacePageHeading } from "./workspace-page-heading";
 import { WorkspaceTabs } from "./workspace-tabs";
+import { useToast } from "./toast";
 
 const sections = [
   { id: "details", label: "Venue details" },
@@ -50,6 +51,7 @@ export function SettingsForm({ initial, courtsReady = false, membership }: {
   const [fieldErrors, setFieldErrors] = useState<Partial<Record<VenueSectionField, string>>>({});
   const [uploading, setUploading] = useState(false);
   const [pending, startTransition] = useTransition();
+  const showToast = useToast();
   const editableSection = isEditableVenueSection(section) ? section : undefined;
   const activeFields = editableSection ? venueSectionFields[editableSection] : [];
   const changed = activeFields.filter((key) => venue[key] !== saved[key]);
@@ -160,6 +162,7 @@ export function SettingsForm({ initial, courtsReady = false, membership }: {
         setVenue((old) => ({ ...old, ...result.saved }));
         for (const key of changed) clearFieldError(key);
         messageFor(target, { message: "Changes saved." });
+        showToast("Changes saved.");
       } catch {
         messageFor(target, { error: "These changes couldn’t be saved. Try again." });
       }

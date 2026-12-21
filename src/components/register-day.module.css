@@ -13,7 +13,6 @@
 .row .identity h2 { margin-bottom: 1px; font-size: 14px; }
 .row .identity p { color: var(--console-muted); font-size: 13px; }
 .identity small { display: block; color: var(--muted); font-size: 13px; margin-top: 3px; }
-.identity .saved { color: var(--green); font-weight: 550; }
 .dot { display: inline-block; vertical-align: 2px; width: 7px; height: 7px; border-radius: 50%; margin-right: 8px; background: #88918a; }
 .active { background: #467748; }
 .form { display: grid; gap: 16px; }

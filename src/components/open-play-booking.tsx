@@ -3,9 +3,10 @@
 import { useEffect, useLayoutEffect, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowRight, RefreshCw } from "lucide-react";
+import { ArrowRight, RefreshCw, Trophy } from "lucide-react";
 import { reserveOpenPlay } from "@/app/actions";
 import { createClient } from "@/lib/supabase/client";
+import { playerRankingsPath } from "@/lib/paddle-stack";
 import {
   formatDate,
   formatHour,
@@ -78,7 +79,7 @@ export function OpenPlayBooking({
   const router = useRouter();
   const [now, setNow] = useState(() => new Date());
   const sessionApiReady = "schedule_config" in venue;
-  const previewSessions = resolveSchedule(venue, date)
+  const previewSessions: OpenPlayAvailability[] = resolveSchedule(venue, date)
     .blocks.filter((b) => b.kind === "open_play")
     .map((b) => ({
       enabled: false,
@@ -261,17 +262,25 @@ export function OpenPlayBooking({
         {sessions.length > 0 ? (
           <div className={styles.openSessions} role="group" aria-label="Open-play session">
             {sessions.map((session) => (
-              <button key={session.start_hour} type="button"
-                aria-pressed={activeSession.start_hour === session.start_hour}
-                onClick={() => onSessionChange(session.start_hour)}>
-                <strong>{formatHour(session.start_hour)}–{formatHour(session.end_hour)}</strong>
-                <span>{money(session.price)} / person</span>
-                <small>{isPastSlot(date, session.end_hour, now) ? "Session ended"
-                  : session.conflict ? "Courts unavailable"
-                  : loading && loadedDate !== date ? "Checking availability…"
-                  : session.capacity === null ? "No player limit"
-                  : `${session.remaining ?? session.capacity} places remaining`}</small>
-              </button>
+              <div key={session.start_hour} className={styles.openSessionOption}>
+                <button type="button"
+                  aria-pressed={activeSession.start_hour === session.start_hour}
+                  onClick={() => onSessionChange(session.start_hour)}>
+                  <strong>{formatHour(session.start_hour)}–{formatHour(session.end_hour)}</strong>
+                  <span>{money(session.price)} / person</span>
+                  <small>{isPastSlot(date, session.end_hour, now) ? "Session ended"
+                    : session.conflict ? "Courts unavailable"
+                    : loading && loadedDate !== date ? "Checking availability…"
+                    : session.capacity === null ? "No player limit"
+                    : `${session.remaining ?? session.capacity} places remaining`}</small>
+                </button>
+                {signedIn && session.live_board_id && (
+                  <Link className="button button-small" href={playerRankingsPath(session.live_board_id)} prefetch={false}
+                    aria-label={`View rankings for ${formatHour(session.start_hour)}–${formatHour(session.end_hour)}`}>
+                    <Trophy size={16} aria-hidden="true" /> View rankings <ArrowRight size={15} aria-hidden="true" />
+                  </Link>
+                )}
+              </div>
             ))}
           </div>
         ) : !loadError && (

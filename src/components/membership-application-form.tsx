@@ -6,6 +6,7 @@ import { money } from "@/lib/booking";
 import type { MembershipPlanId, MembershipPlan } from "@/lib/membership";
 import { membershipTerms, type MembershipApplication } from "@/lib/membership-applications";
 import { Modal } from "./modal";
+import { useToast } from "./toast";
 
 export function MembershipApplicationForm({ plans, selected, application, paymentsReady }: {
   plans: MembershipPlan[];
@@ -13,6 +14,7 @@ export function MembershipApplicationForm({ plans, selected, application, paymen
   application: MembershipApplication | null;
   paymentsReady: boolean;
 }) {
+  const showToast = useToast();
   const [planId, setPlanId] = useState(selected);
   const [reference, setReference] = useState("");
   const [error, setError] = useState("");
@@ -22,7 +24,7 @@ export function MembershipApplicationForm({ plans, selected, application, paymen
   const revision = plan?.revision;
   const canStart = paymentsReady && plan && revision != null && plan.details.price_cents > 0;
 
-  function run(input: unknown) {
+  function run(input: unknown, confirmation?: string) {
     if (pending) return;
     setError("");
     startTransition(async () => {
@@ -31,13 +33,14 @@ export function MembershipApplicationForm({ plans, selected, application, paymen
       else {
         setReference("");
         setConfirmCancel(false);
+        if (confirmation) showToast(confirmation);
       }
     });
   }
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (application) run({ action: "submit", id: application.id, reference });
+    if (application) run({ action: "submit", id: application.id, reference }, "Payment reference submitted for review.");
     else if (canStart) run({ action: "start", plan: planId, revision });
   }
 
@@ -82,7 +85,8 @@ export function MembershipApplicationForm({ plans, selected, application, paymen
       <p>Cancel only if you haven’t sent the GCash payment.</p>
       {error && <p className="error-message" role="alert">{error}</p>}
       <div className="membership-plan-actions">
-        <button type="button" className="button button-dark" disabled={pending} onClick={() => run({ action: "cancel", id: application.id })}>Cancel application</button>
+        <button type="button" className="button button-dark" disabled={pending}
+          onClick={() => run({ action: "cancel", id: application.id }, "Membership application cancelled.")}>Cancel application</button>
         <button type="button" className="button button-outline" disabled={pending} onClick={() => setConfirmCancel(false)}>Keep application</button>
       </div>
     </Modal>}

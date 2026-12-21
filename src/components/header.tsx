@@ -7,6 +7,8 @@ import { ArrowUpRight, LogOut, Menu, X } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { isLandingReloadPending, LANDING_START_READY } from "@/lib/landing-startup";
 import { isPlayerDashboardPath } from "@/lib/player-bookings";
+import { isPlayerPath } from "@/lib/player";
+import { isPaddleStackDisplayPath } from "@/lib/paddle-stack";
 
 export function Header({
   signedIn,
@@ -87,7 +89,7 @@ export function Header({
     document.addEventListener("keydown", close);
     return () => document.removeEventListener("keydown", close);
   }, [open]);
-  if (pathname === "/login" || pathname.startsWith("/demo") || pathname.startsWith("/staff") || pathname.startsWith("/admin") || (pathname === "/account" && staff))
+  if (pathname === "/login" || pathname.startsWith("/demo") || pathname.startsWith("/staff") || pathname.startsWith("/admin") || (pathname === "/account" && staff) || isPaddleStackDisplayPath(pathname) || (signedIn && !staff && isPlayerPath(pathname)))
     return null;
   const wordmark = (
     <Link href="/" aria-label={`${venueName} home`} className="club-wordmark" title={venueName}>
@@ -142,7 +144,7 @@ export function Header({
       </nav>
       <div className="club-header-actions">
         <Link className="club-account-link" href={account}>
-          {staff ? "Workspace" : signedIn ? "My bookings" : "Player login"}
+          {staff ? "Workspace" : signedIn ? "Player home" : "Player login"}
         </Link>
         {signedIn && (
           <button

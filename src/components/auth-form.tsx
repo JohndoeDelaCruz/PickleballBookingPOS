@@ -1,5 +1,6 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { ArrowUpRight, Eye, EyeOff, UserRound } from "lucide-react";
@@ -14,11 +15,13 @@ export function AuthForm({
   next,
   recovery = false,
   initialError = "",
+  initialGoogleError = "",
   initialMessage = "",
 }: {
   next?: string;
   recovery?: boolean;
   initialError?: string;
+  initialGoogleError?: string;
   initialMessage?: string;
 }) {
   const [mode, setMode] = useState<"login" | "signup" | "forgot" | "reset">(
@@ -28,22 +31,56 @@ export function AuthForm({
   const [password, setPassword] = useState("");
   const [passwordVisible, setPasswordVisible] = useState(false);
   const [name, setName] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [pendingMethod, setPendingMethod] = useState<"email" | "google" | null>(null);
   const [error, setError] = useState(initialError);
+  const [googleError, setGoogleError] = useState(initialGoogleError);
   const [message, setMessage] = useState(initialMessage);
   const [captchaToken, setCaptchaToken] = useState("");
   const [captchaRevision, setCaptchaRevision] = useState(0);
+  const busy = pendingMethod !== null;
+  const offersGoogle = process.env.NEXT_PUBLIC_GOOGLE_SIGN_IN_ENABLED === "true" && (mode === "login" || mode === "signup");
   const needsCaptcha = mode !== "reset" && Boolean(turnstileSiteKey);
   const router = useRouter();
   const safeNext = safeRedirect(next, "");
+
+  useEffect(() => {
+    function resume(event: PageTransitionEvent) {
+      if (event.persisted) setPendingMethod(null);
+    }
+    window.addEventListener("pageshow", resume);
+    return () => window.removeEventListener("pageshow", resume);
+  }, []);
+
+  async function continueWithGoogle() {
+    if (busy || !offersGoogle) return;
+    setPendingMethod("google");
+    setError("");
+    setMessage("");
+    setGoogleError("");
+    try {
+      const { error } = await createClient().auth.signInWithOAuth({
+        provider: "google",
+        options: {
+          redirectTo: authCallbackUrl(window.location.origin, safeNext, "google"),
+          queryParams: { prompt: "select_account" },
+        },
+      });
+      if (error) throw error;
+    } catch {
+      setGoogleError("We couldn’t open Google sign-in. Try again or use your email.");
+      setPendingMethod(null);
+    }
+  }
+
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     if (busy) return;
+    setGoogleError("");
     if (needsCaptcha && !captchaTokenSchema.safeParse(captchaToken).success) {
       setError("Complete the security check before continuing.");
       return;
     }
-    setBusy(true);
+    setPendingMethod("email");
     setError("");
     setMessage("");
     try {
@@ -113,7 +150,7 @@ export function AuthForm({
         setCaptchaToken("");
         setCaptchaRevision((value) => value + 1);
       }
-      setBusy(false);
+      setPendingMethod(null);
     }
   }
   function changeMode(value: typeof mode) {
@@ -122,6 +159,7 @@ export function AuthForm({
     setCaptchaToken("");
     setCaptchaRevision((revision) => revision + 1);
     setError("");
+    setGoogleError("");
     setMessage("");
   }
   return (
@@ -155,6 +193,16 @@ export function AuthForm({
           </div>
         )}
       </div>
+      {offersGoogle && (
+        <div className="auth-social">
+          <button type="button" className="auth-google" disabled={busy} aria-busy={pendingMethod === "google" || undefined} onClick={continueWithGoogle}>
+            <Image src="/google-g.png" alt="" width={18} height={18} />
+            <span>{pendingMethod === "google" ? "Opening Google…" : mode === "signup" ? "Sign up with Google" : "Sign in with Google"}</span>
+          </button>
+          <div className="auth-email-divider">or use email</div>
+        </div>
+      )}
+      {googleError && <div className="error-message" role="alert">{googleError}</div>}
       <div className="auth-fields">
         {mode === "signup" && (
           <label className="field">
@@ -239,7 +287,7 @@ export function AuthForm({
         className="button button-lime"
         disabled={busy || (needsCaptcha && !captchaToken)}
       >
-        {busy
+        {pendingMethod === "email"
           ? "One moment…"
           : mode === "signup"
             ? "Create account"
@@ -252,7 +300,7 @@ export function AuthForm({
       </button>
       {mode === "signup" && (
         <p className="small-print auth-privacy">
-          By creating an account, you agree to our <Link href="/privacy">privacy policy</Link>.
+          By creating an account, you agree to our <Link href="/terms">terms</Link> and <Link href="/privacy">privacy policy</Link>.
           We use your details to manage your reservations.
         </p>
       )}

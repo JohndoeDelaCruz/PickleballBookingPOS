@@ -9,12 +9,14 @@ import { membershipReferenceSchema, membershipTerms } from "@/lib/membership-app
 import type { MembershipPlanId } from "@/lib/membership";
 import { centavos, peso } from "@/lib/pos";
 import { Modal } from "./modal";
+import { MembershipCancellationDialog } from "./membership-cancellation-dialog";
 import { useAnimatedModal } from "./use-animated-modal";
 
 type SalePlan = { id: MembershipPlanId; name: string; price: number; revision: number };
 type SaleOptions = { plans: SalePlan[]; gcash: string | null };
+type SaleReceipt = MembershipSaleReceipt & { method: "cash" | "gcash" };
 
-export function MembershipSale(options: SaleOptions) {
+export function MembershipSale(options: SaleOptions & { canCancelSale: boolean }) {
   const [key, setKey, closing] = useAnimatedModal<string>();
   return <>
     <button type="button" className="console-button primary" onClick={() => setKey(crypto.randomUUID())}>
@@ -24,13 +26,15 @@ export function MembershipSale(options: SaleOptions) {
   </>;
 }
 
-function MembershipSaleDialog({ plans, gcash, saleKey, closing, onClose }: SaleOptions & {
+function MembershipSaleDialog({ plans, gcash, saleKey, canCancelSale, closing, onClose }: SaleOptions & {
+  canCancelSale: boolean;
   saleKey: string; closing: boolean; onClose: () => void;
 }) {
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<MembershipCustomer[] | null>(null);
   const [customer, setCustomer] = useState<MembershipCustomer | null>(null);
-  const [receipt, setReceipt] = useState<MembershipSaleReceipt | null>(null);
+  const [receipt, setReceipt] = useState<SaleReceipt | null>(null);
+  const [cancelling, setCancelling] = useState(false);
   const [error, setError] = useState("");
   const [pending, run] = useTransition();
 
@@ -46,11 +50,22 @@ function MembershipSaleDialog({ plans, gcash, saleKey, closing, onClose }: SaleO
     });
   }
 
-  return <Modal title={receipt ? "Membership sale recorded" : "Sell membership"} closing={closing} onClose={() => !pending && onClose()}>
+  if (receipt?.status === "approved" && canCancelSale && cancelling) {
+    return <MembershipCancellationDialog saleId={saleKey} receiptNumber={receipt.receipt_number}
+      memberName={customer?.full_name || customer?.email || "Member"} planName={receipt.plan_name}
+      paidCents={receipt.price_cents} paymentMethod={receipt.method} closing={closing}
+      onClose={() => setCancelling(false)} onCancelled={() => {
+        setReceipt({ ...receipt, status: "refunded" });
+        setCancelling(false);
+      }} />;
+  }
+
+  return <Modal title={receipt?.status === "refunded" ? "Membership sale cancelled" : receipt ? "Membership sale recorded" : "Sell membership"}
+    closing={closing} onClose={() => !pending && onClose()}>
     {receipt ? <div className="form-stack">
       <p role="status" className="success-message">{receipt.status === "approved"
         ? `${receipt.plan_name} is active for ${customer?.full_name || customer?.email}.`
-        : "This membership sale was refunded."}</p>
+        : "This membership sale was cancelled. Its reversal is in Transactions."}</p>
       <dl className="membership-payment-details">
         <div><dt>Receipt</dt><dd>{receipt.receipt_number}</dd></div>
         <div><dt>Amount</dt><dd>{peso(receipt.price_cents)}</dd></div>
@@ -58,6 +73,9 @@ function MembershipSaleDialog({ plans, gcash, saleKey, closing, onClose }: SaleO
       </dl>
       <div className="membership-plan-actions">
         <Link className="console-button primary" href="/staff?tab=transactions">View transactions</Link>
+        {canCancelSale && receipt.status === "approved" && (
+          <button type="button" className="console-button" onClick={() => setCancelling(true)}>Cancel sale</button>
+        )}
         <button type="button" className="console-button" onClick={onClose}>Done</button>
       </div>
     </div> : plans.length === 0 ? <p role="alert" className="error-message">Membership prices are unavailable. Refresh the page before taking payment.</p>
@@ -68,7 +86,7 @@ function MembershipSaleDialog({ plans, gcash, saleKey, closing, onClose }: SaleO
           run(async () => {
             const result = await sellMembership(payment);
             if ("error" in result) setError(result.error);
-            else setReceipt(result.receipt);
+            else setReceipt({ ...result.receipt, method: payment.method });
           });
         }} /> : <div className="form-stack">
         <form className="form-stack" onSubmit={search}>

@@ -3,10 +3,12 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ArrowUp, ArrowUpRight } from "lucide-react";
 import { isPlayerDashboardPath } from "@/lib/player-bookings";
+import { isPlayerPath } from "@/lib/player";
+import { isPaddleStackDisplayPath } from "@/lib/paddle-stack";
 
-export function Footer({ staff = false, venueName }: { staff?: boolean; venueName: string }) {
+export function Footer({ signedIn = false, staff = false, venueName }: { signedIn?: boolean; staff?: boolean; venueName: string }) {
   const path = usePathname();
-  if (path === "/login" || path.startsWith("/demo") || path.startsWith("/staff") || path.startsWith("/admin") || (path === "/account" && staff)) return null;
+  if (path === "/login" || path.startsWith("/demo") || path.startsWith("/staff") || path.startsWith("/admin") || (path === "/account" && staff) || isPaddleStackDisplayPath(path) || (signedIn && !staff && isPlayerPath(path))) return null;
   if (isPlayerDashboardPath(path)) {
     return (
       <footer className="player-dashboard-footer">
@@ -53,6 +55,7 @@ export function Footer({ staff = false, venueName }: { staff?: boolean; venueNam
         <span>© {new Date().getFullYear()} {venueName}</span>
         <div>
           <Link href="/privacy">Privacy</Link>
+          <Link href="/terms">Terms</Link>
           <Link href="/staff">Staff access</Link>
           <a href="#main">Back to top <ArrowUp size={14} aria-hidden="true" focusable="false" /></a>
         </div>

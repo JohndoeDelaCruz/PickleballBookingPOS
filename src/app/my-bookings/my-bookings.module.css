@@ -5,6 +5,15 @@
   padding-block: clamp(24px, 4.5vw, 50px) clamp(34px, 5vw, 68px);
 }
 
+.playerHome .columns { grid-template-columns: minmax(0, 1fr); }
+.playerHome .sidebar { margin-top: 0; }
+.playerHome .sidebar:empty { display: none; }
+.playerHome .paymentNotice, .playerHome .nextBooking { grid-template-columns: auto minmax(0, 1fr); }
+.playerHome :is(.paymentNotice, .nextBooking) :global(.button) { grid-column: 1 / -1; }
+.openPlayLinks { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 10px; }
+.openPlayLink { display: flex; align-items: center; gap: 8px; padding: 12px; font-size: 14px; font-weight: 700; }
+.openPlayLink svg { flex-shrink: 0; }
+
 .heading,
 .sectionHeader,
 .emptyActions {

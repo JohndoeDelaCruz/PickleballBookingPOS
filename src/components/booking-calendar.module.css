@@ -143,6 +143,15 @@
   align-items: start;
 }
 
+.openSessionOption {
+  display: grid;
+  gap: 6px;
+}
+
+.openSessionOption > a {
+  justify-self: start;
+}
+
 .sessionCard,
 .openSessions button {
   min-width: 0;
@@ -253,7 +262,7 @@
 
 .bookingBarDock {
   position: sticky;
-  bottom: max(12px, env(safe-area-inset-bottom, 0px));
+  bottom: var(--player-nav-space, max(12px, env(safe-area-inset-bottom, 0px)));
   z-index: 12;
   display: grid;
   align-items: end;

@@ -8,6 +8,7 @@ import { bookingPayments } from "@/lib/payment";
 import { paymentMethods, type PaymentMethod } from "@/lib/finance";
 import type { Booking } from "@/lib/types";
 import { Modal } from "./modal";
+import { useToast } from "./toast";
 
 export function BalancePaymentModal({
   booking,
@@ -23,6 +24,7 @@ export function BalancePaymentModal({
   const [error, setError] = useState("");
   const [pending, startTransition] = useTransition();
   const router = useRouter();
+  const showToast = useToast();
   const balance = bookingPayments({ ...booking, status: "confirmed" }).balance;
   return (
     <Modal title="Record balance payment" closing={closing} onClose={() => !pending && onClose()}>
@@ -50,6 +52,7 @@ export function BalancePaymentModal({
             });
             if (result.error) setError(result.error);
             else {
+              showToast("Balance payment recorded.");
               router.refresh();
               onClose();
             }

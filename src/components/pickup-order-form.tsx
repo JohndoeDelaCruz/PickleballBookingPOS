@@ -4,6 +4,7 @@ import { useActionState, useState, useTransition } from "react";
 import { cancelPickupOrder, placePickupOrder } from "@/app/order/[product]/actions";
 import { money } from "@/lib/booking";
 import type { PickupProduct } from "@/lib/counter-products";
+import { useToast } from "./toast";
 
 export function PickupOrderForm({ product, draftId, initialName }: { product: PickupProduct; draftId: string; initialName: string }) {
   const [quantity, setQuantity] = useState(1);
@@ -27,12 +28,16 @@ export function PickupOrderForm({ product, draftId, initialName }: { product: Pi
 
 export function CancelPickupOrder({ id, onCancelled, disabled }: { id: string; onCancelled?: () => void; disabled?: boolean }) {
   const [pending, startTransition] = useTransition();
+  const showToast = useToast();
   const [error, setError] = useState("");
   return <div>
     <button type="button" className="button button-outline button-small" disabled={pending || disabled} onClick={() => startTransition(async () => {
       const result = await cancelPickupOrder(id);
       setError(result.error ?? "");
-      if (result.success) onCancelled?.();
+      if (result.success) {
+        showToast("Pickup order cancelled.");
+        onCancelled?.();
+      }
     })}>{pending ? "Cancelling…" : "Cancel order"}</button>
     {error && <p className="error-message" role="alert">{error}</p>}
   </div>;

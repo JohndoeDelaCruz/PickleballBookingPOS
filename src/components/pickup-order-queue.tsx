@@ -6,6 +6,7 @@ import { pickupDeadline, pickupOrderPageSize, pickupOrderReference, pickupOrderS
 import { peso } from "@/lib/pos";
 import { CancelPickupOrder } from "./pickup-order-form";
 import { Modal } from "./modal";
+import { useToast } from "./toast";
 import { TablePagination } from "./table-pagination";
 import { useAnimatedModal } from "./use-animated-modal";
 
@@ -33,6 +34,7 @@ function PickupCheckout({ order, closing, close }: { order: PickupOrder; closing
   const [cash, setCash] = useState("");
   const [error, setError] = useState("");
   const [pending, startTransition] = useTransition();
+  const showToast = useToast();
   const total = order.quantity * order.price_cents;
   return <Modal title={pickupOrderReference(order.id)} closing={closing} onClose={() => { if (!pending) close(); }}>
     <p>{order.customer_name} · {order.quantity} × {order.product_name}</p>
@@ -43,8 +45,10 @@ function PickupCheckout({ order, closing, close }: { order: PickupOrder; closing
       setError("");
       startTransition(async () => {
         const result = await collectPickupOrder(order.id, form);
-        if (result.success) close();
-        else setError(result.error ?? "Couldn’t confirm payment.");
+        if (result.success) {
+          showToast("Pickup payment recorded. Order complete.");
+          close();
+        } else setError(result.error ?? "Couldn’t confirm payment.");
       });
     }}>
       <div className="pickup-total"><span>Amount due</span><strong>{peso(total)}</strong></div>

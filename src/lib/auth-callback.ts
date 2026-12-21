@@ -20,11 +20,18 @@ type SignupConfirmationClient = Pick<AuthCallbackClient, "rpc"> & {
   };
 };
 
+function loginFailure(error: string, next: unknown) {
+  const params = new URLSearchParams({ error });
+  const returnPath = safeRedirect(next, "");
+  if (returnPath) params.set("next", returnPath);
+  return `/login?${params}`;
+}
+
 async function signedInDestination(next: string | null, client: Pick<AuthCallbackClient, "rpc">) {
   try {
     return authRedirect(next, await readStaffMembership(client));
   } catch {
-    return "/login?error=access";
+    return loginFailure("access", next);
   }
 }
 
@@ -32,20 +39,24 @@ export async function authCallbackDestination(
   params: URLSearchParams,
   client: AuthCallbackClient,
 ) {
+  const next = params.get("next");
+  const google = params.get("provider") === "google";
   const code = params.get("code");
-  if (!code) return "/login?error=callback";
+  const cancelled = params.get("error") === "access_denied" || params.get("error_code") === "access_denied";
+  const failure = google ? loginFailure(cancelled ? "google-cancelled" : "google", next) : "/login?error=callback";
+  if (!code || (google && (params.has("error") || params.has("error_code")))) return failure;
   const flowId = params.get("sb_flow_id");
   try {
     const { error } = await client.auth.exchangeCodeForSession(
       code,
       flowId ? { flowId } : undefined,
     );
-    if (error) return "/login?error=callback";
+    if (error) return failure;
   } catch {
-    return "/login?error=callback";
+    return failure;
   }
 
-  return signedInDestination(params.get("next"), client);
+  return signedInDestination(next, client);
 }
 
 export function signupConfirmationReturnPath(redirectTo: unknown) {
@@ -67,9 +78,7 @@ export async function signupConfirmationDestination(
   client: SignupConfirmationClient,
 ) {
   const returnPath = safeRedirect(next, "");
-  const params = new URLSearchParams({ error: "confirmation" });
-  if (returnPath) params.set("next", returnPath);
-  const failed = `/login?${params}`;
+  const failed = loginFailure("confirmation", returnPath);
   if (typeof token !== "string" || !token.trim()) return failed;
 
   try {

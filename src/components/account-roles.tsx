@@ -6,6 +6,7 @@ import { deleteManagedAccount, setAccountRole } from "@/app/(workspace)/admin/ac
 import { accountRoleLabels, accountRolesHref, canManageAccount, type AccountRole, type ManagedAccount } from "@/lib/account-roles";
 import { DeleteAccountDialog } from "./account-deletion";
 import { Modal } from "./modal";
+import { useToast } from "./toast";
 import { TablePagination } from "./table-pagination";
 import { useAnimatedModal } from "./use-animated-modal";
 import { WorkspacePageHeading } from "./workspace-page-heading";
@@ -76,11 +77,10 @@ export function AccountRoles(props: AccountRolesProps) {
 
 function AccountRoleResults({ rows, count, page, pageSize, query, owner, userId }: AccountRolesProps) {
   const [dialog, setDialog, closing] = useAnimatedModal<{ account: ManagedAccount; action: "role" | "delete" }>();
-  const [status, setStatus] = useState("");
+  const showToast = useToast();
   const account = dialog?.account;
 
   return <>
-    {status && <p className={`success-message ${styles.status}`} role="status">{status}</p>}
     {rows.length > 0 && (
       <TablePagination count={count} page={page} pageSize={pageSize} label="Account pages" showSinglePage
         href={(nextPage) => accountRolesHref(query, nextPage)} />
@@ -106,10 +106,10 @@ function AccountRoleResults({ rows, count, page, pageSize, query, owner, userId 
                 <td>{canManage ? (
                   <div className={styles.rowActions}>
                     {canEdit && <button className="button button-outline button-small" type="button" aria-label={`Edit role for ${label}`}
-                      onClick={() => { setStatus(""); setDialog({ account: row, action: "role" }); }}>Edit role</button>}
+                      onClick={() => setDialog({ account: row, action: "role" })}>Edit role</button>}
                     <button className={`button button-outline button-small ${styles.dangerButton}`} type="button"
                       aria-label={`Delete account for ${label}`}
-                      onClick={() => { setStatus(""); setDialog({ account: row, action: "delete" }); }}>Delete</button>
+                      onClick={() => setDialog({ account: row, action: "delete" })}>Delete</button>
                   </div>
                 ) : <span className="small-print">{ownAccount ? "Your role" : "Owner only"}</span>}</td>
               </tr>;
@@ -120,14 +120,14 @@ function AccountRoleResults({ rows, count, page, pageSize, query, owner, userId 
     ) : <p className="panel-empty-note">{query ? "No accounts match this search." : "No accounts found."}</p>}
     {account && dialog?.action === "role" && <RoleDialog key={account.id} account={account} owner={owner} closing={closing}
       onClose={() => setDialog(null)} onSaved={(role) => {
-        setStatus(`${account.full_name || account.email} now has ${accountRoleLabels[role]} access.`);
+        showToast(`${account.full_name || account.email} now has ${accountRoleLabels[role]} access.`);
         setDialog(null);
       }} />}
     {account && dialog?.action === "delete" && <DeleteAccountDialog key={account.id} email={account.email} closing={closing}
       onClose={() => setDialog(null)}
       deleteAccount={(confirmation) => deleteManagedAccount({ id: account.id, current: account.role, confirmation })}
       onDeleted={() => {
-        setStatus("Account deleted.");
+        showToast("Account deleted.");
         setDialog(null);
       }} />}
   </>;

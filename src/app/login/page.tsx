@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import localFont from "next/font/local";
 import Image from "next/image";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -7,6 +8,7 @@ import { getSession, getVenueName } from "@/lib/data";
 import { authRedirect } from "@/lib/redirect";
 
 export const metadata: Metadata = { title: "Your account" };
+const googleSans = localFont({ src: "./google-sans-medium.woff2", weight: "500", display: "swap", adjustFontFallback: false, variable: "--font-google-button" });
 
 export default async function LoginPage({
   searchParams,
@@ -20,6 +22,9 @@ export default async function LoginPage({
 }) {
   const params = await searchParams;
   const recovery = params.recovery === "true";
+  const googleError = params.error === "google-cancelled"
+    ? "Google sign-in was canceled. Try again when you’re ready."
+    : params.error === "google" ? "We couldn’t finish signing in with Google. Try again or use your email." : undefined;
   const [{ user, staff }, venueName] = await Promise.all([
     getSession(),
     getVenueName(),
@@ -35,7 +40,7 @@ export default async function LoginPage({
   );
 
   return (
-    <main id="main" className="player-entry">
+    <main id="main" className={`player-entry ${googleSans.variable}`}>
       <div className="auth-visual">
         <div className="auth-visual-photo">
           <Image
@@ -54,13 +59,14 @@ export default async function LoginPage({
         <AuthForm
           next={typeof params.next === "string" ? params.next : undefined}
           recovery={recovery}
+          initialGoogleError={googleError}
           initialMessage={params.deleted === "1" && !recovery && !params.error ? "Your account has been deleted." : undefined}
           initialError={
             params.error === "access"
               ? "You’re signed in, but we couldn’t load your account access. Please try again."
               : params.error === "confirmation"
                 ? "This confirmation link is invalid or has expired. If your email is already confirmed, log in below."
-                : params.error
+                : params.error && !googleError
                   ? "That sign-in link couldn’t restore your session. If you confirmed your email, try logging in with your email and password."
                   : undefined
           }
@@ -70,6 +76,7 @@ export default async function LoginPage({
           <div>
             <Link href="/book">Browse courts</Link>
             <Link href="/privacy">Privacy policy</Link>
+            <Link href="/terms">Terms</Link>
           </div>
         </footer>
       </div>

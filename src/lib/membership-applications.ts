@@ -47,6 +47,12 @@ export type ActiveMembershipRow = Pick<MembershipApplication, "id" | "plan_name"
   email: string | null;
   starts_on: string;
   expires_on: string;
+  cancellable_sale?: {
+    id: string;
+    receipt_number: string;
+    paid_cents: number;
+    payment_method: "cash" | "gcash";
+  } | null;
 };
 
 export function membershipStatus(application: Pick<MembershipApplication, "status" | "expires_on">, date = localDate()) {

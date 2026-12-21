@@ -7,12 +7,16 @@ export function Modal({
   children,
   closing = false,
   className,
+  placement,
+  headerDetails,
 }: {
   title: string;
   onClose: () => void;
   children: React.ReactNode;
   closing?: boolean;
   className?: string;
+  placement?: "right";
+  headerDetails?: React.ReactNode;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const titleId = useId();
@@ -32,6 +36,7 @@ export function Modal({
     <dialog
       ref={dialog}
       className={className ? `panel modal ${className}` : "panel modal"}
+      data-placement={placement}
       data-closing={closing || undefined}
       inert={closing}
       onCancel={(e) => {
@@ -39,18 +44,24 @@ export function Modal({
         if (!closing) onClose();
       }}
       onClick={(e) => {
-        if (e.target === dialog.current && !closing) onClose();
+        if (e.target !== e.currentTarget || closing) return;
+        const { left, right, top, bottom } = e.currentTarget.getBoundingClientRect();
+        if (e.clientX < left || e.clientX >= right || e.clientY < top || e.clientY >= bottom) {
+          onClose();
+        }
       }}
       style={{
         position: "fixed",
-        margin: "auto",
         border: "1px solid var(--line)",
         color: "var(--ink)",
       }}
       aria-labelledby={titleId}
     >
       <div className="modal-header">
-        <h2 id={titleId}>{title}</h2>
+        <div>
+          <h2 id={titleId}>{title}</h2>
+          {headerDetails}
+        </div>
         <button
           type="button"
           className="icon-button"

@@ -6,6 +6,7 @@ import { Eye, EyeOff, KeyRound } from "lucide-react";
 import { changePassword } from "@/app/(workspace)/account/actions";
 import { TurnstileCheck } from "./turnstile-check";
 import { turnstileSiteKey } from "@/lib/captcha";
+import { useToast } from "./toast";
 
 const fields = [
   {
@@ -26,11 +27,11 @@ const emptyPasswords = {
   confirmPassword: "",
 };
 
-export function ChangePasswordForm() {
+export function ChangePasswordForm({ grouped = false }: { grouped?: boolean }) {
   const [passwords, setPasswords] = useState(emptyPasswords);
   const [visible, setVisible] = useState<Record<string, boolean>>({});
   const [error, setError] = useState("");
-  const [message, setMessage] = useState("");
+  const showToast = useToast();
   const [captchaToken, setCaptchaToken] = useState("");
   const [captchaRevision, setCaptchaRevision] = useState(0);
   const [pending, startTransition] = useTransition();
@@ -44,7 +45,6 @@ export function ChangePasswordForm() {
       return;
     }
     setError("");
-    setMessage("");
     startTransition(async () => {
       try {
         const result = await changePassword({ ...passwords, captchaToken });
@@ -52,7 +52,7 @@ export function ChangePasswordForm() {
         else {
           setPasswords(emptyPasswords);
           setVisible({});
-          setMessage(
+          showToast(
             "Your password has been changed. Use your new password the next time you log in.",
           );
           router.refresh();
@@ -67,9 +67,9 @@ export function ChangePasswordForm() {
   }
 
   return (
-    <form className="panel form-stack password-form" onSubmit={submit}>
+    <form className={`form-stack password-form${grouped ? "" : " panel"}`} onSubmit={submit}>
       <div>
-        <h2 className="form-section-title">Change password</h2>
+        {!grouped && <h2 className="form-section-title">Change password</h2>}
         <p className="small-print" id="password-requirements">
           Confirm your current password, then choose a new password with at
           least 8 characters.
@@ -118,11 +118,6 @@ export function ChangePasswordForm() {
       {error && (
         <div className="error-message" role="alert">
           {error}
-        </div>
-      )}
-      {message && (
-        <div className="success-message" role="status">
-          {message}
         </div>
       )}
       <button
