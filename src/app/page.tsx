@@ -36,7 +36,7 @@ export default async function Home() {
           </div>
           <div className="hero-shade" aria-hidden="true" />
           <div className="hero-content">
-            <p className="hero-kicker">PICKLEBALL, WITH A SOCIAL SIDE.</p>
+            <p className="hero-kicker">PRIVATE RESORT · EVENTS PLACE · PICKLEBALL</p>
             <h1 className="hero-title" id="editorial-title">
               <span className="title-mask">
                 <span data-title-word="">Same time</span>
@@ -50,8 +50,8 @@ export default async function Home() {
                 <a href="#reserve" className="hero-reserve-link">
                   Reserve a court <ArrowUpRight size={20} />
                 </a>
-                <a href="#play" className="hero-explore-link">
-                  Find your game <ArrowDown size={18} />
+                <a href="#club" className="hero-explore-link">
+                  Explore the resort <ArrowDown size={18} />
                 </a>
               </div>
             </div>
@@ -63,30 +63,24 @@ export default async function Home() {
       </section>
       <div className="editorial-intro" data-slide-group="left">
         <span className="editorial-label">
-          COME AS YOU ARE.{" "}
+          A LITTLE TIME AWAY.{" "}
           <br />
-          LEAVE WITH A GOOD STORY.
+          A DAY TO REMEMBER.
         </span>
         <p>
-          A few good rallies can
+          A place to unwind,
           <br />
-          change your whole day.
+          celebrate and play.
         </p>
-        <Link href="/book" aria-label="Explore court reservations">
+        <a href="#club" aria-label="Explore the resort">
           <ArrowUpRight size={30} />
-        </Link>
+        </a>
       </div>
       <ClubMarquee venueName={venue.name} />
-      <PlaySelector
-        courtRate={venue.hourly_rate ?? 100}
-        openRate={venue.open_play_price}
-        ready={ready}
-        scheduleConfigured={Boolean(venue.schedule_config)}
-      />
       <section className="club-manifesto" id="club">
         <div className="manifesto-text">
           <h2 data-slide-group="left">
-            {["For the game.", "For the people.", "For the", "good of it."].map(
+            {["Relax.", "Celebrate.", "Make time", "to play."].map(
               (line, i) => (
                 <span
                   className={`manifesto-word ${i === 3 ? "manifesto-last" : ""}`}
@@ -100,13 +94,13 @@ export default async function Home() {
           <div className="manifesto-copy" data-slide="left">
             <span>This is {venue.name}.</span>
             <p>
-              A place to put your phone down, pick a paddle up, and feel a
-              little more like yourself. First game or fiftieth, there’s always
-              room for one more.
+              Our private resort and events place is a space to unwind by the
+              pool, celebrate special occasions with family and friends, and
+              enjoy a game of pickleball.
             </p>
-            <Link href="/book?play=open">
-              Come find your people <ArrowUpRight size={19} />
-            </Link>
+            <a href="#visit">
+              Plan your visit <ArrowUpRight size={19} />
+            </a>
           </div>
         </div>
         <div className="manifesto-image" data-slide="right">
@@ -117,15 +111,21 @@ export default async function Home() {
             sizes="(max-width: 750px) 100vw, 47vw"
           />
           <div>
-            <span>THE BEST PART?</span>
+            <span>YOUR TIME AWAY</span>
             <strong>
-              The people
+              Room to unwind.
               <br />
-              you play with.
+              Space to play.
             </strong>
           </div>
         </div>
       </section>
+      <PlaySelector
+        courtRate={venue.hourly_rate ?? 100}
+        openRate={venue.open_play_price}
+        ready={ready}
+        scheduleConfigured={Boolean(venue.schedule_config)}
+      />
       {publishedPlans.length > 0 && (
         <section className="container membership-home" aria-labelledby="membership-home-title" data-slide="up">
           <div>
@@ -159,7 +159,7 @@ export default async function Home() {
           <span className="editorial-label">
             LESS “WE SHOULD.” MORE “SEE YOU THERE.”
           </span>
-          <span>YOUR NEXT GOOD GAME IS WAITING.</span>
+          <span>YOUR NEXT GETAWAY IS WAITING.</span>
         </div>
         <div className="finish-call">
           <h2 data-slide="left">
@@ -199,7 +199,7 @@ export default async function Home() {
             )}
           </div>
           <div>
-            <span>THE TIME</span>
+            <span>PICKLEBALL HOURS</span>
             <p>
               {venue.schedule_config
                 ? "Find your session in the calendar."
@@ -208,19 +208,24 @@ export default async function Home() {
             {!ready && <small>Sample hours for presentation</small>}
           </div>
           <div>
-            <span>THE PLAN</span>
+            <span>COURT BOOKINGS</span>
             <p>
               Reserve. Pay by GCash.
               <br />
               We verify. You play.
             </p>
             <Link href="/book">
-              Make it a date <ArrowUpRight size={14} />
+              Reserve a court <ArrowUpRight size={14} />
             </Link>
           </div>
-          {(venue.email || venue.phone) && (
+          {(venue.facebook_url || venue.email || venue.phone) && (
             <div>
-              <span>SAY HELLO</span>
+              <span>RESORT INQUIRIES</span>
+              {venue.facebook_url && (
+                <a href={venue.facebook_url} target="_blank" rel="noreferrer">
+                  Visit our Facebook page <ArrowUpRight size={14} />
+                </a>
+              )}
               {venue.email && (
                 <a href={`mailto:${venue.email}`}>{venue.email}</a>
               )}

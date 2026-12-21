@@ -40,8 +40,7 @@ export async function generateMetadata(): Promise<Metadata> {
       default: `${venueName}`,
       template: `%s | ${venueName}`,
     },
-    description:
-      "Less screen time. More court time. Find your next pickleball game, reserve a court, and make a little time for good company.",
+    description: `Discover ${venueName}, a private resort and events place with a swimming pool and pickleball court. Plan a visit or reserve your next court session.`,
     icons: { icon: { url: venueLogo.favicon, type: "image/png", sizes: "64x64" }, apple: { url: venueLogo.standard, sizes: "192x192", type: "image/png" } },
   };
 }

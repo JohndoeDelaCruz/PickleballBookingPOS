@@ -41,7 +41,7 @@ export function ClubMarquee({ venueName }: { venueName: string }) {
               key={copy}
               aria-hidden={copy === 1 ? true : undefined}
             >
-              {["Good games.", "Great company.", "See you on court."].map((line) => (
+              {["Private getaways.", "Special occasions.", "Pickleball games."].map((line) => (
                 <span className="club-marquee-phrase" key={line}>
                   {line}
                   <Starburst className="club-marquee-star" />
@@ -72,14 +72,14 @@ export function PlaySelector({
     <section className="play-selector" id="play">
       <div className="play-selector-heading" data-slide="left">
         <h2>
-          There’s more than
+          Pickleball at
           <br />
-          one way to <em>play.</em>
+          the resort.
         </h2>
         <p>
-          Bring the people you know.{" "}
+          Reserve a court with your group{" "}
           <br />
-          Leave knowing a few more.
+          or join an open-play session.
         </p>
       </div>
       <div className="play-options" data-slide="right">
@@ -204,8 +204,8 @@ const frames = [
     src: "/images/casa-court-pool.webp",
     alt: "Evening view of the resort, pickleball court and swimming pool",
     n: "01",
-    title: "A little time away.",
-    category: "COURTSIDE",
+    title: "Poolside and courtside.",
+    category: "THE GETAWAY",
   },
   {
     src: "/images/casa-court-evening.webp",
@@ -225,14 +225,14 @@ const frames = [
     src: "/images/casa-court-building.webp",
     alt: "The warmly illuminated resort building behind the pickleball court",
     n: "04",
-    title: "See you at Casa Anastacia.",
+    title: "A place to gather.",
     category: "THE RESORT",
   },
   {
     src: "/images/casa-court-side.webp",
     alt: "Side view of the pickleball court next to the tiled swimming pool",
     n: "05",
-    title: "One more game? Always.",
+    title: "Unwind between games.",
     category: "THE POOLSIDE",
   },
 ];
@@ -337,7 +337,7 @@ export function CourtsideJournal({ venueName }: { venueName: string }) {
       <div className="journal-heading" data-slide="left">
         <div>
           <h2 id={`${id}-heading`}>
-            Life on the sidelines.
+            Around the resort.
           </h2>
         </div>
         <div className="journal-controls">

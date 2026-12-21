@@ -22,12 +22,12 @@ export function Footer({ signedIn = false, staff = false, venueName }: { signedI
     <footer className="club-footer">
       <div className="club-footer-upper">
         <p>
-          A little less online.
-          <br />A little more on court.
+          A little time away.
+          <br />A good day together.
         </p>
         <div>
           <Link href="/book">
-            Make a reservation <ArrowUpRight size={17} />
+            Reserve a court <ArrowUpRight size={17} />
           </Link>
           <Link href="/court-rules">
             Before you play <ArrowUpRight size={17} />
@@ -37,11 +37,11 @@ export function Footer({ signedIn = false, staff = false, venueName }: { signedI
           </Link>
         </div>
         <span className="footer-club-label">
+          GETAWAYS.
+          <br />
+          CELEBRATIONS.
+          <br />
           PICKLEBALL.
-          <br />
-          PEOPLE.
-          <br />
-          POSSIBILITIES.
         </span>
       </div>
       <Link href="/" className="footer-masthead" aria-label={`${venueName} home`}>

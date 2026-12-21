@@ -94,9 +94,9 @@ export function Header({
     return null;
   const wordmark = <PublicWordmark venueName={venueName} />;
   const links = [
-    { href: "/#play", label: "The game" },
-    { href: "/#club", label: "The club" },
-    { href: "/#journal", label: "Courtside" },
+    { href: "/#club", label: "The resort" },
+    { href: "/#play", label: "Pickleball" },
+    { href: "/#journal", label: "Gallery" },
   ];
   const account = staff ? "/staff" : signedIn ? "/my-bookings" : "/login";
   async function signOut() {
