@@ -27,11 +27,11 @@ export default async function Home() {
           <div className="hero-photo">
             <Image
               className="hero-image"
-              src="/images/rally-courts-v2.webp"
-              alt="Two pickleball players facing each other across the net on a tropical blue court"
+              src="/images/casa-court-pool.webp"
+              alt="Casa Anastacia's illuminated pickleball court beside the resort building and swimming pool"
               fill
-              priority
-              sizes="(max-width: 600px) 1200px, (max-width: 1100px) 1600px, 100vw"
+              preload
+              sizes="(max-width: 600px) 100vw, 62vw"
             />
           </div>
           <div className="hero-shade" aria-hidden="true" />
@@ -111,8 +111,8 @@ export default async function Home() {
         </div>
         <div className="manifesto-image" data-slide="right">
           <Image
-            src="/images/rally-community.webp"
-            alt="Two friends sharing a moment after their pickleball match"
+            src="/images/casa-court-building.webp"
+            alt="The pickleball net and green court in front of Casa Anastacia's illuminated resort building"
             fill
             sizes="(max-width: 750px) 100vw, 47vw"
           />

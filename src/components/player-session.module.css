@@ -6,7 +6,7 @@
   padding: clamp(16px, 4.5vw, 24px);
   border-radius: 26px;
   background: linear-gradient(95deg, #143629 5%, #173c2eef 47%, #173c2e88),
-    #173e2d url("/images/rally-courts-v2.webp") center 54% / cover;
+    #173e2d url("/images/casa-court-overhead.webp") center 46% / cover;
   color: #fffdf5;
 }
 .heroTop { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px 12px; }

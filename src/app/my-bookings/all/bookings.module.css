@@ -67,7 +67,7 @@
   padding: clamp(16px, 5vw, 26px);
   border-radius: 26px;
   background: linear-gradient(180deg, #132c245e, #102b20eb 68%, #102b20),
-    #173e2d url("/images/rally-courts-v2.webp") center 48% / cover;
+    #173e2d url("/images/casa-court-overhead.webp") center 42% / cover;
   color: #fffdf5;
 }
 .empty h2 {

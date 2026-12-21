@@ -10,6 +10,17 @@
   text-transform: uppercase;
 }
 
+.pageTitle {
+  display: flex;
+  align-items: center;
+  min-height: clamp(104px, 13vw, 154px);
+  padding: clamp(16px, 2.8vw, 32px);
+  border-radius: 12px;
+  color: #fffdf5;
+  background: linear-gradient(90deg, #10241c 10%, #10241cdd 55%, #10241c33 100%),
+    #10241c url("/images/casa-court-overhead.webp") right 46% / min(66%, 600px) auto no-repeat;
+}
+
 .picker :global(.booking-mode-switch) {
   width: min(100%, 400px);
   margin-top: 0;
@@ -367,6 +378,11 @@
   .pageTitle,
   .reviewTitle {
     font-size: clamp(38px, 10vw, 52px);
+  }
+
+  .pageTitle {
+    font-size: clamp(26px, 6vw, 38px);
+    line-height: 1.1;
   }
 
   .availability {

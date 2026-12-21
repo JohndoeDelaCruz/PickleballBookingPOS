@@ -201,44 +201,39 @@ export function PlaySelector({
 
 const frames = [
   {
-    src: "/images/rally-community.webp",
-    alt: "Friends catching up after a pickleball game",
+    src: "/images/casa-court-pool.webp",
+    alt: "Evening view of the resort, pickleball court and swimming pool",
     n: "01",
-    title: "Good company is part of the game.",
-    category: "THE PEOPLE",
-    className: "journal-people",
+    title: "A little time away.",
+    category: "COURTSIDE",
   },
   {
-    src: "/images/rally-detail.webp",
-    alt: "A pickleball paddle and perforated balls at the edge of a court",
+    src: "/images/casa-court-evening.webp",
+    alt: "Floodlit green pickleball court with white lines and tropical greenery",
     n: "02",
-    title: "The details. The feeling. The game.",
-    category: "THE LITTLE THINGS",
-    className: "journal-detail",
+    title: "Good games after sunset.",
+    category: "AFTER DARK",
   },
   {
-    src: "/images/rally-courts-v2.webp",
-    alt: "Pickleball players in the afternoon sun on blue courts",
+    src: "/images/casa-court-overhead.webp",
+    alt: "Overhead view of the green pickleball playing surface and net",
     n: "03",
-    title: "Your kind of afternoon.",
+    title: "Ready for your next game.",
     category: "THE COURT",
-    className: "journal-court",
   },
   {
-    src: "/images/rally-paddle-tap.webp",
-    alt: "Two friends tapping their paddles above the net after a match",
+    src: "/images/casa-court-building.webp",
+    alt: "The warmly illuminated resort building behind the pickleball court",
     n: "04",
-    title: "One more game? Always.",
-    category: "THE GOOD RALLIES",
-    className: "journal-friends",
+    title: "See you at Casa Anastacia.",
+    category: "THE RESORT",
   },
   {
-    src: "/images/rally-refreshments.webp",
-    alt: "Cold citrus drinks, a paddle, and a towel on a shaded courtside bench",
+    src: "/images/casa-court-side.webp",
+    alt: "Side view of the pickleball court next to the tiled swimming pool",
     n: "05",
-    title: "Stay for the slow moments.",
-    category: "THE WIND-DOWN",
-    className: "journal-refreshments",
+    title: "One more game? Always.",
+    category: "THE POOLSIDE",
   },
 ];
 export function CourtsideJournal({ venueName }: { venueName: string }) {
@@ -383,7 +378,7 @@ export function CourtsideJournal({ venueName }: { venueName: string }) {
         aria-label="Courtside photo gallery"
       >
         {[0, 1, 2].flatMap((copy) => frames.map((frame) => (
-          <article className={`journal-frame ${frame.className}`} key={`${copy}-${frame.n}`}
+          <article className="journal-frame" key={`${copy}-${frame.n}`}
             aria-hidden={copy !== 1 ? true : undefined} role="group" aria-roledescription="slide"
             aria-label={frame.category}>
             <div className="journal-image">
@@ -391,7 +386,7 @@ export function CourtsideJournal({ venueName }: { venueName: string }) {
                 src={frame.src}
                 alt={copy === 1 ? frame.alt : ""}
                 fill
-                sizes="(max-width: 700px) 85vw, 43vw"
+                sizes="(max-width: 600px) 83vw, (max-width: 850px) 49vw, 30vw"
               />
               <span>{frame.n} / {venueName}</span>
             </div>

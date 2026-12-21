@@ -295,7 +295,7 @@ textarea::placeholder {
   min-height: clamp(748px, 100svh, 1028px);
   overflow: hidden;
   color: #fffdf5;
-  background: #26352d;
+  background: #10241c;
 }
 .hero-photo,
 .hero-shade {
@@ -304,19 +304,20 @@ textarea::placeholder {
   pointer-events: none;
 }
 .hero-photo {
+  left: 38%;
   overflow: hidden;
   z-index: -2;
 }
 .hero-image {
   object-fit: cover;
-  object-position: 64% 50%;
+  object-position: 50% 65%;
   will-change: transform;
 }
 .hero-shade {
   z-index: -1;
   background:
-    linear-gradient(90deg, #0b1715bf 0%, #0b17158c 35%, #0b17151a 70%),
-    linear-gradient(0deg, #0b171580, transparent 40%);
+    linear-gradient(90deg, #10241c 0%, #10241c 38%, #10241c99 46%, #10241c00 64%),
+    linear-gradient(0deg, #10241c55, transparent 35%);
 }
 .hero-content {
   display: flex;
@@ -546,11 +547,15 @@ textarea::placeholder {
   .club-hero {
     min-height: calc(620px + var(--header-height));
   }
+  .hero-photo {
+    left: 0;
+    bottom: 20%;
+  }
   .hero-image {
-    object-position: 72% 50%;
+    object-position: 50% 72%;
   }
   .hero-shade {
-    background: linear-gradient(0deg, #0b1715ed 0%, #0b1715a6 35%, #0b17151a 75%);
+    background: linear-gradient(0deg, #10241c 0%, #10241c 20%, #10241cc9 33%, #10241c25 53%, transparent 70%);
   }
   .hero-content {
     width: auto;
@@ -940,7 +945,7 @@ textarea::placeholder {
 }
 .manifesto-image > img {
   object-fit: cover;
-  object-position: 50% 45%;
+  object-position: 50% 58%;
 }
 .manifesto-image:after {
   content: "";
@@ -1030,25 +1035,23 @@ textarea::placeholder {
   display: none;
 }
 .journal-frame {
-  flex: 0 0 43.5vw;
+  flex: 0 0 clamp(280px, 30vw, 460px);
   min-width: 0;
   scroll-snap-align: start;
 }
 .journal-image {
   position: relative;
-  height: 380px;
-  background: #d0c9bd;
+  aspect-ratio: 4 / 5;
+  background: #10241c;
   overflow: hidden;
 }
 .journal-image > img {
   object-fit: cover;
+  object-position: 50% 68%;
   transition: transform 0.8s cubic-bezier(0.2, 0.7, 0.3, 1);
 }
 .journal-frame:hover .journal-image > img {
   transform: scale(1.035);
-}
-.journal-people .journal-image > img {
-  object-position: center 10%;
 }
 .journal-image:after {
   content: "";
@@ -1407,7 +1410,7 @@ html:has(.player-entry) {
 }
 .auth-visual-photo img {
   object-fit: cover;
-  object-position: 50% 66%;
+  object-position: 50% 76%;
 }
 .auth-visual p {
   position: relative;
@@ -1556,7 +1559,7 @@ html:has(.player-entry) {
     mask-image: none;
   }
   .auth-visual-photo img {
-    object-position: 50% 60%;
+    object-position: 50% 78%;
   }
   .auth-visual-photo::after {
     content: "";
@@ -1652,9 +1655,6 @@ html:has(.player-entry) {
   }
   .courtside-journal {
     padding-left: 5%;
-  }
-  .journal-image {
-    height: 480px;
   }
   .manifesto-text {
     padding-left: 10%;
@@ -1760,9 +1760,6 @@ html:has(.player-entry) {
   .manifesto-image {
     min-height: 585px;
   }
-  .journal-image {
-    height: 315px;
-  }
   .club-footer-upper {
     grid-template-columns: 1.2fr 1fr 0.7fr;
   }
@@ -1854,10 +1851,7 @@ html:has(.player-entry) {
     font-size: 24px;
   }
   .journal-frame {
-    flex-basis: 58vw;
-  }
-  .journal-image {
-    height: 340px;
+    flex-basis: 49vw;
   }
   .journal-heading h2 {
     font-size: 33px;
@@ -2140,9 +2134,6 @@ html:has(.player-entry) {
   }
   .journal-frame {
     flex-basis: 83vw;
-  }
-  .journal-image {
-    height: 330px;
   }
   .journal-image > span {
     font-size: 12px;

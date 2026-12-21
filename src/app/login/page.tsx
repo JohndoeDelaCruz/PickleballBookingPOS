@@ -39,7 +39,7 @@ export default async function LoginPage({
       <div className="auth-visual">
         <div className="auth-visual-photo">
           <Image
-            src="/images/rally-detail.webp"
+            src="/images/casa-court-side.webp"
             alt=""
             fill
             sizes="(min-width: 850px) 50vw, 100vw"

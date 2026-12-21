@@ -19,7 +19,7 @@ export function activeCourts(courts: Court[] = defaultCourts) {
   return courts.filter((court) => court.active);
 }
 export function courtPhoto() {
-  return "/images/rally-courts-v2.webp";
+  return "/images/casa-court-overhead.webp";
 }
 export function courtName(courts: Court[] | undefined, id: number | null) {
   return courts?.find((court) => court.id === id)?.name ?? `Court ${id}`;

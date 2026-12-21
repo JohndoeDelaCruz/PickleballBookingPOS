@@ -23,9 +23,9 @@
   min-height: clamp(224px, 48vw, 288px);
   align-content: end;
   background-image: linear-gradient(180deg, #122b2466, #102a1fd6 65%, #102a1f),
-    url("/images/rally-courts-v2.webp");
+    url("/images/casa-court-evening.webp");
   background-size: cover;
-  background-position: center 42%;
+  background-position: center 72%;
 }
 
 .featured:hover { box-shadow: 0 5px 20px #173e2d27; }
