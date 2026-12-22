@@ -106,8 +106,8 @@ export default async function Home() {
         </div>
         <div className="manifesto-image" data-slide="right">
           <Image
-            src="/images/casa-court-building.webp"
-            alt="The pickleball net and green court in front of Casa Anastacia's illuminated resort building"
+            src="/images/casa-poolside.webp"
+            alt="Shaded outdoor seating beside Casa Anastacia's swimming pool"
             fill
             sizes="(max-width: 750px) 100vw, 47vw"
           />

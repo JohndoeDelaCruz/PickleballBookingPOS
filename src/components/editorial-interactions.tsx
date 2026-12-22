@@ -201,39 +201,53 @@ export function PlaySelector({
 
 const frames = [
   {
-    src: "/images/casa-court-pool.webp",
-    alt: "Evening view of the resort, pickleball court and swimming pool",
+    src: "/images/casa-poolside.webp",
+    alt: "Swimming pool and shaded outdoor table at Casa Anastacia",
     n: "01",
-    title: "Poolside and courtside.",
-    category: "THE GETAWAY",
+    title: "A day by the pool.",
+    category: "THE POOL",
+  },
+  {
+    src: "/images/casa-master-bedroom.webp",
+    alt: "Private bedroom with a large bed and windows overlooking the pool",
+    n: "02",
+    title: "Rest with a poolside view.",
+    category: "THE MASTER ROOM",
+  },
+  {
+    src: "/images/casa-recreation.webp",
+    alt: "Covered recreation area with a billiards table, bar, and group seating",
+    n: "03",
+    title: "Space to celebrate together.",
+    category: "THE RECREATION AREA",
   },
   {
     src: "/images/casa-court-evening.webp",
     alt: "Floodlit green pickleball court with white lines and tropical greenery",
-    n: "02",
+    n: "04",
     title: "Good games after sunset.",
-    category: "AFTER DARK",
+    category: "THE COURT",
   },
   {
-    src: "/images/casa-court-overhead.webp",
-    alt: "Overhead view of the green pickleball playing surface and net",
-    n: "03",
-    title: "Ready for your next game.",
-    category: "THE COURT",
+    src: "/images/casa-barkada-room.webp",
+    alt: "Group bedroom with bunk beds and space for an overnight stay",
+    n: "05",
+    title: "Stay over with the whole crew.",
+    category: "THE BARKADA ROOM",
+  },
+  {
+    src: "/images/casa-dining-kitchen.webp",
+    alt: "Indoor dining table beside the resort's fully furnished kitchen",
+    n: "06",
+    title: "Share a meal and a good story.",
+    category: "THE KITCHEN & DINING",
   },
   {
     src: "/images/casa-court-building.webp",
     alt: "The warmly illuminated resort building behind the pickleball court",
-    n: "04",
-    title: "A place to gather.",
+    n: "07",
+    title: "More time together.",
     category: "THE RESORT",
-  },
-  {
-    src: "/images/casa-court-side.webp",
-    alt: "Side view of the pickleball court next to the tiled swimming pool",
-    n: "05",
-    title: "Unwind between games.",
-    category: "THE POOLSIDE",
   },
 ];
 export function CourtsideJournal({ venueName }: { venueName: string }) {
@@ -375,7 +389,7 @@ export function CourtsideJournal({ venueName }: { venueName: string }) {
         }}
         tabIndex={0}
         role="group"
-        aria-label="Courtside photo gallery"
+        aria-label="Resort photo gallery"
       >
         {[0, 1, 2].flatMap((copy) => frames.map((frame) => (
           <article className="journal-frame" key={`${copy}-${frame.n}`}
