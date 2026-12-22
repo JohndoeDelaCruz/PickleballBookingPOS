@@ -39,7 +39,10 @@ test("resort stays exclusively reserve their dates and guest courts retain indep
     await db.query("insert into public.staff_members(user_id,role) values($1,'owner')", [staff]);
     const schedule = { weekly: [{id:"court",days:[1,2,3,4,5,6,7],start:7,end:18,kind:"court",rate:150,capacity:8},{id:"open",days:[1,2,3,4,5,6,7],start:18,end:22,kind:"open_play",rate:150,capacity:12}],overrides:[] };
     await db.query("update public.venue_settings set gcash_name='Casa',gcash_qr_url='https://example.test/qr.png',booking_enabled=true, equipment_rental_price=50,equipment_rental_hourly=true,schedule_config=$1", [JSON.stringify(schedule)]);
+    await db.exec("update public.membership_settings set details=null");
     await db.exec(await readFile("supabase/configure-casa-anastacia.sql", "utf8"));
+    const membershipPrices = await db.query<{ id: boolean; price: number }>("select id,(details->>'price_cents')::int price from public.membership_settings order by id");
+    assert.deepEqual(membershipPrices.rows,[{id:false,price:30000},{id:true,price:50000}]);
     assert.equal((await db.query<{ count:number }>("select count(*)::int as count from public.courts where active")).rows[0].count,1);
     assert.equal((await db.query<{ count:number }>("select count(*)::int as count from public.membership_settings where open_play_discount_enabled and open_play_discount_cents=3000 and open_play_member_floor_cents=12000")).rows[0].count,2);
     await db.exec("update public.resort_packages set max_guests=35");

@@ -52,7 +52,7 @@ set details=jsonb_build_object(
   'home_summary','Member open-play rate of ₱120 per eligible session.',
   'benefits','[]'::jsonb
 ), revision=revision+1, court_discount_enabled=false, court_discount_revision=court_discount_revision+1
-where not (details ? 'plan_name');
+where not coalesce(details ? 'plan_name',false);
 
 update public.membership_settings
 set open_play_discount_enabled=true, open_play_discount_cents=3000, open_play_member_floor_cents=12000,
