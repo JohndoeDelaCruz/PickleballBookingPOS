@@ -25,6 +25,8 @@ import {
   AlertTriangle,
 } from "lucide-react";
 import { WorkspaceSkeleton } from "./workspace-skeleton";
+import { TodayResort } from "./today-resort";
+import { DashboardLink } from "./dashboard-link";
 import { ConsoleFrame } from "./console-frame";
 import { demoData } from "@/lib/demo";
 import { applyDemoCommand } from "@/lib/demo-command";
@@ -35,7 +37,8 @@ import { defaultVenueName } from "@/lib/venue-brand";
 import { reservationsForDateHref, workspaceTab, workspaceTabLocation, workspaceTabs, type WorkspaceTab as Tab } from "@/lib/workspace";
 import { DashboardRetry } from "@/components/dashboard-retry";
 import { activeCourts, calendarCourts, courtName, defaultCourts } from "@/lib/courts";
-import { formatHour } from "@/lib/booking";
+import { formatDate, formatHour, isValidDate } from "@/lib/booking";
+import type { ResortDay } from "@/lib/resort";
 import {
   cartTotal,
   centavos,
@@ -96,6 +99,7 @@ export function ClubConsole({
   initialDate = dayKey(),
   initialTab = "overview",
   register = null,
+  resortDay,
   followToday = false,
   operator = "Demo operator",
   canAssign = false,
@@ -105,6 +109,7 @@ export function ClubConsole({
   initialDate?: string;
   initialTab?: Tab;
   register?: RegisterData | null;
+  resortDay?: ResortDay;
   followToday?: boolean;
   operator?: string;
   canAssign?: boolean;
@@ -193,6 +198,8 @@ export function ClubConsole({
     (b) => b.status === "awaiting_verification",
   );
   const overdue = data.paymentReviews?.filter((b) => b.overdue).length ?? 0;
+  const resortReserved = Boolean(resortDay?.stays?.length);
+  const resortPaymentCount = resortDay?.paymentsToReview ?? null;
   const reviewOnly = params.get("review") === "1";
   const dayOnly = tab === "bookings" && params.get("scope") === "day";
   const reviewingPayment = modal === "verify" || modal === "reject-payment";
@@ -221,10 +228,11 @@ export function ClubConsole({
     return () => clearInterval(interval);
   }, [tab, modal, reservationAction, isNavigating, data.ready, router, demo]);
   const setPendingCount = workspace?.setPendingCount;
+  const numberToReview = pending.length + (resortPaymentCount ?? 0);
   useEffect(() => {
-    setPendingCount?.(pending.length);
+    setPendingCount?.(numberToReview);
     return () => setPendingCount?.(0);
-  }, [pending.length, setPendingCount]);
+  }, [numberToReview, setPendingCount]);
   const todayBookings = data.bookings.filter((b) => b.booking_date === date);
   const courtBookings = todayBookings.filter((b) =>
     b.booking_type === "court" && b.status !== "cancelled" && b.status !== "expired",
@@ -622,7 +630,9 @@ export function ClubConsole({
               </div>
             </div>
           )}
-          <WorkspacePageHeading title={workspaceTabs.find((item) => item.id === tab)!.label} actions={<>
+          <WorkspacePageHeading title={workspaceTabs.find((item) => item.id === tab)!.label}
+            description={tab === "overview" ? formatDate(date, { weekday: "long", month: "long", day: "numeric", year: "numeric" }) : undefined}
+            actions={<>
               {["overview", "transactions", "reports", "bookings"].includes(
                 tab,
               ) && (
@@ -630,10 +640,12 @@ export function ClubConsole({
                   <CalendarDays size={16} />
                   <input
                     type="date"
-                    aria-label="Report date"
+                    aria-label={tab === "overview" ? "View date" : "Report date"}
                     value={date}
+                    min="2000-01-01"
+                    max="2100-12-31"
                     onChange={(e) => {
-                      if (!e.target.value) return;
+                      if (!e.target.validity.valid || !isValidDate(e.target.value)) return;
                       setDate(e.target.value);
                       const nextDate = e.target.value;
                       if (!demo) {
@@ -646,9 +658,11 @@ export function ClubConsole({
                 </label>
               )}
               {tab === "overview" && <>
-                <button className="console-button" type="button" onClick={() => go("bookings")}>
+                {demo ? <button className="console-button" type="button" onClick={() => go("bookings")}>
                   <CalendarDays size={16} aria-hidden="true" /> Reservations
-                </button>
+                </button> : <DashboardLink className="console-button" href={`/admin/resort?view=new&date=${date}`} prefetchOnIntent={false}>
+                  <CalendarDays size={16} aria-hidden="true" /> Add resort stay
+                </DashboardLink>}
                 <button
                   className="console-button primary"
                   type="button"
@@ -673,9 +687,9 @@ export function ClubConsole({
                   <Plus size={16} /> Sample booking
                 </button>
               ) : (
-                <Link className="console-button primary" href={`/admin?date=${date}`}>
-                  Court calendar <ArrowUpRight size={16} />
-                </Link>
+                <DashboardLink className="console-button primary" href={`/admin?date=${date}&new=1`} prefetchOnIntent={false}>
+                  <Plus size={16} aria-hidden="true" /> Add court booking
+                </DashboardLink>
               ))}
               {["reports", "transactions"].includes(tab) && (
                 <button className="console-button" onClick={exportCsv}>
@@ -689,6 +703,82 @@ export function ClubConsole({
           <div hidden={isNavigating}>
           {tab === "overview" && (
             <div className="overview-content">
+              <div className={demo ? "overview-operations" : "overview-operations today-operations"}>
+                <section className="console-panel">
+                  <div className="panel-heading"><h2>Needs attention</h2></div>
+                  <button type="button" className="attention-row" data-urgent={overdue > 0 || undefined} onClick={() => go("bookings", true)}>
+                    <span className="attention-icon peach"><QrCode size={17} aria-hidden="true" /></span>
+                    <span>
+                      <strong>{demo ? "Payments to verify" : "Pickleball GCash payments"}</strong>
+                      {overdue > 0 && <small className="review-overdue">{overdue} overdue</small>}
+                    </span>
+                    <b>{pending.length}</b>
+                    <ChevronRight size={15} aria-hidden="true" />
+                  </button>
+                  {!demo && canAssign && (
+                    <DashboardLink className="attention-row" href="/admin/resort?status=awaiting_verification" prefetchOnIntent={false}>
+                      <span className="attention-icon peach"><QrCode size={17} aria-hidden="true" /></span>
+                      <span>
+                        <strong>Resort GCash payments</strong>
+                        {resortPaymentCount === null && <small>Open the review queue</small>}
+                      </span>
+                      {resortPaymentCount !== null && <b>{resortPaymentCount}</b>}
+                      <ChevronRight size={15} aria-hidden="true" />
+                    </DashboardLink>
+                  )}
+                  <button type="button" className="attention-row" onClick={() => go("inventory")}>
+                    <span className="attention-icon lime"><Package size={17} aria-hidden="true" /></span>
+                    <span><strong>Low stock</strong></span>
+                    <b>{lowStock.length}</b>
+                    <ChevronRight size={15} aria-hidden="true" />
+                  </button>
+                </section>
+                {!demo && <TodayResort stays={resortDay?.stays ?? null} />}
+                <section className="console-panel today-courts">
+                  <div className="panel-heading">
+                    <h2>Court schedule</h2>
+                    <Link href={demo ? "/demo?tab=bookings" : `/admin?date=${date}`} className="overview-panel-link"
+                      onClick={demo ? (event) => { event.preventDefault(); go("bookings"); } : undefined}>
+                      Court calendar <ArrowUpRight size={15} aria-hidden="true" />
+                    </Link>
+                  </div>
+                  {resortReserved && <p className="today-court-closure">Reserved for resort guests. Public court bookings are closed for this date.</p>}
+                  <div className="court-timeline">
+                    {scheduledCourts.map(({ id, name }) => {
+                      const bookings = courtBookings.filter((b) => b.court_id === id);
+                      return <div className="timeline-row" key={id}>
+                        <div className="timeline-court"><strong>{name}</strong></div>
+                        <div className="timeline-blocks">
+                          {bookings.map((b) => (
+                            <Link key={b.id}
+                              className={b.status === "confirmed" ? "block-confirmed" : b.status === "blocked" ? "block-closed" : "block-pending"}
+                              href={demo ? "/demo?tab=bookings" : b.status === "blocked" ? `/admin?date=${date}` : reservationsForDateHref(date, b.reference)}
+                              onClick={demo ? (event) => { event.preventDefault(); go("bookings"); } : undefined}>
+                              <strong>{formatHour(b.start_hour)}–{formatHour(b.start_hour + b.duration)}</strong>
+                              <span>{b.customer_name} · {statusName(b.status)}</span>
+                            </Link>
+                          ))}
+                          {!bookings.length && <span className="timeline-empty">{resortReserved ? "No guest bookings" : "No bookings"}</span>}
+                        </div>
+                      </div>;
+                    })}
+                    {!resortReserved && data.openPlaySessions?.map(({ start, end, players, capacity }) => (
+                      <div className="timeline-row" key={`${start}:${end}`}>
+                        <div className="timeline-court">
+                          <strong>Open play</strong>
+                          <small>{formatHour(start)}–{formatHour(end)}</small>
+                        </div>
+                        <span className="overview-player-count">
+                          {capacity === null ? `${players} reserved` : `${players} / ${capacity} players`}
+                        </span>
+                      </div>
+                    ))}
+                    {!resortReserved && !data.openPlaySessions && data.ready && <p className="overview-schedule-note">Open-play schedule unavailable.</p>}
+                    {scheduledCourts.length === 0 && data.openPlaySessions?.length === 0 &&
+                      <p className="overview-schedule-note">No courts scheduled for this date.</p>}
+                  </div>
+                </section>
+              </div>
               <div className="metrics-grid overview-metrics">
                 <Metric
                   label="NET COLLECTIONS"
@@ -727,72 +817,6 @@ export function ClubConsole({
                 <RegisterControl data={register} shift={shift} operator={operator} ready={data.ready} />
                 <OnDutyControl key={initialDate} data={register} date={initialDate} manager={canAssign} followToday={followToday} />
               </div>}
-              <div className="overview-operations">
-                <section className="console-panel">
-                  <div className="panel-heading">
-                    <h2>Needs attention</h2>
-                    <span className="attention-count">{pending.length + lowStock.length}</span>
-                  </div>
-                  <button type="button" className="attention-row" data-urgent={overdue > 0 || undefined} onClick={() => go("bookings", true)}>
-                    <span className="attention-icon peach"><QrCode size={17} aria-hidden="true" /></span>
-                    <span>
-                      <strong>Payments to verify</strong>
-                      {overdue > 0 && <small className="review-overdue">{overdue} overdue</small>}
-                    </span>
-                    <b>{pending.length}</b>
-                    <ChevronRight size={15} aria-hidden="true" />
-                  </button>
-                  <button type="button" className="attention-row" onClick={() => go("inventory")}>
-                    <span className="attention-icon lime"><Package size={17} aria-hidden="true" /></span>
-                    <span><strong>Low stock</strong></span>
-                    <b>{lowStock.length}</b>
-                    <ChevronRight size={15} aria-hidden="true" />
-                  </button>
-                </section>
-                <section className="console-panel">
-                  <div className="panel-heading">
-                    <h2>Court schedule</h2>
-                    <Link href={demo ? "/demo?tab=bookings" : `/admin?date=${date}`} className="overview-panel-link"
-                      onClick={demo ? (event) => { event.preventDefault(); go("bookings"); } : undefined}>
-                      Court calendar <ArrowUpRight size={15} aria-hidden="true" />
-                    </Link>
-                  </div>
-                  <div className="court-timeline">
-                    {scheduledCourts.map(({ id, name }) => {
-                      const bookings = courtBookings.filter((b) => b.court_id === id);
-                      return <div className="timeline-row" key={id}>
-                        <div className="timeline-court"><strong>{name}</strong></div>
-                        <div className="timeline-blocks">
-                          {bookings.map((b) => (
-                            <Link key={b.id}
-                              className={b.status === "confirmed" ? "block-confirmed" : b.status === "blocked" ? "block-closed" : "block-pending"}
-                              href={demo ? "/demo?tab=bookings" : b.status === "blocked" ? `/admin?date=${date}` : reservationsForDateHref(date, b.reference)}
-                              onClick={demo ? (event) => { event.preventDefault(); go("bookings"); } : undefined}>
-                              <strong>{formatHour(b.start_hour)}–{formatHour(b.start_hour + b.duration)}</strong>
-                              <span>{b.customer_name} · {statusName(b.status)}</span>
-                            </Link>
-                          ))}
-                          {!bookings.length && <span className="timeline-empty">No bookings</span>}
-                        </div>
-                      </div>;
-                    })}
-                    {data.openPlaySessions?.map(({ start, end, players, capacity }) => (
-                      <div className="timeline-row" key={`${start}:${end}`}>
-                        <div className="timeline-court">
-                          <strong>Open play</strong>
-                          <small>{formatHour(start)}–{formatHour(end)}</small>
-                        </div>
-                        <span className="overview-player-count">
-                          {capacity === null ? `${players} reserved` : `${players} / ${capacity} players`}
-                        </span>
-                      </div>
-                    ))}
-                    {!data.openPlaySessions && data.ready && <p className="overview-schedule-note">Open-play schedule unavailable.</p>}
-                    {scheduledCourts.length === 0 && data.openPlaySessions?.length === 0 &&
-                      <p className="overview-schedule-note">No courts scheduled for this date.</p>}
-                  </div>
-                </section>
-              </div>
               <section className="console-panel">
                 <div className="panel-heading">
                   <h2>Recent transactions</h2>
@@ -1113,7 +1137,7 @@ export function ClubConsole({
                                 className="console-button small primary"
                                 onClick={() => open("verify", b)}
                               >
-                                Review payment
+                                Check GCash payment
                               </button>
                             ) : b.status === "confirmed" &&
                               Number(b.paid_amount) < Number(b.total_amount) ? (

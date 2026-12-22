@@ -62,6 +62,11 @@ export type ResortBooking = {
   hold_expires_at: string | null; payment_reference: string | null; customer_name: string; customer_phone: string; created_at: string;
 };
 
+export type ResortDay = {
+  stays: Pick<ResortBooking, "id" | "reference" | "customer_name" | "start_at" | "end_at" | "guest_count" | "status">[] | null;
+  paymentsToReview: number | null;
+};
+
 export function resortQuote(p: ResortPackage, guests: number, hours: number, gas: boolean) {
   const additionalGuests = Math.max(0, guests - p.included_guests);
   const guestCents = additionalGuests * p.extra_guest_cents;

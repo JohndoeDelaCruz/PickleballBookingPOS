@@ -1,6 +1,30 @@
 import { cache } from "react";
 import { createClient } from "./supabase/server";
-import type { ResortBooking, ResortPackage, ResortSettings } from "./resort";
+import { activeReservationStatusFilter, addDays } from "./booking";
+import type { ResortBooking, ResortDay, ResortPackage, ResortSettings } from "./resort";
+
+export async function getResortDay(date: string, canReviewPayments: boolean): Promise<ResortDay> {
+  try {
+    const db = await createClient();
+    const [schedule, queue] = await Promise.all([
+      db.from("resort_bookings")
+        .select("id,reference,customer_name,start_at,end_at,guest_count,status")
+        .lt("start_at", `${addDays(date, 1)}T00:00:00`)
+        .gt("end_at", `${date}T00:00:00`)
+        .or(activeReservationStatusFilter(new Date()))
+        .order("start_at"),
+      canReviewPayments
+        ? db.from("resort_bookings").select("id", { count: "exact", head: true }).eq("status", "awaiting_verification")
+        : null,
+    ]);
+    return {
+      stays: schedule.error ? null : schedule.data as ResortDay["stays"],
+      paymentsToReview: queue?.count ?? null,
+    };
+  } catch {
+    return { stays: null, paymentsToReview: null };
+  }
+}
 
 export async function isResortDayReserved(date: string) {
   try {

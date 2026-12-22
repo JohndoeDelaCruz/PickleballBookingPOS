@@ -1,55 +1,63 @@
 "use client";
 
-import { DashboardLink } from "./dashboard-link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import {
-  LayoutDashboard, ShoppingBasket, CalendarDays, Package, ReceiptText,
-  ChartNoAxesCombined, Settings2, ListOrdered, Wallet, ShieldCheck, IdCard, ShoppingBag,
-  type LucideIcon,
+  CalendarDays, ChartNoAxesCombined, LayoutDashboard, Settings2, ShoppingBasket, type LucideIcon,
 } from "lucide-react";
-import { workspaceTabs, type WorkspaceTab } from "@/lib/workspace";
-import { paddleStackPath } from "@/lib/paddle-stack";
-import { expensesPath } from "@/lib/expenses";
 import { accountRolesPath } from "@/lib/account-roles";
-import { membershipReviewPath } from "@/lib/membership-applications";
 import { pickupOrdersPath } from "@/lib/counter-orders";
+import { expensesPath } from "@/lib/expenses";
+import { membershipReviewPath } from "@/lib/membership-applications";
+import { paddleStackPath } from "@/lib/paddle-stack";
+import {
+  workspaceSection, workspaceTabs, workspaceView, type WorkspaceSection, type WorkspaceTab, type WorkspaceView,
+} from "@/lib/workspace";
+import { DashboardLink } from "./dashboard-link";
 
-const icons = {
-  overview: LayoutDashboard, pos: ShoppingBasket, bookings: CalendarDays,
-  inventory: Package, transactions: ReceiptText, reports: ChartNoAxesCombined,
+type Destination = {
+  label: string;
+  view: WorkspaceView;
+  href: string;
+  tab?: WorkspaceTab;
+  mode?: string;
+  requires?: "manager" | "access";
 };
-type PageItem = { href: string; label: string; icon: LucideIcon; requires?: "manager" | "access" };
-type NavigationGroup = { label: string; items: (PageItem | { tab: WorkspaceTab })[]; standalone?: boolean };
 
-const groups: NavigationGroup[] = [
-  { label: "Overview", standalone: true, items: [{ tab: "overview" }] },
-  { label: "Resort", items: [{ href: "/admin/resort", label: "Resort reservations", icon: CalendarDays }] },
-  { label: "Courts", items: [
-    { href: "/admin", label: "Court calendar", icon: CalendarDays },
-    { tab: "bookings" },
-    { href: paddleStackPath, label: "Paddle Stack", icon: ListOrdered },
+function consoleDestination(tab: WorkspaceTab, label: string): Destination {
+  return { label, view: tab, href: `/staff?tab=${tab}`, tab };
+}
+
+const sections: { id: WorkspaceSection; label: string; icon: LucideIcon; pages: Destination[] }[] = [
+  { id: "today", label: "Today", icon: LayoutDashboard, pages: [
+    consoleDestination("overview", "Today"),
   ] },
-  { label: "Front desk", items: [
-    { tab: "pos" },
-    { href: pickupOrdersPath, label: "Pickup orders", icon: ShoppingBag },
-    { tab: "inventory" },
-    { href: membershipReviewPath, label: "Memberships", icon: IdCard },
+  { id: "bookings", label: "Bookings", icon: CalendarDays, pages: [
+    { label: "Resort stays", view: "resort", href: "/admin/resort" },
+    consoleDestination("bookings", "Pickleball bookings"),
+    { label: "Court calendar", view: "calendar", href: "/admin" },
+    { label: "Paddle Stack", view: "paddle-stack", href: paddleStackPath },
   ] },
-  { label: "Finance", items: [
-    { tab: "transactions" },
-    { href: expensesPath, label: "Expenses", icon: Wallet },
-    { tab: "reports" },
-    { href: "/admin/finance", label: "Booking finance", icon: ChartNoAxesCombined, requires: "manager" },
+  { id: "counter", label: "Counter", icon: ShoppingBasket, pages: [
+    consoleDestination("pos", "Point of sale"),
+    { label: "Pickup orders", view: "pickup-orders", href: pickupOrdersPath },
+    consoleDestination("inventory", "Inventory"),
+    { label: "Memberships", view: "memberships", href: membershipReviewPath },
   ] },
-  { label: "Administration", items: [
-    { href: "/admin/settings", label: "Venue settings", icon: Settings2, requires: "manager" },
-    { href: accountRolesPath, label: "Access", icon: ShieldCheck, requires: "access" },
+  { id: "reports", label: "Reports", icon: ChartNoAxesCombined, pages: [
+    consoleDestination("reports", "Collections"),
+    consoleDestination("transactions", "Transactions"),
+    { label: "Expenses", view: "expenses", href: expensesPath },
+    { label: "Booking finance", view: "finance", href: "/admin/finance", requires: "manager" },
+  ] },
+  { id: "settings", label: "Settings", icon: Settings2, pages: [
+    { label: "Venue settings", view: "settings", href: "/admin/settings", requires: "manager" },
+    { label: "Resort packages", view: "resort", href: "/admin/resort?view=settings", mode: "settings", requires: "access" },
+    { label: "Staff access", view: "access", href: accountRolesPath, requires: "access" },
+    { label: "My account", view: "account", href: "/account" },
   ] },
 ];
 
-export function WorkspaceNavigation({
-  activeTab, onSelect, onNavigate, manager = true, canManageAccess = false, pendingCount = 0, demo = false,
-}: {
+type NavigationProps = {
   activeTab?: WorkspaceTab;
   onSelect?: (tab: WorkspaceTab) => void;
   onNavigate: () => void;
@@ -57,49 +65,74 @@ export function WorkspaceNavigation({
   canManageAccess?: boolean;
   demo?: boolean;
   pendingCount?: number;
-}) {
-  const path = usePathname();
-  return (
-    <>
-      {groups.map(({ label, items, standalone }) => {
-        const visibleItems = items.filter((item) =>
-          "tab" in item || (!demo && (!item.requires || (item.requires === "manager" ? manager : canManageAccess))));
-        if (!visibleItems.length) return null;
+  contextual?: boolean;
+};
 
-        return <div className="management-nav-group" key={label}>
-          {!standalone && <span className="management-nav-heading">{label}</span>}
-          <nav aria-label={label}>
-            {visibleItems.map((item) => {
-              const tab = "tab" in item ? item.tab : undefined;
-              const { href, label, icon: Icon } = "tab" in item ? {
-                href: `/staff?tab=${item.tab}`,
-                label: workspaceTabs.find(({ id }) => id === item.tab)!.label,
-                icon: icons[item.tab],
-              } : item;
-              const selected = tab ? activeTab === tab : path === href;
-              const props = {
-                className: selected ? "selected" : "",
-                "aria-current": selected ? "page" as const : undefined,
-                "aria-label": label,
-                title: label,
-              };
-              const content = <>
-                <Icon size={19} aria-hidden="true" />
-                <span className="management-label">{label}</span>
-                {tab === "bookings" && pendingCount > 0 && <span className="nav-count">{pendingCount}</span>}
-              </>;
-              return tab && onSelect ? (
-                <button key={href} type="button" {...props} onClick={() => onSelect(tab)}>{content}</button>
-              ) : (
-                <DashboardLink key={href} href={href} {...props} onNavigate={onNavigate}
-                  eager={href === "/admin/settings"}
-                  prefetchOnIntent={href === "/admin/settings" || href === accountRolesPath}
-                >{content}</DashboardLink>
-              );
-            })}
-          </nav>
-        </div>;
+export function WorkspaceNavigation({
+  activeTab, onSelect, onNavigate, manager = true, canManageAccess = false, pendingCount = 0,
+  demo = false, contextual = false,
+}: NavigationProps) {
+  const pathname = usePathname();
+  const params = useSearchParams();
+  const view = demo ? activeTab ?? "overview" : workspaceView(pathname, params.get("tab"));
+  const mode = view === "resort" && params.get("view") === "settings" && !canManageAccess ? null : params.get("view");
+  const currentSection = workspaceSection(view, mode);
+  const date = params.get("date");
+
+  const visible = (page: Destination) =>
+    page.requires === "manager" ? manager : page.requires === "access" ? canManageAccess : true;
+
+  function pageLink(page: Destination, Icon?: LucideIcon, sectionLabel?: string, sectionSelected = false, count = 0) {
+    const name = sectionLabel ?? page.label;
+    const isCurrent = page.view === view && (view !== "resort" || (page.mode === "settings") === (mode === "settings"));
+    const selected = isCurrent || sectionSelected;
+    const props = {
+      className: selected ? "selected" : undefined,
+      "aria-current": isCurrent ? "page" as const : sectionSelected ? "true" as const : undefined,
+      "aria-label": count > 0 ? `${name}, ${count} payments to review` : name,
+      title: name,
+    };
+    const content = <>
+      {Icon && <Icon size={19} aria-hidden="true" />}
+      <span className={contextual ? undefined : "management-label"}>{name}</span>
+      {count > 0 && <span className="nav-count" aria-hidden="true">{count}</span>}
+    </>;
+    if (page.tab && onSelect) {
+      const tab = page.tab;
+      return <button key={page.href} type="button" {...props} onClick={() => onSelect(tab)}>{content}</button>;
+    }
+    const href = date && (page.tab || page.view === "calendar")
+      ? `${page.href}${page.tab ? "&" : "?"}${new URLSearchParams({ date })}`
+      : page.href;
+    return (
+      <DashboardLink key={page.href} href={href} {...props} onNavigate={onNavigate}
+        eager={page.view === "settings" && !contextual}
+        prefetchOnIntent={page.view === "settings" || page.view === "access" || page.view === "account"}>
+        {content}
+      </DashboardLink>
+    );
+  }
+
+  if (demo) {
+    return <nav aria-label="Demo workspace">
+      {workspaceTabs.map(({ id, label }) => {
+        const section = sections.find(({ id: sectionId }) => sectionId === workspaceSection(id, null))!;
+        return pageLink(consoleDestination(id, label), section.icon);
       })}
-    </>
-  );
+    </nav>;
+  }
+
+  if (contextual) {
+    const section = sections.find(({ id }) => id === currentSection)!;
+    const pages = section.pages.filter(visible);
+    if (pages.length < 2) return null;
+    return <nav className="workspace-section-nav" aria-label={`${section.label} pages`}>
+      {pages.map((page) => pageLink(page))}
+    </nav>;
+  }
+
+  return <nav className="management-primary-nav" aria-label="Manage venue">
+    {sections.map(({ id, label, icon, pages }) =>
+      pageLink(pages.find(visible)!, icon, label, currentSection === id, id === "bookings" ? pendingCount : 0))}
+  </nav>;
 }

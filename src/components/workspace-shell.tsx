@@ -37,6 +37,9 @@ export function WorkspaceShell({ children, venueName, role, roleLoading = false,
       </ManagementSidebar>
       <div className="club-main">
         <WorkspaceMenuButton menuOpen={mobile} onMenuOpen={() => setMobile(true)} />
+        <WorkspaceNavigation contextual manager={!roleLoading && role !== "cashier"}
+          canManageAccess={role === "owner" || role === "manager"}
+          onNavigate={() => setMobile(false)} onSelect={consolePage ? selectTab : undefined} />
         <div className={consolePage ? "workspace-console-page" : "console-content workspace-content"}>{children}</div>
       </div>
     </main>

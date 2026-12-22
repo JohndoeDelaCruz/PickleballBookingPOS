@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
+import Form from "next/form";
 import Link from "next/link";
-import { Plus } from "lucide-react";
+import { Plus, Search } from "lucide-react";
 import { Suspense } from "react";
 import { getSession } from "@/lib/data";
+import { isValidDate } from "@/lib/booking";
 import { getResortPackages, getResortSettings } from "@/lib/resort-data";
 import { createClient } from "@/lib/supabase/server";
 import { ResortReservation } from "@/components/resort-reservation";
@@ -10,59 +12,120 @@ import { ResortAdminBooking, ResortPackageEditor, ResortSettingsEditor } from "@
 import { WorkspacePageHeading } from "@/components/workspace-page-heading";
 import { DashboardLink } from "@/components/dashboard-link";
 import { WorkspaceSkeleton } from "@/components/workspace-skeleton";
-import { resortStatusLabels, type ResortBooking } from "@/lib/resort";
+import { resortStatusLabels, type ResortBooking, type ResortStatus } from "@/lib/resort";
 import styles from "@/components/resort.module.css";
 
 export const metadata: Metadata = { title: "Resort management" };
-export default async function AdminResortPage({ searchParams }: { searchParams: Promise<{ view?: string; status?: string }> }) {
+
+const statuses = ["awaiting_verification", "confirmed", "awaiting_payment", "cancelled", "no_show", "expired"] as const;
+const listPath = "/admin/resort";
+
+function listHref(status?: ResortStatus, search?: string) {
+  const query = new URLSearchParams();
+  if (status) query.set("status", status);
+  if (search) query.set("q", search);
+  return query.size > 0 ? `${listPath}?${query}` : listPath;
+}
+
+export default async function AdminResortPage({ searchParams }: {
+  searchParams: Promise<{ view?: string; status?: string; q?: string; date?: string }>;
+}) {
   const [{ staff, role }, params] = await Promise.all([getSession(), searchParams]);
   if (!staff) return null;
   const manager = role === "owner" || role === "manager";
   const settingsView = params.view === "settings" && manager;
   const newView = params.view === "new";
+  const status = statuses.find((value) => value === params.status);
+  const search = typeof params.q === "string" ? params.q.trim().slice(0, 100) : "";
+  const date = isValidDate(params.date) ? params.date : undefined;
   return <div className={styles.stack}>
-    <WorkspacePageHeading title={newView ? "New resort reservation" : "Resort reservations"} actions={<>
-      <Link className="console-button secondary" href="/resort">View booking page</Link>
-      {!newView && <DashboardLink className="console-button primary" href="/admin/resort?view=new" prefetchOnIntent={false}>
-        <Plus size={16} aria-hidden="true" /> New reservation
-      </DashboardLink>}
-    </>} />
-    <nav className="workspace-filter-bar" aria-label="Resort management">
-      <DashboardLink href="/admin/resort" aria-current={!settingsView && !newView ? "page" : undefined} prefetchOnIntent={false}>Reservations</DashboardLink>
-      {manager && <DashboardLink href="/admin/resort?view=settings" aria-current={settingsView ? "page" : undefined}>Packages &amp; settings</DashboardLink>}
-    </nav>
-    <Suspense key={`${settingsView}:${newView}:${params.status ?? ""}`} fallback={<WorkspaceSkeleton view="resort" heading={false} />}>
-      <ResortContent manager={manager} settingsView={settingsView} newView={newView} status={params.status} />
+    <WorkspacePageHeading title={settingsView ? "Resort packages" : newView ? "New resort stay" : "Resort stays"} actions={
+      settingsView ? undefined : newView
+        ? <DashboardLink href={listPath} className="console-button" prefetchOnIntent={false}>All stays</DashboardLink>
+        : <>
+          <Link className="console-button secondary" href="/resort">View booking page</Link>
+          <DashboardLink className="console-button primary" href={`${listPath}?view=new`} prefetchOnIntent={false}>
+            <Plus size={16} aria-hidden="true" /> Add resort stay
+          </DashboardLink>
+        </>
+    } />
+    <Suspense key={settingsView ? "settings" : newView ? "new" : `${status ?? ""}:${search}`}
+      fallback={<WorkspaceSkeleton view="resort" heading={false} />}>
+      {settingsView ? <ResortSettings /> : newView ? <NewResortStay date={date} />
+        : <ResortBookings manager={manager} status={status} search={search} />}
     </Suspense>
   </div>;
 }
 
-async function readReservations(status?: string) {
-  const db = await createClient();
-  await db.rpc("expire_unpaid_holds");
-  let query = db.from("resort_bookings").select("*").order("start_at", { ascending: false }).limit(100);
-  if (["awaiting_payment", "awaiting_verification", "confirmed", "cancelled", "expired", "no_show"].includes(status ?? "")) query = query.eq("status", status);
-  return query;
+async function ResortSettings() {
+  const [settings, packages] = await Promise.all([getResortSettings(), getResortPackages(true)]);
+  if (!settings || !packages) return <div className="notice" role="status">Resort packages couldn’t load. Try refreshing the page.</div>;
+  return <div className={styles.stack}>
+    <ResortSettingsEditor key={settings.revision} settings={settings} />
+    <div className={styles.adminPackages}>
+      {packages.map((pkg) => <ResortPackageEditor key={`${pkg.id}-${pkg.revision}`} pkg={pkg} />)}
+      <ResortPackageEditor />
+    </div>
+  </div>;
 }
 
-async function ResortContent({ manager, settingsView, newView, status }: {
-  manager: boolean; settingsView: boolean; newView: boolean; status?: string;
-}) {
-  const [settings, packages, { data, error }] = await Promise.all([
-    getResortSettings(), getResortPackages(manager), settingsView || newView ? { data: [], error: null } : readReservations(status),
+async function NewResortStay({ date }: { date?: string }) {
+  const packages = await getResortPackages();
+  if (!packages) return <div className="notice" role="status">Resort packages couldn’t load. Try refreshing the page.</div>;
+  return <ResortReservation packages={packages} enabled signedIn userName="" initial={{ date }} staff />;
+}
+
+const pageSize = 100;
+
+async function readReservations(status: ResortStatus | undefined, search: string): Promise<ResortBooking[] | null> {
+  const db = await createClient();
+  await db.rpc("expire_unpaid_holds");
+  function latest() {
+    const query = db.from("resort_bookings").select("*").order("start_at", { ascending: false }).order("id").limit(pageSize);
+    return status ? query.eq("status", status) : query;
+  }
+  if (!search) {
+    const { data, error } = await latest();
+    return error ? null : data as ResortBooking[];
+  }
+
+  const pattern = search.replace(/[.*+?^$(){}|[\]\\]/g, "\\$&");
+  const [byName, byReference] = await Promise.all([
+    latest().regexIMatch("customer_name", pattern),
+    latest().regexIMatch("reference", pattern),
   ]);
-  return settings === null || packages === null ? <div className="notice">Resort management is unavailable. Apply the resort reservations migration first.</div> : settingsView ? <div className={styles.stack}>
-      <ResortSettingsEditor key={settings.revision} settings={settings} />
-      <div className={styles.adminPackages}>{packages.map(p => <ResortPackageEditor key={`${p.id}-${p.revision}`} pkg={p} />)}<ResortPackageEditor /></div>
-    </div> : newView ? <ResortReservation packages={packages.filter(p => p.active)} enabled signedIn userName="" initial={{}} staff /> : <>
-      <nav className="workspace-badge-filters" aria-label="Filter reservations">
-        {(["all", "awaiting_verification", "confirmed", "awaiting_payment", "cancelled", "no_show", "expired"] as const).map(filter => (
-          <DashboardLink href={filter === "all" ? "/admin/resort" : `/admin/resort?status=${filter}`} key={filter}
-            prefetchOnIntent={false} aria-current={(status ?? "all") === filter ? "page" : undefined}>
-            {filter === "all" ? "All" : resortStatusLabels[filter]}
-          </DashboardLink>
-        ))}
-      </nav>
-      {error ? <p>Couldn’t load resort reservations.</p> : <div className={styles.list}>{(data as ResortBooking[]).map(r => <ResortAdminBooking key={`${r.id}-${r.status}-${r.paid_cents}`} booking={r} manager={manager} />)}{!data?.length && <div className={styles.card}>No resort reservations in this view.</div>}</div>}
-    </>;
+  if (byName.error || byReference.error) return null;
+  const unique = new Map<string, ResortBooking>();
+  for (const row of [...byName.data, ...byReference.data] as ResortBooking[]) unique.set(row.id, row);
+  return [...unique.values()]
+    .sort((a, b) => b.start_at.localeCompare(a.start_at) || a.id.localeCompare(b.id))
+    .slice(0, pageSize);
+}
+
+async function ResortBookings({ manager, status, search }: { manager: boolean; status?: ResortStatus; search: string }) {
+  const reservations = await readReservations(status, search);
+  return <>
+    <Form action={listPath} prefetch={false} className={styles.reservationSearch} role="search" aria-label="Search resort stays">
+      {status && <input type="hidden" name="status" value={status} />}
+      <label className="inline-search">
+        <Search size={17} aria-hidden="true" />
+        <input type="search" name="q" aria-label="Guest name or booking reference" maxLength={100}
+          placeholder="Guest name or booking reference" defaultValue={search} />
+      </label>
+      <button className="console-button" type="submit">Search</button>
+      {search && <DashboardLink className="console-button" href={listHref(status)} prefetchOnIntent={false}>Clear search</DashboardLink>}
+    </Form>
+    <nav className="workspace-badge-filters" aria-label="Filter resort stays">
+      {[undefined, ...statuses].map((filter) => (
+        <DashboardLink href={listHref(filter, search)} key={filter ?? "all"} prefetchOnIntent={false}
+          aria-current={status === filter ? "page" : undefined}>
+          {filter === "awaiting_verification" ? "GCash review" : filter ? resortStatusLabels[filter] : "All"}
+        </DashboardLink>
+      ))}
+    </nav>
+    {!reservations ? <div className="notice" role="status">Resort stays couldn’t load. Try refreshing the page.</div>
+      : reservations.length ? <div className={styles.list}>{reservations.map((booking) => (
+        <ResortAdminBooking key={`${booking.id}-${booking.status}-${booking.paid_cents}`} booking={booking} manager={manager} />
+      ))}</div> : <div className={styles.card}>{search ? "No stays match your search." : "No resort stays in this view."}</div>}
+  </>;
 }

@@ -3,7 +3,7 @@ import type { WorkspaceView } from "@/lib/workspace";
 import styles from "./workspace-skeleton.module.css";
 
 const labels: Record<WorkspaceView, string> = {
-  overview: "venue overview", pos: "point of sale", bookings: "reservations",
+  overview: "today’s schedule", pos: "point of sale", bookings: "pickleball bookings",
   inventory: "inventory", transactions: "transactions", reports: "sales reports",
   expenses: "expenses",
   access: "account access",
@@ -50,15 +50,16 @@ function Fields({ count = 4 }: { count?: number }) {
 }
 function Overview({ courtCount = 2 }: { courtCount?: number }) {
   return <div className={`overview-content ${styles.overview}`}>
+    <div className="overview-operations today-operations">
+      <Panel><Block className={styles.line} /><Block className={styles.line} /><Block className={styles.line} /></Panel>
+      <Panel><Block className={styles.line} /><Block className={styles.line} /></Panel>
+      <div className="today-courts"><Panel>{Array.from({ length: Math.min(4, courtCount) }, (_, index) => <div className={styles.timeline} key={index}><Block className={styles.label} /><Block className={styles.session} /></div>)}</Panel></div>
+    </div>
     <Stats overview />
     <div className="console-panel overview-register">
       {["register", "staff"].map((key) => <div className={styles.registerRow} key={key}>
         <Block className={styles.square} /><Block className={styles.label} /><Block className={styles.registerAction} />
       </div>)}
-    </div>
-    <div className="overview-operations">
-      <Panel><Block className={styles.line} /><Block className={styles.line} /></Panel>
-      <Panel>{Array.from({ length: Math.min(4, courtCount) }, (_, index) => <div className={styles.timeline} key={index}><Block className={styles.label} /><Block className={styles.session} /></div>)}</Panel>
     </div>
     <Table rows={3} />
   </div>;

@@ -6,6 +6,9 @@ import Link from "next/link";
 import { saveResortPackage, saveResortSettings, staffResortAction } from "@/app/resort/actions";
 import { money } from "@/lib/booking";
 import { resortPackageTime, resortStatusLabels, resortStayTime, type ResortBooking, type ResortPackage, type ResortSettings } from "@/lib/resort";
+import { Modal } from "./modal";
+import { useToast } from "./toast";
+import { useAnimatedModal } from "./use-animated-modal";
 import styles from "./resort.module.css";
 
 const dayLabels = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
@@ -72,13 +75,54 @@ export function ResortSettingsEditor({ settings }: { settings: ResortSettings })
   </FormCard>;
 }
 
+const bookingActions = {
+  verify: { title: "Check GCash payment", submit: "Confirm payment", destructive: false, feedback: "Payment confirmed." },
+  reject: { title: "Reject GCash payment?", submit: "Reject payment", destructive: true, feedback: "Payment rejected and stay released." },
+  cancel: { title: "Cancel this resort stay?", submit: "Cancel stay", destructive: true, feedback: "Stay cancelled." },
+  no_show: { title: "Mark this guest as a no-show?", submit: "Mark no-show", destructive: true, feedback: "Marked as no-show." },
+  balance: { title: "Record the balance payment", submit: "Record payment", destructive: false, feedback: "Balance payment recorded." },
+} as const;
+
+type ResortBookingAction = keyof typeof bookingActions;
+
 export function ResortAdminBooking({ booking: r, manager }: { booking: ResortBooking; manager: boolean }) {
-  const router = useRouter(); const [pending, start] = useTransition(); const [error, setError] = useState("");
+  const router = useRouter();
+  const showToast = useToast();
+  const [pending, start] = useTransition();
+  const [error, setError] = useState("");
   const [method, setMethod] = useState("cash");
-  const run = (action: string, reference = "") => {
-    if (["cancel", "no_show", "reject", "verify", "balance"].includes(action) && !window.confirm(action === "verify" ? "Verify that the payment was received?" : action === "balance" ? "Confirm the balance was collected?" : `${action === "no_show" ? "Mark as no-show" : action === "reject" ? "Reject payment and release" : "Cancel"} this reservation?`)) return;
-    setError(""); start(async () => { const result = await staffResortAction(r.id, action, method, reference); if (result.error) setError(result.error); else router.refresh(); });
-  };
+  const [confirmation, setConfirmation, closing] = useAnimatedModal<{ action: ResortBookingAction; reference: string }>();
+
+  function confirm(action: ResortBookingAction, reference = "") {
+    setError("");
+    setConfirmation({ action, reference });
+  }
+
+  function submitAction(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!confirmation || pending) return;
+    const { action, reference } = confirmation;
+    setError("");
+    start(async () => {
+      try {
+        const result = await staffResortAction(r.id, action, method, reference);
+        if (result.error) {
+          setError(result.error);
+          return;
+        }
+        showToast(bookingActions[action].feedback);
+        setConfirmation(null);
+        router.refresh();
+      } catch {
+        setError("Couldn’t save this change. Refresh the stay before trying again.");
+      }
+    });
+  }
+
+  const action = confirmation?.action;
+  const prompt = action && bookingActions[action];
+  const paymentReference = action === "balance" ? confirmation?.reference : r.payment_reference;
+  const checkPayment = action === "verify" || action === "balance" || action === "reject";
   return <article className={`${styles.booking} ${styles.adminBooking}`}>
     <header className={styles.adminBookingHeader}>
       <div>
@@ -93,18 +137,46 @@ export function ResortAdminBooking({ booking: r, manager }: { booking: ResortBoo
       <div><dt>Paid</dt><dd>{money(r.paid_cents / 100)}</dd></div>
       <div><dt>Balance</dt><dd>{money((r.total_cents-r.paid_cents)/100)}</dd></div>
     </dl>
-    {r.payment_reference && r.status === "awaiting_verification" && <p className={styles.paymentReview}>GCash reference {r.payment_reference} · Verify {money(r.initial_payment_cents/100)}</p>}
+    {r.payment_reference && r.status === "awaiting_verification" && <p className={styles.paymentReview}>GCash reference {r.payment_reference} · {money(r.initial_payment_cents / 100)} to verify</p>}
     <div className={styles.bookingActions}>
       <Link href={`/resort/reservations/${r.id}`} className="button button-small button-outline">Details{r.status === "confirmed" ? " & guest court" : ""}</Link>
-      {manager && r.status === "awaiting_verification" && <><button type="button" className="button button-small button-lime" disabled={pending} onClick={() => run("verify")}>Confirm payment</button><button type="button" className="button button-small destructive" disabled={pending} onClick={() => run("reject")}>Reject payment</button></>}
-      {manager && ["awaiting_payment","awaiting_verification","confirmed"].includes(r.status) && <button type="button" className="button button-small destructive" disabled={pending} onClick={() => run("cancel")}>Cancel</button>}
-      {manager && r.status === "confirmed" && new Date(`${r.start_at}+08:00`).getTime() <= Date.now() && <button type="button" className="button button-small destructive" disabled={pending} onClick={() => run("no_show")}>Mark no-show</button>}
+      {manager && r.status === "awaiting_verification" && <>
+        <button type="button" className="button button-small button-lime" disabled={pending} onClick={() => confirm("verify")}>Check GCash payment</button>
+        <button type="button" className="button button-small destructive" disabled={pending} onClick={() => confirm("reject")}>Reject payment</button>
+      </>}
+      {manager && ["awaiting_payment", "awaiting_verification", "confirmed"].includes(r.status) && <button type="button" className="button button-small destructive" disabled={pending} onClick={() => confirm("cancel")}>Cancel stay</button>}
+      {manager && r.status === "confirmed" && new Date(`${r.start_at}+08:00`).getTime() <= Date.now() && <button type="button" className="button button-small destructive" disabled={pending} onClick={() => confirm("no_show")}>Mark no-show</button>}
     </div>
-    {r.status === "confirmed" && r.paid_cents < r.total_cents && <form className={`${styles.fields} ${styles.balanceForm}`} onSubmit={event => { event.preventDefault(); run("balance", String(new FormData(event.currentTarget).get("reference") ?? "")); }}>
+    {r.status === "confirmed" && r.paid_cents < r.total_cents && <form className={`${styles.fields} ${styles.balanceForm}`} onSubmit={event => { event.preventDefault(); confirm("balance", String(new FormData(event.currentTarget).get("reference") ?? "").trim()); }}>
       <label className={styles.field}>Balance payment method<select value={method} onChange={e => setMethod(e.target.value)}><option value="cash">Cash</option><option value="gcash">GCash</option></select></label>
       {method === "gcash" && <label className={styles.field}>GCash reference<input name="reference" required minLength={6} maxLength={40} /></label>}
       <div className={styles.full}><button className="button button-small button-lime" disabled={pending}>Record balance payment</button></div>
     </form>}
-    {error && <p className={styles.error} role="alert">{error}</p>}
+    {prompt && <Modal title={prompt.title} closing={closing} onClose={() => { if (!pending) setConfirmation(null); }}>
+      <form className={styles.confirmation} onSubmit={submitAction}>
+        <p><strong>{r.customer_name}</strong> · {r.reference}</p>
+        {checkPayment ? <>
+          <p>
+            <strong>{money((action === "balance" ? r.total_cents - r.paid_cents : r.initial_payment_cents) / 100)}</strong>
+            {paymentReference ? ` · GCash reference ${paymentReference}`
+              : action === "balance" && method === "cash" ? " · Cash" : " · GCash reference unavailable"}
+          </p>
+          {action === "reject" && <p>Rejecting the payment releases this stay.</p>}
+          <label className="checkbox-label">
+            <input required type="checkbox" />
+            {action === "reject" ? "I checked GCash and found no matching payment."
+              : action === "balance" && method === "cash" ? "I received the cash payment."
+                : "I matched the amount and reference in the venue’s GCash account."}
+          </label>
+        </> : <p>This releases the dates for new bookings. Any payments already recorded stay on the transaction.</p>}
+        {error && <p className={styles.error} role="alert">{error}</p>}
+        <div className={styles.actions}>
+          <button type="submit" className={`button button-small ${prompt.destructive ? "destructive primary" : "button-lime"}`} disabled={pending}>
+            {pending ? "Saving…" : prompt.submit}
+          </button>
+          <button type="button" className="button button-small button-outline" disabled={pending} onClick={() => setConfirmation(null)}>Go back</button>
+        </div>
+      </form>
+    </Modal>}
   </article>;
 }
