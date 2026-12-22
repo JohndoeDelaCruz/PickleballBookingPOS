@@ -55,7 +55,7 @@ export function OverviewMetricValue({ value, currency, animate, trend }: {
       <span className="sr-only">{formatted}</span>
       <span aria-hidden="true" ref={number}>{formatted}</span>
     </span>
-    {trend && trend.values.length > 1 && <Sparkline values={trend.values} label={trend.label} />}
+    {trend && trend.values.some(value => value !== trend.values[0]) && <Sparkline values={trend.values} label={trend.label} />}
   </strong>;
 }
 

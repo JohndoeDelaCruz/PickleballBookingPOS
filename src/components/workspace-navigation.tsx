@@ -2,7 +2,7 @@
 
 import { usePathname, useSearchParams } from "next/navigation";
 import {
-  CalendarDays, ChartNoAxesCombined, LayoutDashboard, Settings2, ShoppingBasket, type LucideIcon,
+  CalendarDays, ChartNoAxesCombined, Sun, Settings2, ShoppingBasket, type LucideIcon,
 } from "lucide-react";
 import { accountRolesPath } from "@/lib/account-roles";
 import { pickupOrdersPath } from "@/lib/counter-orders";
@@ -28,7 +28,7 @@ function consoleDestination(tab: WorkspaceTab, label: string): Destination {
 }
 
 const sections: { id: WorkspaceSection; label: string; icon: LucideIcon; pages: Destination[] }[] = [
-  { id: "today", label: "Today", icon: LayoutDashboard, pages: [
+  { id: "today", label: "Today", icon: Sun, pages: [
     consoleDestination("overview", "Today"),
   ] },
   { id: "bookings", label: "Bookings", icon: CalendarDays, pages: [
@@ -97,11 +97,12 @@ export function WorkspaceNavigation({
       <span className={contextual ? undefined : "management-label"}>{name}</span>
       {count > 0 && <span className="nav-count" aria-hidden="true">{count}</span>}
     </>;
-    if (page.tab && onSelect) {
+    const resetDay = !demo && page.tab === "overview" && Boolean(date);
+    if (page.tab && onSelect && !resetDay) {
       const tab = page.tab;
       return <button key={page.href} type="button" {...props} onClick={() => onSelect(tab)}>{content}</button>;
     }
-    const href = date && (page.tab || page.view === "calendar")
+    const href = date && !resetDay && (page.tab || page.view === "calendar")
       ? `${page.href}${page.tab ? "&" : "?"}${new URLSearchParams({ date })}`
       : page.href;
     return (

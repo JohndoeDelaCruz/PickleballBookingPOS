@@ -16,6 +16,7 @@ import { StaffCancelBookingModal } from "./staff-cancel-booking-modal";
 import { TablePagination, useTablePage } from "./table-pagination";
 import { useAnimatedModal } from "./use-animated-modal";
 import { WorkspacePageHeading } from "./workspace-page-heading";
+import { WorkspaceWeek } from "./workspace-week";
 import { useToast } from "./toast";
 import styles from "./admin-calendar.module.css";
 
@@ -89,7 +90,8 @@ export function AdminCalendar({ bookings, date, venue, manager, register, operat
       </div>
       {register && <RegisterControl compact data={register} shift={register.active?.own_shift ?? undefined} operator={operator} ready />}
     </div>
-    {resortReserved && <p className="notice">Private resort reserved. Public court play is closed; guest court reservations can be managed from the resort booking.</p>}
+    <WorkspaceWeek date={date} min={earliestDate} max={latestDate} onChange={day => router.push(`/admin?date=${day}`, { scroll: false })} />
+    {resortReserved && <p className="private-day">Reserved for resort guests all day. Manage court time from the resort stay.</p>}
     {schedule.override && <p className={styles.override}>
       {schedule.override.name} · through {formatDate(schedule.override.end_date)}.
       {" "}Regular hours resume {formatDate(addDays(schedule.override.end_date, 1))}.

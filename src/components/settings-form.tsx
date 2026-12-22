@@ -237,6 +237,10 @@ export function SettingsForm({ initial, courtsReady = false, membership }: {
         </span>}
       </div>}
       <div className="settings-page-layout">
+      <select className="settings-section-picker" aria-label="Venue settings section" value={section}
+        onChange={(event) => selectSection(event.target.value as SettingsSection)}>
+        {availableSections.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
+      </select>
       <WorkspaceTabs id="settings" label="Venue settings sections" items={availableSections} value={section} onChange={selectSection} adaptive />
       <div className="venue-settings-layout">
         <div className="venue-settings-main">

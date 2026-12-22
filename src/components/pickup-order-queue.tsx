@@ -38,7 +38,7 @@ export function PickupOrderQueue({ rows, count, page, history }: { rows: PickupO
               <td>{order.customer_name}</td>
               <td>{order.quantity} × {order.product_name}</td>
               <td className="workspace-table-amount">{peso(order.quantity * order.price_cents)}</td>
-              <td>{pickupDeadline(order.expires_at)}</td>
+              <td data-label="Pickup deadline">{pickupDeadline(order.expires_at)}</td>
               <td><span className={`status-pill ${statusClass}`}>{pickupOrderStatuses[order.status]}</span></td>
               {!history && <td><button type="button" className="console-button small" onClick={() => setSelected(order)}>Open order</button></td>}
             </tr>;

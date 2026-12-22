@@ -37,11 +37,41 @@
 .days { display: flex; flex-wrap: wrap; gap: 12px; }
 .days label { display: flex; gap: 5px; align-items: center; font-size: 13px; }
 .error { color: #972e20; font-size: 14px; margin: 0; }
-.adminPackages { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 390px), 1fr)); gap: 18px; align-items: start; }
+.adminPackages { max-width: 920px; min-width: 0; }
+.adminPackages > details { border-bottom: 1px solid var(--line); }
+.adminPackages summary, .collect summary {
+  display: flex;
+  gap: 14px;
+  min-height: 44px;
+  align-items: center;
+  list-style: none;
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--accent);
+}
+.adminPackages summary { padding-block: 18px; color: var(--ink); font-size: 16px; }
+.adminPackages summary > span { flex: 1; overflow-wrap: anywhere; }
+.adminPackages summary small { display: block; color: var(--muted); font-size: 13px; font-weight: 400; margin-top: 4px; }
+.adminPackages summary strong { font-variant-numeric: tabular-nums; font-weight: 600; }
+.adminPackages summary::after, .collect summary::after {
+  content: "";
+  width: 8px;
+  height: 8px;
+  flex: none;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(45deg);
+  margin-inline-end: 5px;
+}
+.adminPackages details[open] summary::after, .collect[open] summary::after { transform: rotate(225deg); }
+.adminPackages .card { padding: 10px 0 24px; border: 0; }
+.adminPackages .fields { gap: 18px 24px; margin: 0; padding: 0; border: 0; min-width: 0; }
+.collect summary { font-size: 14px; }
+.adminPackages summary::-webkit-details-marker, .collect summary::-webkit-details-marker { display: none; }
 .reservationSearch { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; min-width: 0; }
 .reservationSearch > label { flex: 1 1 240px; min-width: 0; max-width: 440px; }
 .reservationSearch > label input { min-width: 0; }
-.adminBooking { padding: clamp(16px, 2vw, 22px); gap: 16px; }
+.adminBooking { padding: 18px 0; gap: 12px; border: 0; border-radius: 0; border-top: 1px solid var(--line); }
 .adminBookingHeader { display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
 .adminBookingHeader > div { min-width: 0; }
 .adminBookingHeader h2 { margin: 0 0 5px; font-size: 18px; line-height: 1.3; font-weight: 650; letter-spacing: -.025em; }
@@ -54,6 +84,18 @@
 .bookingActions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .paymentReview { padding: 10px 12px; border-radius: 9px; background: var(--dashboard-warning); color: var(--dashboard-warning-ink); font-size: 13px; margin: 0; overflow-wrap: anywhere; }
 .balanceForm { padding-top: 14px; border-top: 1px solid var(--line); }
+@media (min-width: 1100px) {
+  .adminBooking { grid-template-columns: minmax(0, 1fr) minmax(320px, 36%); gap: 16px 26px; }
+  .adminBookingHeader { align-items: start; }
+  .adminBookingHeader > div { flex: 1 1 230px; }
+  .adminBooking .bookingAmounts { padding: 0; border: 0; }
+  .adminBooking .bookingAmounts dd { font-size: 17px; }
+  .adminBooking > :is(.bookingActions, .paymentReview, .collect) { grid-column: 1 / -1; }
+}
+@media (max-width: 540px) {
+  .adminPackages .fields { grid-template-columns: minmax(0,1fr); gap: 14px; }
+  .adminPackages summary { font-size: 15px; gap: 10px; }
+}
 .confirmation { display: grid; gap: 14px; padding-top: 12px; }
 .confirmation p { margin: 0; overflow-wrap: anywhere; }
 @media (max-width: 720px) { .layout { grid-template-columns: 1fr; gap: 14px; } .page { padding-inline: 16px; } }

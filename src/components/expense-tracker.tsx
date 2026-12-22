@@ -51,7 +51,7 @@ export function ExpenseTracker({ report, month, page, today, manager }: {
     {!manager && !report.active_shift && (
       <p className="notice"><span><Link href="/staff?tab=reports" className="text-link">Open your shift</Link> to record cash expenses from the register.</span></p>
     )}
-    <dl className={styles.totals}>
+    <dl className={`${styles.totals} expense-totals`}>
       <div className="panel">
         <dt>{manager ? "Total expenses" : "Your drawer expenses"}</dt>
         <dd>{peso(report.total_cents)}</dd>
@@ -81,7 +81,7 @@ export function ExpenseTracker({ report, month, page, today, manager }: {
             <tbody>
               {report.rows.map((expense) => (
                 <tr key={expense.id}>
-                  <td>{formatDate(expense.expense_date, { month: "short", day: "numeric" })}</td>
+                  <td data-label="Date paid">{formatDate(expense.expense_date, { month: "short", day: "numeric" })}</td>
                   <td className={styles.description}>
                     <strong>{expense.description}</strong>
                     {expense.void_reason && <small>Voided · {expense.void_reason}</small>}

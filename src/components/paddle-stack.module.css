@@ -698,12 +698,14 @@ dialog.rankingsPanel :global(.modal-header) h2 {
 }
 :global(.club-app) .controls,
 :global(.club-app) .playerActions { gap: 7px; }
-:global(.club-app) .panel { padding: 18px; }
+:global(.club-app) .stack .panel { padding: 16px; border-radius: var(--dashboard-panel-radius); box-shadow: none; }
+:global(.club-app) .stack .toolbar { padding-bottom: 18px; border-bottom: 1px solid var(--line); gap: 12px; }
+:global(.club-app) .stack .status { background: var(--lime); border-color: transparent; color: var(--accent); }
 :global(.club-app) .panel h2 { font-size: 17px; font-weight: 650; }
 :global(.club-app) .checkInModes { background: var(--surface-subtle); border-radius: 10px; border: 0; padding: 4px; }
 :global(.club-app) .checkInModes button { border-radius: 8px; font-weight: 550; }
 :global(.club-app) .checkInModes button[aria-pressed="true"] { background: var(--surface); box-shadow: 0 1px 4px #20212412; color: var(--ink); }
-:global(.club-app) .checkInModes button:enabled:hover:not([aria-pressed="true"]) { background: #e4e4e9; }
+:global(.club-app) .checkInModes button:enabled:hover:not([aria-pressed="true"]) { background: var(--lime); }
 :global(.club-app) .checkInAccount,
 :global(.club-app) .checkInSearchField input { background: var(--surface-hover); border-radius: var(--control-radius); }
 :global(.club-app) .checkInSearchField input:focus { border-color: var(--accent); outline-color: var(--accent); }

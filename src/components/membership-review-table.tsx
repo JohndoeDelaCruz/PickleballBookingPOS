@@ -32,12 +32,12 @@ export function MembershipReviewTable({ rows, count, pages, focus, reviewed }: {
           <tbody>{rows.map((row) => <tr key={row.id}>
             <td><strong>{row.full_name || row.email || "Account removed"}</strong>{row.full_name && row.email && <small>{row.email}</small>}</td>
             <td><strong>{row.plan_name}</strong><small>{money(row.price_cents / 100)}</small></td>
-            <td>{reviewed ? <>
+            <td data-label={reviewed ? "Payment" : "GCash reference"}>{reviewed ? <>
               <strong>{row.payment_method === "cash" ? "Cash" : "GCash"}</strong>
               {row.payment_reference && <small>{row.payment_reference}</small>}
               {row.receipt_number && <small>{row.receipt_number}</small>}
             </> : row.payment_reference}</td>
-            <td>{row.submitted_at && formatDate(localDate(new Date(row.submitted_at)))}</td>
+            <td data-label={reviewed ? "Payment date" : "Submitted"}>{row.submitted_at && formatDate(localDate(new Date(row.submitted_at)))}</td>
             <td>{reviewed ? <>
               <strong>{membershipStatus(row)}</strong>
               {row.status === "approved" && row.expires_on && <small>Expiry {formatDate(row.expires_on)}</small>}

@@ -25,7 +25,7 @@ function FormCard({ title, children, submit }: { title: string; children: ReactN
     event.preventDefault(); const data = new FormData(event.currentTarget); setMessage("");
     start(async () => { const result = await submit(data); setError(Boolean(result.error)); setMessage(result.error ?? "Saved successfully."); if (!result.error) router.refresh(); });
   }
-  return <form className={`${styles.card} ${styles.stack}`} onSubmit={onSubmit}><h2>{title}</h2><fieldset disabled={pending} className={styles.fields}>{children}</fieldset>
+  return <form className={`${styles.card} ${styles.stack}`} aria-label={title} onSubmit={onSubmit}><fieldset disabled={pending} className={styles.fields}>{children}</fieldset>
     {message && <p role="status" className={error ? styles.error : undefined}>{message}</p>}
     <div><button className="button button-lime" disabled={pending}>{pending ? "Saving…" : "Save changes"}</button></div>
   </form>;
@@ -126,9 +126,9 @@ export function ResortAdminBooking({ booking: r, manager }: { booking: ResortBoo
   return <article className={`${styles.booking} ${styles.adminBooking}`}>
     <header className={styles.adminBookingHeader}>
       <div>
-        <h2>{r.package_name}</h2>
-        <p className={styles.bookingReference}>{r.reference} · {resortStayTime(r)}</p>
-        <p>{r.customer_name} · {r.guest_count} guests · {r.customer_phone}</p>
+        <h2>{r.customer_name}</h2>
+        <p>{r.package_name} · {r.guest_count} {r.guest_count === 1 ? "guest" : "guests"} · {resortStayTime(r)}</p>
+        <p className={styles.bookingReference}>{r.reference} · {r.customer_phone}</p>
       </div>
       <span data-status={r.status} className={styles.status}>{resortStatusLabels[r.status]}</span>
     </header>
@@ -147,11 +147,14 @@ export function ResortAdminBooking({ booking: r, manager }: { booking: ResortBoo
       {manager && ["awaiting_payment", "awaiting_verification", "confirmed"].includes(r.status) && <button type="button" className="button button-small destructive" disabled={pending} onClick={() => confirm("cancel")}>Cancel stay</button>}
       {manager && r.status === "confirmed" && new Date(`${r.start_at}+08:00`).getTime() <= Date.now() && <button type="button" className="button button-small destructive" disabled={pending} onClick={() => confirm("no_show")}>Mark no-show</button>}
     </div>
-    {r.status === "confirmed" && r.paid_cents < r.total_cents && <form className={`${styles.fields} ${styles.balanceForm}`} onSubmit={event => { event.preventDefault(); confirm("balance", String(new FormData(event.currentTarget).get("reference") ?? "").trim()); }}>
+    {r.status === "confirmed" && r.paid_cents < r.total_cents && <details className={styles.collect}>
+      <summary>Collect {money((r.total_cents - r.paid_cents) / 100)} balance</summary>
+      <form className={`${styles.fields} ${styles.balanceForm}`} onSubmit={event => { event.preventDefault(); confirm("balance", String(new FormData(event.currentTarget).get("reference") ?? "").trim()); }}>
       <label className={styles.field}>Balance payment method<select value={method} onChange={e => setMethod(e.target.value)}><option value="cash">Cash</option><option value="gcash">GCash</option></select></label>
       {method === "gcash" && <label className={styles.field}>GCash reference<input name="reference" required minLength={6} maxLength={40} /></label>}
       <div className={styles.full}><button className="button button-small button-lime" disabled={pending}>Record balance payment</button></div>
-    </form>}
+      </form>
+    </details>}
     {prompt && <Modal title={prompt.title} closing={closing} onClose={() => { if (!pending) setConfirmation(null); }}>
       <form className={styles.confirmation} onSubmit={submitAction}>
         <p><strong>{r.customer_name}</strong> · {r.reference}</p>

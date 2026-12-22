@@ -4,7 +4,7 @@ import Link from "next/link";
 import { Plus, Search } from "lucide-react";
 import { Suspense } from "react";
 import { getSession } from "@/lib/data";
-import { isValidDate } from "@/lib/booking";
+import { isValidDate, money } from "@/lib/booking";
 import { getResortPackages, getResortSettings } from "@/lib/resort-data";
 import { createClient } from "@/lib/supabase/server";
 import { ResortReservation } from "@/components/resort-reservation";
@@ -12,7 +12,7 @@ import { ResortAdminBooking, ResortPackageEditor, ResortSettingsEditor } from "@
 import { WorkspacePageHeading } from "@/components/workspace-page-heading";
 import { DashboardLink } from "@/components/dashboard-link";
 import { WorkspaceSkeleton } from "@/components/workspace-skeleton";
-import { resortStatusLabels, type ResortBooking, type ResortStatus } from "@/lib/resort";
+import { resortPackageTime, resortStatusLabels, type ResortBooking, type ResortStatus } from "@/lib/resort";
 import styles from "@/components/resort.module.css";
 
 export const metadata: Metadata = { title: "Resort management" };
@@ -60,12 +60,25 @@ export default async function AdminResortPage({ searchParams }: {
 async function ResortSettings() {
   const [settings, packages] = await Promise.all([getResortSettings(), getResortPackages(true)]);
   if (!settings || !packages) return <div className="notice" role="status">Resort packages couldn’t load. Try refreshing the page.</div>;
-  return <div className={styles.stack}>
-    <ResortSettingsEditor key={settings.revision} settings={settings} />
-    <div className={styles.adminPackages}>
-      {packages.map((pkg) => <ResortPackageEditor key={`${pkg.id}-${pkg.revision}`} pkg={pkg} />)}
+  return <div className={styles.adminPackages}>
+    <details>
+      <summary>
+        <span>Booking and guest court rates</span>
+        <small>{settings.booking_enabled ? "Bookings open" : "Bookings closed"}</small>
+      </summary>
+      <ResortSettingsEditor key={settings.revision} settings={settings} />
+    </details>
+    {packages.map((pkg) => <details key={pkg.id}>
+      <summary>
+        <span>{pkg.name}<small>{resortPackageTime(pkg)} · Up to {pkg.max_guests} guests</small></span>
+        <strong>{pkg.active ? money(pkg.price_cents / 100) : "Inactive"}</strong>
+      </summary>
+      <ResortPackageEditor key={pkg.revision} pkg={pkg} />
+    </details>)}
+    <details>
+      <summary><span>Add a package</span></summary>
       <ResortPackageEditor />
-    </div>
+    </details>
   </div>;
 }
 

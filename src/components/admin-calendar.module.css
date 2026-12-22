@@ -11,7 +11,7 @@
 .dayBar > div > span { color: var(--console-muted); font-size: 13px; }
 .dateControls, .dayNavigation { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
 .dateControls { gap: 8px; }
-.dayNavigation :global(.console-button[aria-current="date"]) { background: var(--lime); color: #174e8d; border-color: #d4e1f2; }
+.dayNavigation :global(.console-button[aria-current="date"]) { background: var(--lime); color: var(--accent); border-color: var(--line); }
 @media (max-width: 520px) {
   .dateControls { width: 100%; justify-content: space-between; }
 }

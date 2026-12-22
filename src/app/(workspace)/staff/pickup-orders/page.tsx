@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { PickupOrderQueue } from "@/components/pickup-order-queue";
@@ -27,7 +26,7 @@ export default async function StaffPickupOrders({ searchParams }: { searchParams
   if (list && page > 1 && (page - 1) * pickupOrderPageSize >= list.count) redirect(`${pickupOrdersPath}${history ? "?view=history" : ""}`);
 
   return <>
-    <WorkspacePageHeading title="Pickup orders" actions={<Link href="/staff?tab=pos" className="console-button">Point of sale</Link>} />
+    <WorkspacePageHeading title="Pickup orders" />
     <nav className="workspace-filter-bar" aria-label="Pickup order views">
       <DashboardLink href={pickupOrdersPath} aria-current={!history ? "page" : undefined} prefetchOnIntent={false}>Awaiting pickup</DashboardLink>
       <DashboardLink href={`${pickupOrdersPath}?view=history`} aria-current={history ? "page" : undefined} prefetchOnIntent={false}>History</DashboardLink>
