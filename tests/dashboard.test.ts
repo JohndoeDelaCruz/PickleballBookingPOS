@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { playerBookingActions, type BookingSummary } from "../src/lib/player-bookings";
-import { workspaceSection, workspaceTabLocation, workspaceView } from "../src/lib/workspace";
+import { workspaceTabLocation, workspaceView } from "../src/lib/workspace";
 import { isPlayerPath } from "../src/lib/player";
 
 const now = Date.parse("2026-12-05T04:00:00Z");
@@ -64,20 +64,5 @@ test("dashboard route feedback follows resort and staff service pages", () => {
   assert.equal(workspaceView("/staff", "pos"), "pos");
   assert.equal(isPlayerPath("/resort"), true);
   assert.equal(isPlayerPath("/resort/reservations/example"), true);
-  assert.equal(isPlayerPath("/order"), true);
-  assert.equal(isPlayerPath("/order/example"), true);
-  assert.equal(isPlayerPath("/membership/apply"), true);
   assert.equal(isPlayerPath("/"), false);
-});
-
-test("workspace sections keep existing routes and group resort settings separately from stays", () => {
-  assert.equal(workspaceSection(workspaceView("/staff"), null), "today");
-  assert.equal(workspaceSection(workspaceView("/admin/resort"), null), "bookings");
-  assert.equal(workspaceSection(workspaceView("/admin/resort"), "new"), "bookings");
-  assert.equal(workspaceSection(workspaceView("/admin/resort"), "settings"), "settings");
-  assert.equal(workspaceSection(workspaceView("/staff", "bookings"), null), "bookings");
-  assert.equal(workspaceSection(workspaceView("/admin"), null), "bookings");
-  assert.equal(workspaceSection(workspaceView("/staff/pickup-orders"), null), "counter");
-  assert.equal(workspaceSection(workspaceView("/admin/finance"), null), "reports");
-  assert.equal(workspaceSection(workspaceView("/account"), null), "settings");
 });

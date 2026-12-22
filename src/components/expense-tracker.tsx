@@ -51,7 +51,7 @@ export function ExpenseTracker({ report, month, page, today, manager }: {
     {!manager && !report.active_shift && (
       <p className="notice"><span><Link href="/staff?tab=reports" className="text-link">Open your shift</Link> to record cash expenses from the register.</span></p>
     )}
-    <dl className={`${styles.totals} expense-totals`}>
+    <dl className={styles.totals}>
       <div className="panel">
         <dt>{manager ? "Total expenses" : "Your drawer expenses"}</dt>
         <dd>{peso(report.total_cents)}</dd>
@@ -74,23 +74,23 @@ export function ExpenseTracker({ report, month, page, today, manager }: {
                 <th scope="col">Description</th>
                 <th scope="col">Category</th>
                 <th scope="col">Payment</th>
-                <th scope="col" className="workspace-table-amount">Amount</th>
+                <th scope="col">Amount</th>
                 {manager && <th scope="col">Action</th>}
               </tr>
             </thead>
             <tbody>
               {report.rows.map((expense) => (
                 <tr key={expense.id}>
-                  <td data-label="Date paid">{formatDate(expense.expense_date, { month: "short", day: "numeric" })}</td>
+                  <td>{formatDate(expense.expense_date, { month: "short", day: "numeric" })}</td>
                   <td className={styles.description}>
                     <strong>{expense.description}</strong>
                     {expense.void_reason && <small>Voided · {expense.void_reason}</small>}
                   </td>
                   <td>{expenseCategories[expense.category]}</td>
                   <td>{expense.shift_id ? "Register cash" : expensePaymentMethods[expense.payment_method]}</td>
-                  <td className="workspace-table-amount">{peso(expense.amount_cents)}</td>
+                  <td>{peso(expense.amount_cents)}</td>
                   {manager && <td>
-                    {!expense.voided_at && <button type="button" className="button button-small destructive"
+                    {!expense.voided_at && <button type="button" className="button button-small"
                       aria-label={`Void ${expense.description}`}
                       onClick={() => setDialog({ kind: "void", expense })}>Void</button>}
                   </td>}

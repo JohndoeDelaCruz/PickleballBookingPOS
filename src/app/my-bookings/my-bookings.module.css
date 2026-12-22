@@ -15,7 +15,7 @@
   background: #d6e0e2 url("/images/casa-poolside.webp") center 55% / cover no-repeat;
 }
 .resortSummaryBody { padding: 18px; }
-.resortSummaryBody h2 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 18px; font-weight: 650; }
+.resortSummaryBody h2 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 18px; font-weight: 700; }
 .resortSummaryBody p { margin: 8px 0 16px; color: var(--muted); font-size: 14px; }
 .resortActions { display: flex; flex-wrap: wrap; gap: 8px; }
 .recordLoading { display: grid; gap: 14px; padding: 20px; }
@@ -45,7 +45,7 @@
   margin: 0;
 }
 
-:is(.page, .playerHome) :global(.button-small) {
+.page :global(.button-small) {
   min-height: 44px;
   gap: 8px;
 }
@@ -67,14 +67,10 @@
   background: var(--dashboard-warning);
 }
 
-.sectionHeader h2,
-.paymentNotice h2,
-.nextBooking h2,
-.sideCard h2 {
+.page h2 {
   margin: 0;
-  font: var(--section-title-weight) var(--section-title-size)/1.25 var(--font-body);
-  letter-spacing: -.025em;
-  overflow-wrap: anywhere;
+  font: 700 clamp(17px, 2vw, 20px)/1.3 var(--font-body), Arial, sans-serif;
+  letter-spacing: normal;
 }
 
 .paymentNotice p,
@@ -96,11 +92,10 @@
 .iconTile {
   display: grid;
   place-items: center;
-  width: 36px;
-  height: 36px;
-  border-radius: 10px;
-  background: var(--lime);
-  color: #174e8d;
+  width: 39px;
+  height: 39px;
+  border-radius: 8px;
+  background: #eeeae0;
 }
 
 .paymentNotice .iconTile {
@@ -116,12 +111,8 @@
 }
 
 .sectionHeader {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 8px;
-  margin-bottom: 6px;
+  margin-bottom: 8px;
 }
-.sectionHeader .textLink { white-space: nowrap; }
 
 .textLink {
   display: inline-flex;
@@ -129,11 +120,7 @@
   gap: 6px;
   min-height: 44px;
   font-size: 14px;
-  font-weight: 550;
-}
-
-:is(.heading, .sectionHeader, .emptyActions, .resortSummaryBody, .sidebar) .textLink {
-  color: var(--accent);
+  font-weight: 650;
 }
 
 .textLink:hover {
@@ -199,7 +186,7 @@
 .empty h3 {
   margin: 0;
   font-size: 16px;
-  font-weight: 600;
+  font-weight: 700;
   line-height: 1.35;
   overflow-wrap: anywhere;
 }
@@ -278,21 +265,15 @@
 }
 
 .empty {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: center;
-  gap: 12px;
-  padding: clamp(16px, 4vw, 20px);
+  padding: 20px;
 }
 
 .empty h3 {
-  margin: 0;
+  margin-top: 12px;
 }
 
 .emptyActions {
-  grid-column: 1 / -1;
-  margin-top: 0;
-  gap: 8px 12px;
+  margin-top: 14px;
 }
 
 @media (min-width: 1024px) {

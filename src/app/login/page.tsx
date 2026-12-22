@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import localFont from "next/font/local";
 import Image from "next/image";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -8,6 +9,7 @@ import { getSession, getVenueName } from "@/lib/data";
 import { authRedirect } from "@/lib/redirect";
 
 export const metadata: Metadata = { title: "Your account" };
+const googleSans = localFont({ src: "./google-sans-medium.woff2", weight: "500", display: "swap", adjustFontFallback: false, variable: "--font-google-button" });
 
 export default async function LoginPage({
   searchParams,
@@ -33,19 +35,19 @@ export default async function LoginPage({
   const wordmark = <PublicWordmark venueName={venueName} />;
 
   return (
-    <main id="main" className="player-entry">
+    <main id="main" className={`player-entry ${googleSans.variable}`}>
       <div className="auth-visual">
         <div className="auth-visual-photo">
           <Image
             src="/images/casa-court-side.webp"
             alt=""
             fill
-            sizes="(min-width: 850px) 50vw, 1px"
+            sizes="(min-width: 850px) 50vw, 100vw"
             loading="eager"
           />
         </div>
         <div className="auth-visual-brand">{wordmark}</div>
-        <p>Make time<br />to unwind.</p>
+        <p>In good<br />company.</p>
       </div>
       <div className="auth-panel">
         <div className="auth-panel-brand">{wordmark}</div>

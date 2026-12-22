@@ -20,7 +20,7 @@ import { accountRoleLabels } from "@/lib/account-roles";
 import type { WorkspaceRole } from "@/lib/session-access";
 
 const preferenceKey = "rally:sidebar-collapsed";
-const mobileQuery = "(max-width: 900px)";
+const mobileQuery = "(max-width: 650px)";
 
 export function ManagementSidebar({
   children,

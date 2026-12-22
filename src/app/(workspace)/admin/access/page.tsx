@@ -14,7 +14,7 @@ type AccountListResult = { row_count: number; rows: ManagedAccount[]; page_size?
 
 function AccountLoadError({ code }: { code?: string }) {
   return <>
-    <WorkspacePageHeading title="Staff access" />
+    <WorkspacePageHeading title="Access" />
     <p className="error-message" role="alert">{code === "PGRST202"
       ? "Apply database migration 024 to manage account access."
       : "Accounts couldn’t be loaded. Please refresh and try again."}</p>

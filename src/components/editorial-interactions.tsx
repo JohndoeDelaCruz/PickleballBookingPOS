@@ -7,6 +7,7 @@ import {
   ArrowRight,
   ArrowUpRight,
   Check,
+  ChevronDown,
 } from "lucide-react";
 import { money } from "@/lib/booking";
 import { Starburst } from "./starburst";
@@ -80,17 +81,13 @@ export function PlaySelector({
           <br />
           or join an open-play session.
         </p>
-        <div className="play-selector-photo">
-          <Image src="/images/casa-court-overhead.webp" alt="Casa Anastacia's pickleball court and resort grounds" fill
-            sizes="(max-width: 850px) 100vw, 45vw" />
-        </div>
       </div>
       <div className="play-options" data-slide="right">
         <div className="play-tabs" role="tablist" aria-label="Ways to play">
           {[
-            ["court", "Private court"],
-            ["open", "Open play"],
-          ].map(([key, label]) => (
+            ["court", "01", "Your court. Your crew."],
+            ["open", "02", "A game. A few new faces."],
+          ].map(([key, n, label]) => (
             <button
               id={`${id}-${key}`}
               key={key}
@@ -118,7 +115,11 @@ export function PlaySelector({
               }}
               onClick={() => setChoice(key as "court" | "open")}
             >
+              <span>{n}</span>
               <strong>{label}</strong>
+              <span className="play-tab-mark">
+                {choice === key ? <ArrowUpRight size={22} /> : <span>+</span>}
+              </span>
             </button>
           ))}
         </div>
@@ -129,10 +130,27 @@ export function PlaySelector({
           className="play-option-detail"
           key={choice}
         >
+          <span className="editorial-label">
+            {choice === "court"
+              ? "PRIVATE COURT RESERVATION"
+              : "SHARED OPEN-PLAY SESSION"}
+          </span>
           <h3>
-            {choice === "court" ? "Your court. Your group." : "Find your next doubles partner."}
+            {choice === "court" ? (
+              <>
+                A little friendly
+                <br />
+                competition.
+              </>
+            ) : (
+              <>
+                New partners.
+                <br />
+                <em>Same good feeling.</em>
+              </>
+            )}
           </h3>
-          {choice === "court" ? <p>Reserve a time for private games with friends and family.</p> : (
+          {choice === "open" && (
             <p>
               Join a shared session, rotate between games, and find your next
               favourite doubles partner. Pick a date to see the sessions.
@@ -162,7 +180,7 @@ export function PlaySelector({
               className="editorial-text-link"
               href={choice === "court" ? "/book" : "/book?play=open"}
             >
-              {choice === "court" ? "Reserve a court" : "Join open play"} <ArrowUpRight size={18} />
+              Let’s play <ArrowUpRight size={20} />
             </Link>
           </div>
           <p className="play-policy">
@@ -371,7 +389,7 @@ export function CourtsideJournal({ venueName }: { venueName: string }) {
         }}
         tabIndex={0}
         role="group"
-        aria-label={`Resort photo gallery at ${venueName}`}
+        aria-label="Resort photo gallery"
       >
         {[0, 1, 2].flatMap((copy) => frames.map((frame) => (
           <article className="journal-frame" key={`${copy}-${frame.n}`}
@@ -384,10 +402,12 @@ export function CourtsideJournal({ venueName }: { venueName: string }) {
                 fill
                 sizes="(max-width: 600px) 83vw, (max-width: 850px) 49vw, 30vw"
               />
+              <span>{frame.n} / {venueName}</span>
             </div>
             <div className="journal-caption">
               <span>{frame.category}</span>
               <h3>{frame.title}</h3>
+              <ArrowUpRight size={20} />
             </div>
           </article>
         )))}

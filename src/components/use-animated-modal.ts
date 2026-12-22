@@ -5,10 +5,8 @@ import { useEffect, useState } from "react";
 // Keep the dialog mounted through the CSS exit animation in globals.css.
 const exitDuration = 180;
 
-export function useAnimatedModal<T>(initialValue: T | null = null) {
-  const [state, setState] = useState<{ value: T; closing: boolean } | null>(
-    () => initialValue === null ? null : { value: initialValue, closing: false },
-  );
+export function useAnimatedModal<T>() {
+  const [state, setState] = useState<{ value: T; closing: boolean } | null>(null);
 
   useEffect(() => {
     if (!state?.closing) return;

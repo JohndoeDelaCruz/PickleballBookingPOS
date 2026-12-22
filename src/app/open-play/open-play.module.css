@@ -14,7 +14,7 @@
   position: relative;
   overflow: hidden;
   border-radius: 26px;
-  background-color: #20262f;
+  background-color: #173e2d;
   color: #fffdf5;
 }
 
@@ -63,7 +63,7 @@
 .heroSubtitle {
   display: block;
   margin: 6px 0 0;
-  color: #dce4ef;
+  color: #e1e8da;
   font-size: .85rem;
 }
 
@@ -187,7 +187,7 @@
   align-items: center;
   min-height: 150px;
   padding: clamp(16px, 5vw, 26px);
-  background-image: radial-gradient(ellipse at 91% 0%, #274d76, transparent 65%);
+  background-image: radial-gradient(ellipse at 91% 0%, #416b39, transparent 65%);
 }
 
 .heroActions {
@@ -196,7 +196,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 12px;
-  color: #dce4ef;
+  color: #e1e8da;
   font-size: .82rem;
 }
 .heroActions button {
@@ -204,9 +204,9 @@
   border-color: #f1f9dc80;
   border-radius: 999px;
   background: #fff;
-  color: #174e8d;
+  color: #214531;
 }
-.heroActions button:is(:enabled:hover, [aria-pressed="true"]) { background: #dce9fb; }
+.heroActions button:is(:enabled:hover, [aria-pressed="true"]) { background: #ddeaaf; }
 
 .courtLines {
   position: absolute;
@@ -230,8 +230,8 @@
   place-items: center;
   overflow: hidden;
   border-radius: 50%;
-  background: var(--lime);
-  color: #174e8d;
+  background: #e8efdd;
+  color: #2e4f36;
   font-size: .71rem;
   font-weight: 800;
 }
@@ -241,8 +241,8 @@
   width: clamp(44px, 14vw, 65px);
   height: clamp(44px, 14vw, 65px);
   border: 1px solid #f1f9dc80;
-  background: #dce9fb;
-  color: #174e8d;
+  background: #ddeaaf;
+  color: #214531;
   font-size: 1.08rem;
 }
 
@@ -255,7 +255,7 @@
 .standings :is(th, td) { padding: 11px 6px; text-align: start; }
 .standings :is(th, td):first-child { padding-inline-start: 13px; }
 .standings :is(th, td):last-child { padding-inline-end: 13px; text-align: end; }
-.standings thead { background: var(--surface-subtle); color: var(--muted); font-size: .72rem; }
+.standings thead { background: #f3f5ed; color: var(--muted); font-size: .72rem; }
 .standings tbody tr { border-top: 1px solid var(--line); }
 .standings tr[data-you] { background: #edf4e3; }
 .place { width: 1%; color: #31583e; font-variant-numeric: tabular-nums; font-weight: 800; }
@@ -276,7 +276,7 @@
 .rate { font-variant-numeric: tabular-nums; }
 .rate strong { font-size: 1.03rem; white-space: nowrap; }
 .rate small { white-space: nowrap; }
-.standings .qualifying th { text-align: start; background: var(--surface-subtle); color: var(--muted); font-size: .75rem; }
+.standings .qualifying th { text-align: start; background: #f3f5ed; color: var(--muted); font-size: .75rem; }
 
 .rules { padding: 0 5px; color: #465d4d; font-size: .81rem; }
 .rules summary {

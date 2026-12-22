@@ -81,6 +81,10 @@ function AccountRoleResults({ rows, count, page, pageSize, query, owner, userId 
   const account = dialog?.account;
 
   return <>
+    {rows.length > 0 && (
+      <TablePagination count={count} page={page} pageSize={pageSize} label="Account pages" showSinglePage
+        href={(nextPage) => accountRolesHref(query, nextPage)} />
+    )}
     {rows.length ? (
       <div className="console-table-wrap" tabIndex={0} role="region" aria-labelledby="account-roles">
         <table className={`console-table ${styles.table}`}>
@@ -103,7 +107,7 @@ function AccountRoleResults({ rows, count, page, pageSize, query, owner, userId 
                   <div className={styles.rowActions}>
                     {canEdit && <button className="button button-outline button-small" type="button" aria-label={`Edit role for ${label}`}
                       onClick={() => setDialog({ account: row, action: "role" })}>Edit role</button>}
-                    <button className={`button button-outline button-small destructive ${styles.dangerButton}`} type="button"
+                    <button className={`button button-outline button-small ${styles.dangerButton}`} type="button"
                       aria-label={`Delete account for ${label}`}
                       onClick={() => setDialog({ account: row, action: "delete" })}>Delete</button>
                   </div>
@@ -114,8 +118,6 @@ function AccountRoleResults({ rows, count, page, pageSize, query, owner, userId 
         </table>
       </div>
     ) : <p className="panel-empty-note">{query ? "No accounts match this search." : "No accounts found."}</p>}
-    {rows.length > 0 && <TablePagination count={count} page={page} pageSize={pageSize} label="Account pages" showSinglePage
-      href={(nextPage) => accountRolesHref(query, nextPage)} />}
     {account && dialog?.action === "role" && <RoleDialog key={account.id} account={account} owner={owner} closing={closing}
       onClose={() => setDialog(null)} onSaved={(role) => {
         showToast(`${account.full_name || account.email} now has ${accountRoleLabels[role]} access.`);

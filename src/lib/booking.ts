@@ -19,10 +19,6 @@ export function localDate(date = new Date()) {
 
 const manilaHour = new Intl.DateTimeFormat("en-PH", { timeZone: TIME_ZONE, hour: "numeric", hourCycle: "h23" });
 
-export function activeReservationStatusFilter(now: Date) {
-  return `status.in.(confirmed,awaiting_verification),and(status.eq.awaiting_payment,hold_expires_at.gt.${now.toISOString()})`;
-}
-
 export function upcomingBookingFilters(now: Date) {
   const today = localDate(now);
   const hour = Number(manilaHour.format(now));
@@ -34,7 +30,7 @@ export function upcomingBookingFilters(now: Date) {
     today,
     hour,
     dateFilter: `booking_date.gt.${today},and(booking_date.eq.${today},or(${remainingToday.join(",")}))`,
-    statusFilter: activeReservationStatusFilter(now),
+    statusFilter: `status.in.(confirmed,awaiting_verification),and(status.eq.awaiting_payment,hold_expires_at.gt.${now.toISOString()})`,
   };
 }
 export function addDays(date: string, days: number) {

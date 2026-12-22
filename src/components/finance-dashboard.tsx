@@ -434,7 +434,7 @@ export function FinanceDashboard({
                           {statusLabels[b.status]}
                         </span>
                       </td>
-                      <td className="finance-staff-note" data-label="Staff notes">
+                      <td className="finance-staff-note">
                         {b.booking_finance?.notes || "—"}
                       </td>
                       <td>

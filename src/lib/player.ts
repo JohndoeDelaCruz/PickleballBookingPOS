@@ -11,8 +11,8 @@ export const playerLeaderboardPath = "/open-play?view=leaderboard";
 export const playerNameMaxLength = 100;
 
 export function isPlayerPath(path: string) {
-  return [playerHomePath, playerBookingsPath, playerProfilePath, playerAccountPath, playerOpenPlayPath, "/book", "/resort", "/order", "/membership", "/membership/apply"].includes(path)
-    || path.startsWith("/booking/") || path.startsWith("/order/") || path === "/resort/reservations" || path.startsWith("/resort/reservations/") || isPlayerBoardPath(path);
+  return [playerHomePath, playerBookingsPath, playerProfilePath, playerAccountPath, playerOpenPlayPath, "/book", "/resort"].includes(path)
+    || path.startsWith("/booking/") || path === "/resort/reservations" || path.startsWith("/resort/reservations/") || isPlayerBoardPath(path);
 }
 
 export const playerSkills = {

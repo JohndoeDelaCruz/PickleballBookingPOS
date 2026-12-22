@@ -23,7 +23,7 @@
   min-width: 0;
   border: 1px solid var(--line);
   border-radius: 14px;
-  background: #fff;
+  background: #fffef8;
 }
 
 .rankTable {
@@ -115,7 +115,7 @@
 }
 
 .rankAvatar {
-  background: var(--surface-subtle);
+  background: #edf1e5;
 }
 
 .rankPhoto {
@@ -148,11 +148,11 @@
 .playerRankings :is(.rankSheet, .rankingsEmpty) {
   overflow: hidden;
   border-radius: 22px;
-  background: var(--player-paper, #fff);
+  background: var(--player-paper, #fffefa);
 }
-.playerRankings .rankTable thead { background: var(--surface-subtle); }
+.playerRankings .rankTable thead { background: #f0f3e9; }
 .playerRankings .rankTable th[scope="rowgroup"] {
-  background: var(--surface-subtle);
+  background: #f0f3e9;
   color: #506453;
   font-size: .78rem;
   text-align: start;
@@ -170,7 +170,7 @@
 dialog.rankingsPanel:global(.modal) {
   --rankings-gutter: clamp(14px, 4vw, 24px);
   overflow: hidden;
-  background: var(--surface-hover);
+  background: #f5f7ef;
 }
 
 .rankingsPanel[open] {
@@ -191,7 +191,7 @@ dialog.rankingsPanel:global(.modal)[data-placement="right"] :global(.modal-heade
   padding-inline: max(var(--rankings-gutter), env(safe-area-inset-left, 0px)) max(var(--rankings-gutter), env(safe-area-inset-right, 0px));
   border-color: #314f41;
   background: #19372c;
-  color: #fff;
+  color: #fffef8;
 }
 
 dialog.rankingsPanel :global(.modal-header) h2 {
@@ -219,7 +219,7 @@ dialog.rankingsPanel :global(.modal-header) h2 {
   padding: 3px 9px;
   border: 1px solid #607669;
   border-radius: 999px;
-  color: #fff;
+  color: #fffef8;
   font-size: 0.7rem;
   font-weight: 720;
   white-space: nowrap;
@@ -244,7 +244,7 @@ dialog.rankingsPanel :global(.modal-header) h2 {
   border-color: #607669;
   border-radius: 50%;
   background: #25473a;
-  color: #fff;
+  color: #fffef8;
 }
 
 .rankingsPanel:global(.modal) :global(.modal-header .icon-button):hover {
@@ -303,7 +303,7 @@ dialog.rankingsPanel :global(.modal-header) h2 {
   z-index: 1;
   padding-block: 9px;
   border-bottom: 1px solid var(--line);
-  background: var(--surface-subtle);
+  background: #eff2e7;
   color: #4a5d4f;
   font-weight: 730;
 }
@@ -356,7 +356,7 @@ dialog.rankingsPanel :global(.modal-header) h2 {
 .rankingsPanelContent .rankTable .qualifyingRows th[scope="rowgroup"] {
   width: auto;
   padding: 8px 12px;
-  background: var(--surface-subtle);
+  background: #eff2e7;
   color: #4a5d4f;
   text-align: start;
   font-size: 0.75rem;
@@ -455,7 +455,7 @@ dialog.rankingsPanel :global(.modal-header) h2 {
   padding: clamp(24px, 6vw, 42px) 16px;
   border: 1px solid var(--line);
   border-radius: 14px;
-  background: #fff;
+  background: #fffef8;
   text-align: center;
 }
 
@@ -537,7 +537,7 @@ dialog.rankingsPanel :global(.modal-header) h2 {
   padding: clamp(14px, 3vw, 20px);
   border-radius: 26px;
   background: linear-gradient(135deg, #234935, #152f24);
-  color: #fff;
+  color: #fffef8;
 }
 
 .playerLiveCourt::before {
@@ -696,23 +696,6 @@ dialog.rankingsPanel :global(.modal-header) h2 {
   gap: 10px;
   flex-wrap: wrap;
 }
-:global(.club-app) .controls,
-:global(.club-app) .playerActions { gap: 7px; }
-:global(.club-app) .stack .panel { padding: 16px; border-radius: var(--dashboard-panel-radius); box-shadow: none; }
-:global(.club-app) .stack .toolbar { padding-bottom: 18px; border-bottom: 1px solid var(--line); gap: 12px; }
-:global(.club-app) .stack .status { background: var(--lime); border-color: transparent; color: var(--accent); }
-:global(.club-app) .panel h2 { font-size: 17px; font-weight: 650; }
-:global(.club-app) .checkInModes { background: var(--surface-subtle); border-radius: 10px; border: 0; padding: 4px; }
-:global(.club-app) .checkInModes button { border-radius: 8px; font-weight: 550; }
-:global(.club-app) .checkInModes button[aria-pressed="true"] { background: var(--surface); box-shadow: 0 1px 4px #20212412; color: var(--ink); }
-:global(.club-app) .checkInModes button:enabled:hover:not([aria-pressed="true"]) { background: var(--lime); }
-:global(.club-app) .checkInAccount,
-:global(.club-app) .checkInSearchField input { background: var(--surface-hover); border-radius: var(--control-radius); }
-:global(.club-app) .checkInSearchField input:focus { border-color: var(--accent); outline-color: var(--accent); }
-:global(.club-app) .checkInResult:enabled:hover,
-:global(.club-app) .checkInResult:focus-visible { background: var(--lime); }
-:global(.club-app) .team { background: var(--surface-subtle); border-radius: 11px; }
-:global(.club-app) .team .score { font-weight: 650; }
 
 .toolbar {
   align-items: flex-end;
@@ -1078,8 +1061,8 @@ dialog.rankingsPanel :global(.modal-header) h2 {
 }
 
 .monitorTeams .team {
-  background: #edf3fb;
-  color: #142e50;
+  background: #f1f5e8;
+  color: #153327;
 }
 
 .monitorTeams .score {
@@ -1088,7 +1071,7 @@ dialog.rankingsPanel :global(.modal-header) h2 {
 
 .monitorTeams .team p,
 .monitorTeams .team > span {
-  color: #344f73;
+  color: #325944;
   font-size: clamp(0.86rem, 1.25vw, 1.25rem);
   font-weight: 650;
 }

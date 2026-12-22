@@ -1,9 +1,6 @@
 .row, .context { display: flex; gap: 12px; align-items: center; }
 .row { min-width: 0; flex-wrap: wrap; padding: 10px 14px; }
 .row > button { flex: none; }
-:global(.desk-tools) :is(.compact, .row) { padding: 12px 0; justify-content: space-between; gap: 8px; }
-:global(.desk-tools) .rowIcon { display: none; }
-:global(.desk-tools) .compact .identity p { color: var(--ink); font-weight: 550; font-size: 14px; }
 .rowIcon { display: grid; place-items: center; width: 32px; height: 32px; flex: none; color: var(--green); background: #edf3e8; border-radius: 6px; }
 .compact { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
 .compact .identity { flex: 0 1 auto; }

@@ -1,4 +1,4 @@
-.calendar :global(.workspace-page-heading) { margin-bottom: 20px; }
+.calendar :global(.workspace-page-heading) { margin-bottom: 16px; }
 .dayBar {
   display: flex;
   align-items: center;
@@ -7,21 +7,15 @@
   gap: 8px 18px;
   margin-bottom: 10px;
 }
-.dayBar h2 { margin: 0; font-size: 18px; font-weight: 650; letter-spacing: -.025em; }
+.dayBar h2 { margin: 0; font-size: 16px; font-weight: 650; }
 .dayBar > div > span { color: var(--console-muted); font-size: 13px; }
-.dateControls, .dayNavigation { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
-.dateControls { gap: 8px; }
-.dayNavigation :global(.console-button[aria-current="date"]) { background: var(--lime); color: var(--accent); border-color: var(--line); }
-@media (max-width: 520px) {
-  .dateControls { width: 100%; justify-content: space-between; }
-}
 .override {
   margin: 0 0 12px;
   padding: 9px 12px;
   border: 1px solid var(--line);
-  border-radius: var(--control-radius);
-  background: var(--surface-subtle);
-  color: var(--ink);
+  border-radius: 7px;
+  background: #eff4e9;
+  color: #405d4b;
   font-size: 13px;
 }
 .schedule { overflow-x: auto; }
@@ -33,11 +27,10 @@
   overflow-wrap: anywhere;
 }
 .table :is(th, td) + :is(th, td) { border-inline-start: 1px solid var(--line); }
-.table thead th { background: var(--surface-subtle); font-size: 13px; font-weight: 600; color: var(--ink); }
-.table thead th:first-child, .table tbody th { position: sticky; inset-inline-start: 0; z-index: 1; }
+.table thead th { background: #ecf2e9; font-size: 13px; font-weight: 650; }
 .table thead small { display: block; color: var(--console-muted); }
 .table tbody :is(th, td) { border-top: 1px solid var(--line); }
-.table tbody th { background: var(--surface); color: var(--console-muted); font-size: 12px; font-weight: 550; font-variant-numeric: tabular-nums; }
+.table tbody th { color: var(--console-muted); font-size: 12px; font-weight: 550; }
 .emptySlot {
   display: flex;
   align-items: center;
@@ -53,8 +46,7 @@
   justify-content: space-between;
   gap: 4px 10px;
   padding: 6px 9px;
-  border-radius: 8px;
-  border-inline-start: 3px solid transparent;
+  border-radius: 5px;
   color: var(--console-ink);
   font-size: 13px;
 }
@@ -62,10 +54,10 @@
 .slot small { display: block; color: var(--console-muted); font-size: 12px; }
 .slot:is(a) { display: block; }
 .slot:is(a):hover strong { text-decoration: underline; }
-.confirmed { background: #e6f3eb; border-inline-start-color: #478764; }
-.pending { background: #fbf3e3; border-inline-start-color: #be8a42; }
-.openPlay { background: var(--lime); border-inline-start-color: var(--accent); }
-.blocked { background: var(--surface-subtle); border-inline-start-color: #9b9ba1; }
+.confirmed { background: #e8f2e6; }
+.pending { background: #fbf3e3; }
+.openPlay { background: #eef3e7; }
+.blocked { background: #f2efeb; }
 .release {
   padding: 4px 0;
   border: 0;

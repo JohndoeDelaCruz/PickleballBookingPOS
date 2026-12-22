@@ -5,9 +5,9 @@ import { membershipReviewPath } from "./membership-applications";
 import { pickupOrdersPath } from "./counter-orders";
 
 export const workspaceTabs = [
-  { id: "overview", label: "Today" },
+  { id: "overview", label: "Overview" },
   { id: "pos", label: "Point of sale" },
-  { id: "bookings", label: "Pickleball bookings" },
+  { id: "bookings", label: "Reservations" },
   { id: "inventory", label: "Inventory" },
   { id: "transactions", label: "Transactions" },
   { id: "reports", label: "Collections report" },
@@ -15,31 +15,6 @@ export const workspaceTabs = [
 
 export type WorkspaceTab = (typeof workspaceTabs)[number]["id"];
 export type WorkspaceView = WorkspaceTab | "calendar" | "finance" | "expenses" | "settings" | "account" | "access" | "memberships" | "resort" | "paddle-stack" | "pickup-orders";
-export type WorkspaceSection = "today" | "bookings" | "counter" | "reports" | "settings";
-
-const workspaceSections = {
-  overview: "today",
-  resort: "bookings",
-  bookings: "bookings",
-  calendar: "bookings",
-  "paddle-stack": "bookings",
-  pos: "counter",
-  "pickup-orders": "counter",
-  inventory: "counter",
-  memberships: "counter",
-  reports: "reports",
-  transactions: "reports",
-  expenses: "reports",
-  finance: "reports",
-  settings: "settings",
-  access: "settings",
-  account: "settings",
-} as const satisfies Record<WorkspaceView, WorkspaceSection>;
-
-export function workspaceSection(view: WorkspaceView, mode: string | null): WorkspaceSection {
-  if (view === "resort" && mode === "settings") return "settings";
-  return workspaceSections[view];
-}
 
 export function isWorkspacePath(path: string) {
   return path === "/staff" || path === paddleStackPath || path === expensesPath || path === membershipReviewPath || path === pickupOrdersPath || path === "/admin" || path.startsWith("/admin/") || path === "/account";

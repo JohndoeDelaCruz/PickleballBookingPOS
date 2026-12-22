@@ -685,7 +685,7 @@
   .court-row-actions { grid-column: 1 / -1; justify-content: flex-end; }
   .court-count { margin-left: 0; }
 }
-@media (max-width: 900px) {
+@media (max-width: 650px) {
   .club-app {
     --header-height: 56px;
   }
@@ -708,8 +708,6 @@
     font-size: 14px;
     font-weight: 600;
   }
-}
-@media (max-width: 650px) {
   .workspace-content .console-page-heading {
     align-items: start;
   }
@@ -899,7 +897,7 @@
   margin-left: var(--workspace-sidebar-width);
   transition: width 220ms ease, margin-left 220ms ease;
 }
-@media (min-width: 901px) {
+@media (min-width: 651px) {
   .club-app:has(.management-sidebar.is-collapsed) {
     --workspace-sidebar-width: 80px;
   }
@@ -928,7 +926,7 @@
     padding-inline: 0;
   }
 }
-@media (max-width: 900px) {
+@media (max-width: 650px) {
   .management-sidebar {
     display: flex;
     position: fixed;
@@ -1335,7 +1333,7 @@
 .club-app .field > :is(span, label) { font-size: 14px; color: #41584a; }
 .club-app .field :is(input, select, textarea) { border-color: #dce4dd; border-radius: 7px; background: #fff; color: #233c31; }
 .club-app .field :is(input, select, textarea):focus { border-color: #77a086; box-shadow: 0 0 0 3px #e7f0e8; }
-@media (min-width: 901px) {
+@media (min-width: 651px) {
   .club-app .management-sidebar.is-collapsed .management-nav-group + .management-nav-group { border-top: 1px solid #ffffff18; margin-top: 10px; padding-top: 10px; }
   .club-app .management-sidebar.is-collapsed nav :is(a, button) { padding-inline: 0; }
 }

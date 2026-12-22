@@ -17,7 +17,7 @@ export function DeleteOwnAccount({ email }: { email?: string }) {
       <h2 className="form-section-title" id="delete-account-heading">Delete account</h2>
       <p className="small-print">Permanently remove your account and sign-in access.</p>
     </div>
-    <button type="button" className={`button button-outline destructive ${styles.dangerButton}`} onClick={() => setOpen(true)}>
+    <button type="button" className={`button button-outline ${styles.dangerButton}`} onClick={() => setOpen(true)}>
       <Trash2 size={16} aria-hidden="true" /> Delete my account
     </button>
     {open && <DeleteAccountDialog email={email} own closing={closing} onClose={() => setOpen(null)}
@@ -68,7 +68,7 @@ export function DeleteAccountDialog({ email, own = false, closing, onClose, dele
       {error && <p className="error-message" role="alert">{error}</p>}
       <div className={styles.actions}>
         <button className="button button-outline" type="button" disabled={pending || closing} onClick={onClose}>Cancel</button>
-        <button className={`button destructive primary ${styles.dangerButton} ${styles.dangerConfirm}`} type="submit"
+        <button className={`button ${styles.dangerButton} ${styles.dangerConfirm}`} type="submit"
           disabled={!confirmed || pending || closing}>{pending ? "Deleting…" : "Delete account"}</button>
       </div>
     </form>

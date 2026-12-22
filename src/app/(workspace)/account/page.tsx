@@ -31,15 +31,12 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
     <>
       <WorkspacePageHeading title="Account settings" />
       <div className="workspace-account-grid">
-        <aside className="console-panel workspace-account-note">
-          <span className="workspace-account-avatar"><UserRound size={25} aria-hidden="true" /></span>
-          <div>
-            <h2>Signed-in account</h2>
-            <strong>{user.email}</strong>
-            <span className="status-pill status-ok workspace-account-role">{role ? accountRoleLabels[role] : "Staff"}</span>
-          </div>
-        </aside>
         <ChangePasswordForm />
+        <aside className="console-panel workspace-account-note">
+          <h2>Signed-in account</h2>
+          <strong>{user.email}</strong>
+          <span className="status-pill status-ok workspace-account-role">{role ? accountRoleLabels[role] : "Staff"}</span>
+        </aside>
         {application !== undefined && <MembershipStatus application={application} account />}
         <DeleteOwnAccount email={user.email} />
       </div>

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowUpRight, CalendarDays, ChevronLeft, ChevronRight, Plus } from "lucide-react";
+import { ArrowUpRight, CalendarDays, Plus } from "lucide-react";
 import { addDays, courtScheduleLabel, formatDate, formatHour, isPastSlot, localDate, money } from "@/lib/booking";
 import { activeCourts, calendarCourts, defaultCourts } from "@/lib/courts";
 import type { RegisterDay as RegisterData } from "@/lib/register";
@@ -10,22 +10,19 @@ import { resolveSchedule, scheduleHours, type ScheduleBlock } from "@/lib/schedu
 import { bookingStatusLabel, type CalendarBooking, type VenueSettings } from "@/lib/types";
 import { reservationsForDateHref } from "@/lib/workspace";
 import { CreateBookingModal } from "./create-booking-modal";
-import { DashboardLink } from "./dashboard-link";
 import { RegisterControl } from "./register-day";
 import { StaffCancelBookingModal } from "./staff-cancel-booking-modal";
 import { TablePagination, useTablePage } from "./table-pagination";
 import { useAnimatedModal } from "./use-animated-modal";
 import { WorkspacePageHeading } from "./workspace-page-heading";
-import { WorkspaceWeek } from "./workspace-week";
 import { useToast } from "./toast";
 import styles from "./admin-calendar.module.css";
 
 type CalendarRow = { hour: number; session?: ScheduleBlock };
 
-export function AdminCalendar({ bookings, date, venue, manager, register, operator, resortReserved = false, openBooking = false }: {
+export function AdminCalendar({ bookings, date, venue, manager, register, operator, resortReserved = false }: {
   bookings: CalendarBooking[];
   resortReserved?: boolean;
-  openBooking?: boolean;
   date: string;
   venue: VenueSettings;
   manager: boolean;
@@ -33,7 +30,7 @@ export function AdminCalendar({ bookings, date, venue, manager, register, operat
   operator: string;
 }) {
   const router = useRouter();
-  const [createOpen, setCreateOpen, createClosing] = useAnimatedModal<true>(openBooking && !resortReserved ? true : null);
+  const [createOpen, setCreateOpen, createClosing] = useAnimatedModal<true>();
   const [blockedBooking, setBlockedBooking, releaseClosing] = useAnimatedModal<CalendarBooking>();
   const showToast = useToast();
   const courts = calendarCourts(venue.courts ?? defaultCourts, bookings);
@@ -56,12 +53,15 @@ export function AdminCalendar({ bookings, date, venue, manager, register, operat
     return entries;
   });
   const pagination = useTablePage(rows.length, date);
-  const today = localDate();
-  const earliestDate = addDays(today, -365);
-  const latestDate = addDays(today, 30);
 
   return <div className={styles.calendar}>
     <WorkspacePageHeading title="Court calendar" actions={<>
+      <label className="console-date">
+        <CalendarDays size={16} aria-hidden="true" />
+        <input type="date" aria-label="View date" value={date}
+          min={addDays(localDate(), -365)} max={addDays(localDate(), 30)}
+          onChange={(event) => event.target.value && router.push(`/admin?date=${event.target.value}`)} />
+      </label>
       {resortReserved ? <Link href="/admin/resort" className="console-button primary">Manage resort reservations</Link> : <button type="button" className="console-button primary" onClick={() => setCreateOpen(true)}>
         <Plus size={16} aria-hidden="true" /> {manager ? "Add booking or block" : "Add walk-in"}
       </button>}
@@ -71,27 +71,9 @@ export function AdminCalendar({ bookings, date, venue, manager, register, operat
         <h2><time dateTime={date}>{formatDate(date, { weekday: "long", month: "long", day: "numeric", year: "numeric" })}</time></h2>
         <span>Philippine time</span>
       </div>
-      <div className={styles.dateControls} role="group" aria-label="Calendar date">
-        <label className="console-date">
-          <CalendarDays size={16} aria-hidden="true" />
-          <input type="date" aria-label="View date" value={date} min={earliestDate} max={latestDate}
-            onChange={(event) => event.target.value && router.push(`/admin?date=${event.target.value}`)} />
-        </label>
-        <div className={styles.dayNavigation}>
-          {date > earliestDate ? <DashboardLink className="icon-button" href={`/admin?date=${addDays(date, -1)}`}
-            aria-label="Previous day" prefetchOnIntent={false}><ChevronLeft size={17} aria-hidden="true" /></DashboardLink>
-            : <button type="button" className="icon-button" disabled aria-label="Previous day"><ChevronLeft size={17} aria-hidden="true" /></button>}
-          <DashboardLink className="console-button" href={`/admin?date=${today}`}
-            aria-current={date === today ? "date" : undefined} prefetchOnIntent={false}>Today</DashboardLink>
-          {date < latestDate ? <DashboardLink className="icon-button" href={`/admin?date=${addDays(date, 1)}`}
-            aria-label="Next day" prefetchOnIntent={false}><ChevronRight size={17} aria-hidden="true" /></DashboardLink>
-            : <button type="button" className="icon-button" disabled aria-label="Next day"><ChevronRight size={17} aria-hidden="true" /></button>}
-        </div>
-      </div>
       {register && <RegisterControl compact data={register} shift={register.active?.own_shift ?? undefined} operator={operator} ready />}
     </div>
-    <WorkspaceWeek date={date} min={earliestDate} max={latestDate} onChange={day => router.push(`/admin?date=${day}`, { scroll: false })} />
-    {resortReserved && <p className="private-day">Reserved for resort guests all day. Manage court time from the resort stay.</p>}
+    {resortReserved && <p className="notice">Private resort reserved. Public court play is closed; guest court reservations can be managed from the resort booking.</p>}
     {schedule.override && <p className={styles.override}>
       {schedule.override.name} · through {formatDate(schedule.override.end_date)}.
       {" "}Regular hours resume {formatDate(addDays(schedule.override.end_date, 1))}.
@@ -152,15 +134,8 @@ export function AdminCalendar({ bookings, date, venue, manager, register, operat
         View reservations for this date <ArrowUpRight size={16} aria-hidden="true" />
       </Link>
     </footer>
-    {!resortReserved && createOpen && <CreateBookingModal date={date} venue={venue} manager={manager}
-      onClose={() => {
-        setCreateOpen(null);
-        const url = new URL(window.location.href);
-        if (url.searchParams.has("new")) {
-          url.searchParams.delete("new");
-          window.history.replaceState(null, "", url);
-        }
-      }} closing={createClosing} />}
+    {createOpen && <CreateBookingModal date={date} venue={venue} manager={manager}
+      onClose={() => setCreateOpen(null)} closing={createClosing} />}
     {blockedBooking && <StaffCancelBookingModal booking={blockedBooking} releaseBlock closing={releaseClosing}
       onClose={() => setBlockedBooking(null)} onSaved={() => {
         showToast("Court block released.");
