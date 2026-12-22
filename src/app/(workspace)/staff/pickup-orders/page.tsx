@@ -32,6 +32,6 @@ export default async function StaffPickupOrders({ searchParams }: { searchParams
       <Link href={`${pickupOrdersPath}?view=history`} aria-current={history ? "page" : undefined} className={`button button-small ${history ? "button-dark" : "button-outline"}`}>History</Link>
     </nav>
     {list ? <PickupOrderQueue rows={list.rows} count={list.count} page={page} history={history} />
-      : <p className="error-message" role="alert">{error?.code === "PGRST202" ? "Apply migration 044 to enable pickup orders." : "Pickup orders couldn’t be loaded. Refresh and try again."}</p>}
+      : <p className="error-message" role="alert">{error?.code === "PGRST202" ? "Pickup orders are not available yet. Contact your system administrator." : "Pickup orders couldn’t be loaded. Refresh and try again."}</p>}
   </>;
 }

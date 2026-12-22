@@ -30,8 +30,8 @@
 .calendarRow > .block { margin: 16px; width: calc(100% - 32px); }
 .calendarRow > .slot { height: 30px; }
 .reportNote { width: 90%; margin-bottom: 25px; }
-.product { padding: 16px; display: grid; gap: 16px; }
-.productImage { height: 130px; }
+.product { padding: 12px; display: grid; grid-template-columns: 54px minmax(0, 1fr); align-items: center; gap: 8px 12px; }
+.productImage { height: 60px; grid-row: span 2; }
 .cart { min-height: 280px; }
 .button { min-height: 42px; border-radius: 6px; }
 .field { display: grid; gap: 12px; min-width: 0; }

@@ -328,10 +328,6 @@ dialog.rankingsPanel :global(.modal-header) h2 {
   background: #edf4e3;
 }
 
-.rankingsPanelContent [data-top-rank="1"] td:first-child {
-  box-shadow: inset 3px 0 #799f51;
-}
-
 .rankingsPanelContent [data-top-rank="1"] .rankPlace {
   background: #d7e9ae;
   color: #25432f;
@@ -700,6 +696,15 @@ dialog.rankingsPanel :global(.modal-header) h2 {
 .toolbar {
   align-items: flex-end;
 }
+:global(.club-app) .toolbar {
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--dashboard-panel-radius);
+  background: var(--dashboard-surface);
+}
+:global(.club-app) .panel { box-shadow: none; }
+:global(.club-app) .boardHeading h2 { font-size: 1.125rem; font-weight: 650; }
+:global(.club-app) .controls { gap: 8px; }
 
 .toolbar :global(.field) {
   width: min(100%, 330px);

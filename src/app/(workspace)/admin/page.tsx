@@ -10,7 +10,7 @@ import { getRegisterDay } from "@/lib/register-data";
 export default async function AdminPage({
   searchParams,
 }: {
-  searchParams: Promise<{ date?: string }>;
+  searchParams: Promise<{ date?: string; new?: string }>;
 }) {
   const params = await searchParams;
   const today = localDate();
@@ -20,14 +20,15 @@ export default async function AdminPage({
     params.date <= addDays(today, 30)
       ? params.date
       : today;
+  const openBooking = params.new === "1" && date >= today;
   return (
-    <Suspense key={date} fallback={<WorkspaceRouteLoading />}>
-      <CalendarData date={date} />
+    <Suspense key={`${date}:${openBooking}`} fallback={<WorkspaceRouteLoading />}>
+      <CalendarData date={date} openBooking={openBooking} />
     </Suspense>
   );
 }
 
-async function CalendarData({ date }: { date: string }) {
+async function CalendarData({ date, openBooking }: { date: string; openBooking: boolean }) {
   const { user, staff, role } = await getSession();
   if (!staff) return null;
   const manager = role !== "cashier";
@@ -52,6 +53,7 @@ async function CalendarData({ date }: { date: string }) {
     <AdminCalendar
       bookings={result}
       resortReserved={resortReserved}
+      openBooking={openBooking}
       date={date}
       venue={venue}
       manager={manager}

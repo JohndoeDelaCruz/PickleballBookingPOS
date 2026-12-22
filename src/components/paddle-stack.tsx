@@ -310,7 +310,11 @@ export function PaddleStackStaff({
     }
   }
 
-  if (!slot) return <p className="notice">There are no open-play sessions left on today’s schedule.</p>;
+  if (!slot) return <section className="panel stack-empty-state">
+    <h2>No open-play sessions available</h2>
+    <p>Check the court calendar for scheduled play.</p>
+    <Link href="/admin" className="console-button">View court calendar</Link>
+  </section>;
   return (
     <div className={styles.stack}>
       <div className={styles.toolbar}>

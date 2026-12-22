@@ -1,19 +1,30 @@
 "use client";
+import { useEffect, useState } from "react";
 
-export function WorkspaceTabs<T extends string>({ id, label, items, value, onChange }: {
+export function WorkspaceTabs<T extends string>({ id, label, items, value, onChange, adaptive = false }: {
   id: string;
   label: string;
   items: readonly { id: T; label: string }[];
   value: T;
   onChange: (value: T) => void;
+  adaptive?: boolean;
 }) {
-  return <div className="workspace-tabs" role="tablist" aria-label={label}>
+  const [vertical, setVertical] = useState(false);
+  useEffect(() => {
+    if (!adaptive) return;
+    const query = window.matchMedia("(min-width: 1250px)");
+    const update = () => setVertical(query.matches);
+    update();
+    query.addEventListener("change", update);
+    return () => query.removeEventListener("change", update);
+  }, [adaptive]);
+  return <div className={`workspace-tabs${adaptive ? " settings-section-tabs" : ""}`} role="tablist" aria-label={label} aria-orientation={vertical ? "vertical" : "horizontal"}>
     {items.map((item, index) => <button key={item.id} type="button" role="tab"
       id={`${id}-tab-${item.id}`} aria-controls={`${id}-panel-${item.id}`}
       aria-selected={value === item.id} tabIndex={value === item.id ? 0 : -1}
       onClick={() => onChange(item.id)} onKeyDown={(event) => {
-        const next = event.key === "ArrowRight" ? (index + 1) % items.length
-          : event.key === "ArrowLeft" ? (index + items.length - 1) % items.length
+        const next = event.key === (vertical ? "ArrowDown" : "ArrowRight") ? (index + 1) % items.length
+          : event.key === (vertical ? "ArrowUp" : "ArrowLeft") ? (index + items.length - 1) % items.length
           : event.key === "Home" ? 0 : event.key === "End" ? items.length - 1 : undefined;
         if (next === undefined) return;
         event.preventDefault();

@@ -48,6 +48,9 @@
 .reservationFilters a { display: inline-flex; align-items: center; min-height: 40px; padding: 7px 12px; font-size: 14px; border-radius: var(--dashboard-control-radius); color: var(--muted); }
 .reservationFilters a[aria-current="page"] { color: var(--dashboard-selected-ink); background: var(--dashboard-selected); font-weight: 600; }
 .reservationFilters a:hover { background: var(--dashboard-hover); }
+.reservationToolbar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+.reservationSearch { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; width: 100%; }
+.reservationSearch :global(.inline-search) { flex: 1 1 230px; }
 .adminPackages { background: var(--dashboard-surface); border: 1px solid var(--line); border-radius: var(--dashboard-panel-radius); padding: 18px; }
 .adminPackages h2 { font-size: 18px; margin: 0 0 8px; font-weight: 650; }
 .adminPackages details + details { border-block-start: 1px solid var(--line); }

@@ -111,7 +111,7 @@ export function FinanceDashboard({
         </div>
       } />
       {!refreshing && <WorkspaceTabs id="finance" label="Booking finance views" value={view}
-        items={[{ id: "month", label: "Monthly summary" }, { id: "daily", label: "Daily ledger" }]} onChange={(next) => {
+        items={[{ id: "month", label: "Monthly summary" }, { id: "daily", label: "Daily records" }]} onChange={(next) => {
           const url = new URL(window.location.href);
           url.searchParams.set("view", next);
           window.history.replaceState(null, "", url);
@@ -377,7 +377,7 @@ export function FinanceDashboard({
                         </small>
                       </td>
                       <td>
-                        <Link className="text-link" href={`/booking/${b.id}`}>
+                        <Link className="text-link" href={`/admin/court-reservations/${b.id}`}>
                           {b.customer_name}
                         </Link>
                         <small>{b.reference}</small>

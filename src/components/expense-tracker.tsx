@@ -51,7 +51,7 @@ export function ExpenseTracker({ report, month, page, today, manager }: {
     {!manager && !report.active_shift && (
       <p className="notice"><span><Link href="/staff?tab=reports" className="text-link">Open your shift</Link> to record cash expenses from the register.</span></p>
     )}
-    <dl className={styles.totals}>
+    <dl className={`${styles.totals} expense-totals`}>
       <div className="panel">
         <dt>{manager ? "Total expenses" : "Your drawer expenses"}</dt>
         <dd>{peso(report.total_cents)}</dd>

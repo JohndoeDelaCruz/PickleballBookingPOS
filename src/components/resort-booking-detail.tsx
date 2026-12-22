@@ -35,7 +35,7 @@ export function ResortBookingDetail({ booking, venue, settings, courts, linked, 
         <dl className={styles.rows}><div><dt>Payment received</dt><dd>{money(booking.paid_cents / 100)}</dd></div><div><dt>Outstanding balance</dt><dd>{money((booking.total_cents - booking.paid_cents) / 100)}</dd></div></dl>
       </section>
       {booking.status === "confirmed" && settings && (owner || staff) && <GuestCourtForm booking={booking} settings={settings} venue={venue} courts={courts} staff={staff && !owner} />}
-      {linked.length > 0 && <section className={styles.card}><h2>Associated court bookings</h2><div className={styles.list}>{linked.map(b => <Link className={styles.booking} href={`/booking/${b.id}`} key={b.id}>
+      {linked.length > 0 && <section className={styles.card}><h2>Associated court bookings</h2><div className={styles.list}>{linked.map(b => <Link className={styles.booking} href={staff && !owner ? `/admin/court-reservations/${b.id}` : `/booking/${b.id}`} key={b.id}>
         <strong>{formatDate(b.booking_date)} · {formatHour(b.start_hour)}–{formatHour(b.start_hour + b.duration)}</strong><span>{money(b.total_amount)} · {b.status.replaceAll("_", " ")}</span>
       </Link>)}</div></section>}
     </div>

@@ -22,6 +22,14 @@
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
 }
+:global(.workspace-app) .totals {
+  gap: 0;
+  background: var(--dashboard-surface);
+  border: 1px solid var(--line);
+  border-radius: var(--dashboard-panel-radius);
+}
+:global(.workspace-app) .totals > div { border: 0; border-radius: 0; background: transparent; }
+:global(.workspace-app) .totals dd { font-size: 1.5rem; font-weight: 650; }
 
 .table .description {
   min-width: 180px;

@@ -21,12 +21,12 @@ import { useToast } from "./toast";
 
 const sections = [
   { id: "details", label: "Venue details" },
-  { id: "membership", label: "Membership" },
   { id: "courts", label: "Courts" },
-  { id: "schedule", label: "Hours & rates" },
-  { id: "payments", label: "Payments" },
-  { id: "equipment", label: "Rentals & limits" },
+  { id: "schedule", label: "Court hours & prices" },
+  { id: "payments", label: "Payment details" },
+  { id: "equipment", label: "Equipment rental" },
   { id: "policy", label: "Booking rules" },
+  { id: "membership", label: "Membership plans" },
 ] as const;
 type SettingsSection = (typeof sections)[number]["id"];
 
@@ -230,17 +230,17 @@ export function SettingsForm({ initial, courtsReady = false, membership }: {
             {section === "membership" ? "View membership page" : "View website"} <ArrowUpRight size={15} />
           </a>
       </>} />
-      {(hasDraft || otherDrafts.length > 0) && <div className="settings-status-bar" role="status">
-        {hasDraft && <span className="settings-unsaved">Unsaved changes in this section</span>}
-        {otherDrafts.length > 0 && <span className="settings-unsaved">
+      {otherDrafts.length > 0 && <div className="settings-status-bar" role="status">
+        <span className="settings-unsaved">
           Unsaved elsewhere · {otherDrafts.map(({ label }) => label).join(", ")}
-        </span>}
+        </span>
       </div>}
+      <div className="venue-settings-workspace">
       <select className="settings-section-picker" aria-label="Venue settings section" value={section}
         onChange={event => selectSection(event.target.value as SettingsSection)}>
         {availableSections.map(({ id, label }) => <option value={id} key={id}>{label}</option>)}
       </select>
-      <WorkspaceTabs id="settings" label="Venue settings sections" items={availableSections} value={section} onChange={selectSection} />
+      <WorkspaceTabs id="settings" label="Venue settings sections" items={availableSections} value={section} onChange={selectSection} adaptive />
       <div className="venue-settings-layout">
         <div className="venue-settings-main">
         <div id="settings-panel-courts" role="tabpanel" aria-labelledby="settings-tab-courts" hidden={section !== "courts"} tabIndex={0}>
@@ -442,14 +442,15 @@ export function SettingsForm({ initial, courtsReady = false, membership }: {
               {currentFeedback.message}
             </div>
           )}
-          <div className="settings-save workspace-save-bar">
+          <div className="settings-save workspace-save-bar" data-dirty={hasDraft || undefined}>
+            <span role="status" className="settings-save-state">{pending ? "Saving changes" : hasDraft ? "Unsaved changes" : "Section saved"}</span>
             <button
               className="console-button primary"
               type="submit"
               disabled={pending || uploading || !hasDraft}
             >
               <Save size={16} />
-              {pending ? "Saving…" : `Save ${sections.find(({ id }) => id === section)?.label.toLowerCase() ?? "changes"}`}
+              {pending ? "Saving…" : "Save changes"}
             </button>
           </div>
         </form>
@@ -479,7 +480,7 @@ export function SettingsForm({ initial, courtsReady = false, membership }: {
               ["GCash QR image", Boolean(publishedVenue.gcash_qr_url)],
               ["Venue address", Boolean(publishedVenue.address)],
               ["Contact details", Boolean(publishedVenue.phone || publishedVenue.email)],
-            ].map(([label, done]) => (
+            ].map(([label, done], index) => (
               <li
                 key={String(label)}
                 className={done ? "checklist-done" : ""}
@@ -488,6 +489,10 @@ export function SettingsForm({ initial, courtsReady = false, membership }: {
                   size={16}
                 />
                 {label}
+                {!done && <button type="button" className="text-link" aria-label={`Set up ${label}`}
+                  onClick={() => selectSection(index === 0 ? "schedule" : index < 3 ? "payments" : "details")}>
+                  Set up
+                </button>}
               </li>
             ))}
           </ul>
@@ -501,8 +506,9 @@ export function SettingsForm({ initial, courtsReady = false, membership }: {
                 : "Complete the required details and enable online reservations in Booking rules."}
             </span>
           </div>
-          <button type="button" onClick={() => selectSection("schedule")} className="console-button settings-schedule-link">Edit hours & rates <CalendarDays size={16} /></button>
+          {!canBook(publishedVenue) && <button type="button" onClick={() => selectSection("policy")} className="console-button settings-schedule-link">Booking rules <ArrowUpRight size={16} /></button>}
         </details>
+      </div>
       </div>
     </>
   );

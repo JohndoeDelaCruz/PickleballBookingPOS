@@ -34,8 +34,8 @@ function Stats({ count = 4, settings = false, finance = false, overview = false 
 function Toolbar() {
   return <div className={styles.toolbar}><Block className={styles.search} /><Block className={styles.action} /></div>;
 }
-function Panel({ children }: { children: ReactNode }) {
-  return <section className="console-panel"><div className="panel-heading"><Block className={styles.label} /></div><div className={styles.panelBody}>{children}</div></section>;
+function Panel({ children, className = "" }: { children: ReactNode; className?: string }) {
+  return <section className={`console-panel ${className}`}><div className="panel-heading"><Block className={styles.label} /></div><div className={styles.panelBody}>{children}</div></section>;
 }
 function Table({ columns = 5, rows = 5 }: { columns?: number; rows?: number }) {
   return <section className={`console-panel ${styles.tableScroll}`}>
@@ -50,15 +50,16 @@ function Fields({ count = 4 }: { count?: number }) {
 }
 function Overview({ courtCount = 2 }: { courtCount?: number }) {
   return <div className={`overview-content ${styles.overview}`}>
+    <div className="overview-shortcuts"><Block className={styles.action} /><Block className={styles.action} /><Block className={styles.action} /></div>
     <div className="console-panel overview-register">
       {["register", "staff"].map((key) => <div className={styles.registerRow} key={key}>
         <Block className={styles.square} /><Block className={styles.label} /><Block className={styles.registerAction} />
       </div>)}
     </div>
     <div className="overview-operations">
-      <Panel><Block className={styles.line} /><Block className={styles.line} /></Panel>
-      <Panel>{Array.from({ length: Math.min(4, courtCount) }, (_, index) => <div className={styles.timeline} key={index}><Block className={styles.label} /><Block className={styles.session} /></div>)}</Panel>
-      <Stats overview />
+      <Panel className="overview-attention"><Block className={styles.line} /><Block className={styles.line} /></Panel>
+      <Panel className="overview-schedule">{Array.from({ length: Math.min(4, courtCount) }, (_, index) => <div className={styles.timeline} key={index}><Block className={styles.label} /><Block className={styles.session} /></div>)}</Panel>
+      <section className="console-panel overview-summary"><div className="panel-heading"><Block className={styles.label} /></div><Stats overview /></section>
     </div>
     <Table rows={3} />
   </div>;

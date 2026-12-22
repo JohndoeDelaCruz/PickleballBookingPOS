@@ -34,6 +34,7 @@ export function workspaceTabLocation(current: string, tab: WorkspaceTab, review 
     params.delete("scope");
     params.delete("q");
   }
+  if (previous !== "inventory" || tab !== "inventory") params.delete("stock");
   if (tab === "bookings" && review) params.set("review", "1");
   else params.delete("review");
   return url.href;
@@ -46,7 +47,8 @@ export function reservationsForDateHref(date: string, reference?: string) {
 }
 
 export function workspaceView(path: string, tab?: unknown): WorkspaceView {
-  if (path === "/admin/resort") return "resort";
+  if (path === "/admin/resort" || path.startsWith("/admin/resort/")) return "resort";
+  if (path.startsWith("/admin/court-reservations/")) return "bookings";
   if (path === paddleStackPath) return "paddle-stack";
   if (path === pickupOrdersPath) return "pickup-orders";
   if (path === "/admin/settings") return "settings";

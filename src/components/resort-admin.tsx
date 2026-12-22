@@ -6,6 +6,9 @@ import Link from "next/link";
 import { saveResortPackage, saveResortSettings, staffResortAction } from "@/app/resort/actions";
 import { money } from "@/lib/booking";
 import { resortPackageTime, resortStatusLabels, resortStayTime, type ResortBooking, type ResortPackage, type ResortSettings } from "@/lib/resort";
+import { Modal } from "./modal";
+import { useAnimatedModal } from "./use-animated-modal";
+import { useToast } from "./toast";
 import styles from "./resort.module.css";
 
 const dayLabels = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
@@ -72,13 +75,45 @@ export function ResortSettingsEditor({ settings }: { settings: ResortSettings })
   </FormCard>;
 }
 
+const resortActions = {
+  verify: { title: "Review GCash payment", button: "Confirm payment", feedback: "Payment confirmed.", destructive: false },
+  reject: { title: "Reject GCash payment?", button: "Reject payment", feedback: "Payment rejected.", destructive: true },
+  cancel: { title: "Cancel resort reservation?", button: "Cancel reservation", feedback: "Reservation cancelled.", destructive: true },
+  no_show: { title: "Mark guest as no-show?", button: "Mark no-show", feedback: "Reservation marked no-show.", destructive: true },
+  balance: { title: "Record balance payment", button: "Record payment", feedback: "Balance payment recorded.", destructive: false },
+} as const;
+type ResortAction = keyof typeof resortActions;
+
 export function ResortAdminBooking({ booking: r, manager }: { booking: ResortBooking; manager: boolean }) {
-  const router = useRouter(); const [pending, start] = useTransition(); const [error, setError] = useState("");
+  const router = useRouter();
+  const toast = useToast();
+  const [pending, start] = useTransition(), [error, setError] = useState("");
+  const [action, setAction, closing] = useAnimatedModal<{ kind: ResortAction; reference: string }>();
   const [method, setMethod] = useState("cash");
-  const run = (action: string, reference = "") => {
-    if (["cancel", "no_show", "reject", "verify", "balance"].includes(action) && !window.confirm(action === "verify" ? "Verify that the payment was received?" : action === "balance" ? "Confirm the balance was collected?" : `${action === "no_show" ? "Mark as no-show" : action === "reject" ? "Reject payment and release" : "Cancel"} this reservation?`)) return;
-    setError(""); start(async () => { const result = await staffResortAction(r.id, action, method, reference); if (result.error) setError(result.error); else router.refresh(); });
+  const run = (kind: ResortAction, reference = "") => {
+    setError("");
+    setAction({ kind, reference });
   };
+  const prompt = action && resortActions[action.kind];
+  const paymentAction = action?.kind === "verify" || action?.kind === "reject" || action?.kind === "balance";
+  function submitAction(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!action || pending || closing) return;
+    setError("");
+    start(async () => {
+      try {
+        const result = await staffResortAction(r.id, action.kind, action.kind === "balance" ? method : "gcash", action.reference);
+        if (result.error) setError(result.error);
+        else {
+          toast(resortActions[action.kind].feedback);
+          setAction(null);
+          router.refresh();
+        }
+      } catch {
+        setError("Couldn’t confirm the change. Refresh the reservation and try again.");
+      }
+    });
+  }
   return <article className={`${styles.booking} ${styles.adminBooking}`}><header className={styles.row}>
     <div><h2>{r.customer_name}</h2><p>{r.package_name} · {r.guest_count} guests · {resortStayTime(r)}</p>
       <p className="small-print">{r.reference} · {r.customer_phone}</p></div>
@@ -90,10 +125,16 @@ export function ResortAdminBooking({ booking: r, manager }: { booking: ResortBoo
     </dl>
     {r.payment_reference && r.status === "awaiting_verification" && <p>GCash reference {r.payment_reference} · Verify {money(r.initial_payment_cents/100)}</p>}
     <div className={styles.actions}>
-      <Link href={`/resort/reservations/${r.id}`} className="button button-small button-outline">Details{r.status === "confirmed" ? " & guest court" : ""}</Link>
-      {manager && r.status === "awaiting_verification" && <><button type="button" className="button button-small button-lime" disabled={pending} onClick={() => run("verify")}>Confirm payment</button><button type="button" className="button button-small button-outline" disabled={pending} onClick={() => run("reject")}>Reject payment</button></>}
-      {manager && ["awaiting_payment","awaiting_verification","confirmed"].includes(r.status) && <button type="button" className="button button-small button-outline" disabled={pending} onClick={() => run("cancel")}>Cancel</button>}
-      {manager && r.status === "confirmed" && new Date(`${r.start_at}+08:00`).getTime() <= Date.now() && <button type="button" className="button button-small button-outline" disabled={pending} onClick={() => run("no_show")}>Mark no-show</button>}
+      {manager && r.status === "awaiting_verification" && <button type="button" className="button button-small button-lime" disabled={pending} onClick={() => run("verify")}>Review GCash payment</button>}
+      <Link href={`/admin/resort/${r.id}`} className="button button-small button-outline">{r.status === "confirmed" ? "Details & guest courts" : "View reservation"}</Link>
+      {manager && ["awaiting_payment","awaiting_verification","confirmed"].includes(r.status) && <details className="booking-more-actions">
+        <summary>More actions</summary>
+        <div>
+          {r.status === "awaiting_verification" && <button type="button" className="console-button small destructive" disabled={pending} onClick={() => run("reject")}>Reject payment</button>}
+          <button type="button" className="console-button small destructive" disabled={pending} onClick={() => run("cancel")}>Cancel reservation</button>
+          {r.status === "confirmed" && new Date(`${r.start_at}+08:00`).getTime() <= Date.now() && <button type="button" className="console-button small destructive" disabled={pending} onClick={() => run("no_show")}>Mark no-show</button>}
+        </div>
+      </details>}
     </div>
     {r.status === "confirmed" && r.paid_cents < r.total_cents && <details className={styles.collectBalance}>
       <summary>Collect balance</summary>
@@ -103,6 +144,27 @@ export function ResortAdminBooking({ booking: r, manager }: { booking: ResortBoo
       <div className={styles.full}><button className="button button-small button-lime" disabled={pending}>Record balance payment</button></div>
       </form>
     </details>}
-    {error && <p className={styles.error} role="alert">{error}</p>}
+    {action && prompt && <Modal title={prompt.title} closing={closing} onClose={() => { if (!pending) setAction(null); }}>
+      <form className={styles.stack} onSubmit={submitAction}>
+        <p><strong>{r.customer_name}</strong> · {r.reference}</p>
+        {paymentAction ? <>
+          <dl className={styles.bookingAmounts}>
+            <div><dt>Amount</dt><dd>{money((action.kind === "balance" ? r.total_cents - r.paid_cents : r.initial_payment_cents) / 100)}</dd></div>
+            <div><dt>Payment method</dt><dd>{action.kind === "balance" && method === "cash" ? "Cash" : "GCash"}</dd></div>
+            {(action.kind === "balance" ? action.reference : r.payment_reference) && <div><dt>Reference</dt><dd>{action.kind === "balance" ? action.reference : r.payment_reference}</dd></div>}
+          </dl>
+          <label className="checkbox-label"><input type="checkbox" required />
+            {action.kind === "reject" ? "I checked GCash and could not match the payment." : action.kind === "balance" && method === "cash" ? "I received the cash payment." : "I matched the amount and reference in the venue's GCash account."}
+          </label>
+        </> : <p>This releases the reservation dates. Payments already recorded stay in the transaction history.</p>}
+        {error && <p className={styles.error} role="alert">{error}</p>}
+        <div className={styles.actions}>
+          <button type="button" className="console-button" disabled={pending} onClick={() => setAction(null)}>Go back</button>
+          <button type="submit" className={`console-button primary${prompt.destructive ? " destructive" : ""}`} disabled={pending || closing}>
+            {pending ? "Saving…" : prompt.button}
+          </button>
+        </div>
+      </form>
+    </Modal>}
   </article>;
 }

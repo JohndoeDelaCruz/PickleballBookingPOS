@@ -64,7 +64,7 @@ function AccountSearch({ query }: { query: string }) {
 
 export function AccountRoles(props: AccountRolesProps) {
   return <>
-    <WorkspacePageHeading title="Access" />
+    <WorkspacePageHeading title="Account access" />
     <section className="console-panel" aria-labelledby="account-roles">
       <div className={`panel-heading ${styles.toolbar}`}>
         <h2 id="account-roles">Accounts</h2>

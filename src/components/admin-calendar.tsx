@@ -20,9 +20,10 @@ import styles from "./admin-calendar.module.css";
 
 type CalendarRow = { hour: number; session?: ScheduleBlock };
 
-export function AdminCalendar({ bookings, date, venue, manager, register, operator, resortReserved = false }: {
+export function AdminCalendar({ bookings, date, venue, manager, register, operator, resortReserved = false, openBooking = false }: {
   bookings: CalendarBooking[];
   resortReserved?: boolean;
+  openBooking?: boolean;
   date: string;
   venue: VenueSettings;
   manager: boolean;
@@ -30,7 +31,7 @@ export function AdminCalendar({ bookings, date, venue, manager, register, operat
   operator: string;
 }) {
   const router = useRouter();
-  const [createOpen, setCreateOpen, createClosing] = useAnimatedModal<true>();
+  const [createOpen, setCreateOpen, createClosing] = useAnimatedModal<true>(openBooking && !resortReserved ? true : null);
   const [blockedBooking, setBlockedBooking, releaseClosing] = useAnimatedModal<CalendarBooking>();
   const showToast = useToast();
   const courts = calendarCourts(venue.courts ?? defaultCourts, bookings);
@@ -145,8 +146,15 @@ export function AdminCalendar({ bookings, date, venue, manager, register, operat
         View reservations for this date <ArrowUpRight size={16} aria-hidden="true" />
       </Link>
     </footer>
-    {createOpen && <CreateBookingModal date={date} venue={venue} manager={manager}
-      onClose={() => setCreateOpen(null)} closing={createClosing} />}
+    {!resortReserved && createOpen && <CreateBookingModal date={date} venue={venue} manager={manager}
+      onClose={() => {
+        setCreateOpen(null);
+        const url = new URL(window.location.href);
+        if (url.searchParams.has("new")) {
+          url.searchParams.delete("new");
+          window.history.replaceState(null, "", url);
+        }
+      }} closing={createClosing} />}
     {blockedBooking && <StaffCancelBookingModal booking={blockedBooking} releaseBlock closing={releaseClosing}
       onClose={() => setBlockedBooking(null)} onSaved={() => {
         showToast("Court block released.");

@@ -54,10 +54,15 @@ test("staff review navigation keeps reservation filters in history and clears th
   assert.equal(workspaceTabLocation(review, "bookings"), reservations);
   assert.equal(workspaceTabLocation(review, "overview"), "https://example.test/staff?tab=overview&date=2026-12-05");
   assert.equal(workspaceTabLocation(review, "bookings", true), review);
+  const inventory = "https://example.test/staff?tab=inventory&date=2026-12-05&stock=low";
+  assert.equal(workspaceTabLocation(inventory, "inventory"), inventory);
+  assert.equal(workspaceTabLocation(inventory, "overview"), "https://example.test/staff?tab=overview&date=2026-12-05");
 });
 
 test("dashboard route feedback follows resort and staff service pages", () => {
   assert.equal(workspaceView("/admin/resort"), "resort");
+  assert.equal(workspaceView("/admin/resort/example-booking"), "resort");
+  assert.equal(workspaceView("/admin/court-reservations/example-booking"), "bookings");
   assert.equal(workspaceView("/staff/pickup-orders"), "pickup-orders");
   assert.equal(workspaceView("/staff/paddle-stack"), "paddle-stack");
   assert.equal(workspaceView("/admin"), "calendar");

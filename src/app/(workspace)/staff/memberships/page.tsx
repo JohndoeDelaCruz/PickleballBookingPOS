@@ -92,11 +92,16 @@ export default async function MembershipReviewPage({ searchParams }: { searchPar
   const allApplications = focus && <Link className="button button-small button-outline"
     href={membershipSectionHref(focus.section, { pages })}>{focus.section === "pending" ? "Show all pending" : "Show full history"}</Link>;
   const applicationsError = <p className="error-message membership-review-message" role="alert">
-    Membership applications couldn’t be loaded. Check that migration 033 is applied, then refresh.
+    Membership applications couldn’t be loaded. Refresh and try again. If the problem continues, contact your system administrator.
   </p>;
   return <>
     <WorkspacePageHeading title="Memberships" actions={<MembershipSale plans={salePlans} gcash={gcash}
       canCancelSale={role === "owner" || role === "manager"} />} />
+    <nav className="membership-jump-links" aria-label="Membership sections">
+      <a href={`#${membershipSections.pending.id}`}>Payments to review {counts.pending !== undefined && <span>{counts.pending}</span>}</a>
+      <a href={`#${membershipSections.active.id}`}>Active members {counts.active !== undefined && <span>{counts.active}</span>}</a>
+      <a href={`#${membershipSections.reviewed.id}`}>Review history</a>
+    </nav>
     <div className="membership-sections">
       <MembershipSectionCard section="pending" count={counts.pending} action={focus?.section === "pending" && allApplications}>
         {pendingList ? <MembershipReviewTable rows={pendingList.rows} count={pendingList.row_count} pages={pages} focus={focus} reviewed={false} />
@@ -105,7 +110,7 @@ export default async function MembershipReviewPage({ searchParams }: { searchPar
       <MembershipSectionCard section="active" count={counts.active}>
         {activeList ? <ActiveMembersTable rows={activeList.rows} count={activeList.row_count} pages={pages} application={focus} />
           : <p className="error-message membership-review-message" role="alert">{active.error?.code === "PGRST202"
-            ? "Apply migration 037 to view active members." : "Active members couldn’t be loaded. Please refresh and try again."}</p>}
+            ? "Active member records are not available yet. Contact your system administrator." : "Active members couldn’t be loaded. Please refresh and try again."}</p>}
       </MembershipSectionCard>
       <MembershipSectionCard section="reviewed" count={counts.reviewed} action={focus?.section === "reviewed" && allApplications}>
         {reviewedList ? <MembershipReviewTable rows={reviewedList.rows} count={reviewedList.row_count} pages={pages} focus={focus} reviewed />
