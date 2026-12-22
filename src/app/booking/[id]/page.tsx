@@ -30,9 +30,9 @@ export default async function BookingPage({
   return (
     <main id="main" className="container content-page player-dashboard">
       <div className="page-heading">
-        <Link href="/my-bookings/all" className="breadcrumb">
+        <Link href={b.resort_booking_id ? `/resort/reservations/${b.resort_booking_id}` : "/my-bookings/all"} className="breadcrumb">
           <ArrowLeft size={13} aria-hidden="true" />
-          All bookings
+          {b.resort_booking_id ? "Resort reservation" : "All bookings"}
         </Link>
         <h1>Booking details</h1>
       </div>

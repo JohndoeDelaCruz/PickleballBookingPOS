@@ -94,7 +94,7 @@ export function Header({
     return null;
   const wordmark = <PublicWordmark venueName={venueName} />;
   const links = [
-    { href: "/#club", label: "The resort" },
+    { href: "/resort", label: "The resort" },
     { href: "/#play", label: "Pickleball" },
     { href: "/#journal", label: "Gallery" },
   ];

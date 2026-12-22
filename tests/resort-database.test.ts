@@ -1,0 +1,111 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { readdir, readFile } from "node:fs/promises";
+import { PGlite } from "@electric-sql/pglite";
+import { btree_gist } from "@electric-sql/pglite/contrib/btree_gist";
+
+test("resort stays exclusively reserve their dates and guest courts retain independent pricing and payment", async () => {
+  const db = new PGlite({ extensions: { btree_gist } });
+  const customer = randomUUID(), other = randomUUID(), staff = randomUUID();
+  async function call<T>(user: string, name: string, args: unknown[] = []) {
+    await db.query("select set_config('request.jwt.claim.sub', $1, false)", [user]);
+    await db.exec(user ? "set role authenticated" : "set role anon");
+    try {
+      const params = args.map((_, index) => `$${index+1}`).join(", ");
+      return (await db.query<{ result: T }>(`select public.${name}(${params}) as result`, args)).rows[0].result;
+    } finally { await db.exec("reset role"); }
+  }
+  try {
+    await db.exec(`
+      create role anon; create role authenticated;
+      create schema auth; create schema storage; create schema extensions;
+      set search_path = public, extensions;
+      grant usage on schema public, auth, storage to anon, authenticated;
+      create table auth.users(id uuid primary key, email text, email_confirmed_at timestamptz, raw_user_meta_data jsonb);
+      create function auth.uid() returns uuid language sql stable as
+        $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid;$$;
+      create table storage.buckets(id text primary key, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]);
+      create table storage.objects(id uuid primary key default gen_random_uuid(), bucket_id text, name text);
+      alter table storage.objects enable row level security;
+      grant select, insert, update on storage.objects to anon, authenticated;
+      alter default privileges grant execute on functions to anon, authenticated;
+      alter default privileges grant all on tables to anon, authenticated;
+    `);
+    for (const migration of (await readdir("supabase/migrations")).filter(n => n.endsWith(".sql")).sort()) {
+      await db.exec(await readFile(`supabase/migrations/${migration}`, "utf8"));
+    }
+    await db.query("insert into auth.users(id,email,email_confirmed_at) values ($1,'customer@example.test',now()),($2,'other@example.test',now()),($3,'owner@example.test',now())", [customer, other, staff]);
+    await db.query("insert into public.staff_members(user_id,role) values($1,'owner')", [staff]);
+    const schedule = { weekly: [{id:"court",days:[1,2,3,4,5,6,7],start:7,end:18,kind:"court",rate:150,capacity:8},{id:"open",days:[1,2,3,4,5,6,7],start:18,end:22,kind:"open_play",rate:150,capacity:12}],overrides:[] };
+    await db.query("update public.venue_settings set gcash_name='Casa',gcash_qr_url='https://example.test/qr.png',booking_enabled=true, equipment_rental_price=50,equipment_rental_hourly=true,schedule_config=$1", [JSON.stringify(schedule)]);
+    await db.exec(await readFile("supabase/configure-casa-anastacia.sql", "utf8"));
+    assert.equal((await db.query<{ count:number }>("select count(*)::int as count from public.courts where active")).rows[0].count,1);
+    assert.equal((await db.query<{ count:number }>("select count(*)::int as count from public.membership_settings where open_play_discount_enabled and open_play_discount_cents=3000 and open_play_member_floor_cents=12000")).rows[0].count,2);
+    await db.exec("update public.resort_packages set max_guests=35");
+    const dates = (await db.query<{a:string;b:string;c:string;d:string}>("select ((now() at time zone 'Asia/Manila')::date+2)::text a, ((now() at time zone 'Asia/Manila')::date+3)::text b, ((now() at time zone 'Asia/Manila')::date+4)::text c, ((now() at time zone 'Asia/Manila')::date+5)::text d")).rows[0];
+    const packages = (await db.query<{id:string;name:string}>("select id,name from public.resort_packages")).rows;
+    const day = packages.find(p => p.name === "Day tour")!.id;
+    const overnight = packages.find(p => p.name === "Overnight")!.id;
+    const reserve = (who: string, pkg: string, date: string, total: number, guests=25, hours=0, gas=false) => call<string>(who,"reserve_resort",[pkg,date,guests,hours,gas,"Test guest","09171234567",false,total]);
+    const court = (who: string, date: string) => call<{id?:string;error?:string}>(who,"request_customer_booking_v2",["reserve_court",JSON.stringify({booking_date:date,court_id:1,start_hour:10,duration:2,customer_name:"Player",customer_phone:"09171234567",payment_option:"full",equipment_quantity:1,expected_total_cents:40000})]);
+    const publicHold = await court(other, dates.c);
+    assert.ok(publicHold.id, publicHold.error);
+    await assert.rejects(() => reserve(customer, day, dates.c,1100000), /public court reservations/);
+    await call(other,"request_customer_booking_v2",["cancel",JSON.stringify({booking_id:publicHold.id})]);
+    const stay = await reserve(customer,overnight,dates.a,1360000,26,0,true);
+    assert.equal(await call("", "is_resort_day_reserved",[dates.a]),true);
+    assert.match((await court(other, dates.a)).error ?? "",/resort guests/);
+    assert.equal(await call("", "is_resort_day_reserved",[dates.b]),true);
+    assert.equal(await call("", "is_resort_day_reserved",[dates.c]),false);
+    assert.equal(await call("", "is_resort_day_reserved",[dates.d]),false);
+    const availability = (await db.query<{status:string;duration:number}>("select * from public.get_availability($1)",[dates.a])).rows;
+    assert.ok(availability.length && availability.every(s => s.status === "blocked" && s.duration === 24));
+    assert.ok((await db.query<{conflict:boolean}>("select * from public.get_open_play_sessions($1)",[dates.a])).rows.every(s => s.conflict));
+    await assert.rejects(() => reserve(other, overnight,dates.a,1300000), /just reserved/);
+    await assert.rejects(() => call(other,"reserve_resort_guest_court",[stay,1,dates.a,19,2,1,50000]), /confirmed resort/i);
+    await call(customer,"submit_resort_payment",[stay,"RESORT123456"]);
+    await call(staff,"staff_resort_action",[stay,"verify"]);
+    await assert.rejects(() => call(staff,"reserve_resort",[day,dates.d,25,0,false,"Other guest","09171234567",true,1100000,"gcash","RESORT123456"]),/already recorded/);
+    const payment = (await db.query<{paid_cents:number;kind:string}>("select paid_cents,kind from public.pos_sales where resort_booking_id=$1",[stay])).rows[0];
+    assert.deepEqual(payment,{paid_cents:680000,kind:"resort"});
+    const guest = await call<string>(customer,"reserve_resort_guest_court",[stay,1,dates.a,19,2,1,50000]);
+    const guestRow = (await db.query<{total_amount:string;equipment_amount:string;resort_booking_id:string}>("select total_amount,equipment_amount,resort_booking_id from public.bookings where id=$1",[guest])).rows[0];
+    assert.equal(Number(guestRow.total_amount),500);
+    assert.equal(Number(guestRow.equipment_amount),100);
+    assert.equal(guestRow.resort_booking_id,stay);
+    const guestPayment = await call<{error?:string}>(customer,"request_customer_booking_v2",["payment",JSON.stringify({booking_id:guest,reference:"GUESTONLINE123456"})]);
+    assert.equal(guestPayment.error,undefined);
+    await call(staff,"staff_update_booking",[guest,"confirmed"]);
+    assert.equal((await db.query<{paid_cents:number}>("select paid_cents from public.pos_sales where booking_id=$1",[guest])).rows[0].paid_cents,50000);
+    await call(staff,"staff_resort_action",[stay,"balance","BALANCE123456","gcash"]);
+    assert.equal((await db.query<{paid_cents:number}>("select paid_cents from public.resort_bookings where id=$1",[stay])).rows[0].paid_cents,1360000);
+
+    await assert.rejects(() => call(customer,"reserve_resort_guest_court",[stay,1,dates.a,19,2,1,50000]), /reserved|overlap/i);
+    await assert.rejects(() => call(staff,"staff_resort_action",[stay,"cancel"]), /linked court bookings/);
+    await db.query("update public.bookings set status='cancelled' where id=$1",[guest]);
+    await call(staff,"staff_resort_action",[stay,"cancel"]);
+    assert.equal(await call("", "is_resort_day_reserved",[dates.a]),false);
+    assert.equal(await call("", "is_resort_day_reserved",[dates.b]),false);
+    const hold = await reserve(other,day,dates.c,1100000);
+    await db.query("update public.resort_bookings set hold_expires_at=now()-interval '1 minute' where id=$1",[hold]);
+    assert.equal(await call("", "is_resort_day_reserved",[dates.c]),false);
+    await call(other,"expire_unpaid_holds");
+    assert.equal((await db.query<{status:string}>("select status from public.resort_bookings where id=$1",[hold])).rows[0].status,"expired");
+    const manual = await call<string>(staff,"reserve_resort",[day,dates.d,25,0,false,"Walk-in guest","09171234567",true,1100000,"gcash","MANUAL123456"]);
+    const manualRow = (await db.query<{status:string;user_id:string|null;paid_cents:number}>("select status,user_id,paid_cents from public.resort_bookings where id=$1",[manual])).rows[0];
+    assert.deepEqual(manualRow,{status:"confirmed",user_id:null,paid_cents:1100000});
+    const manualCourt = await call<string>(staff,"reserve_resort_guest_court",[manual,1,dates.d,10,2,1,40000,"gcash","GUEST123456"]);
+    assert.equal((await db.query<{status:string}>("select status from public.bookings where id=$1",[manualCourt])).rows[0].status,"confirmed");
+    assert.ok((await db.query("select id from public.pos_sales where booking_id=$1",[manualCourt])).rows.length);
+    // Public bookings are also checked by the database, independently of the UI.
+    await assert.rejects(() => db.query("insert into public.bookings(user_id,court_id,booking_type,booking_date,start_hour,duration,participant_count,total_amount,payment_option,status,customer_name,customer_phone) values($1,1,'court',$2,9,1,1,150,'full','awaiting_payment','Player','09171234567')",[other,dates.d]), /resort guests/);
+    await assert.rejects(() => call(staff,"staff_mark_booking_no_show",[manualCourt]), /start time has passed/);
+    const pastDate = (await db.query<{date:string}>("select ((now() at time zone 'Asia/Manila')::date-1)::text date")).rows[0].date;
+    const past = (await db.query<{id:string}>("insert into public.bookings(court_id,booking_type,booking_date,start_hour,duration,participant_count,total_amount,payment_option,status,customer_name,customer_phone) values(1,'court',$1,9,1,1,150,'full','confirmed','No-show guest','09171234567') returning id",[pastDate])).rows[0].id;
+    await call(staff,"staff_mark_booking_no_show",[past]);
+    const noShow = (await db.query<{status:string;marked:boolean}>("select status,no_show_at is not null as marked from public.bookings where id=$1",[past])).rows[0];
+    assert.deepEqual(noShow,{status:"cancelled",marked:true});
+
+  } finally { await db.close(); }
+});

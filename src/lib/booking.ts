@@ -333,6 +333,7 @@ export const settingsSchema = z
     evening_hourly_rate: z.number().positive().max(100000),
     evening_start_hour: z.number().int().min(1).max(23),
     equipment_rental_price: z.number().min(0).max(100000),
+    equipment_rental_hourly: z.boolean().optional(),
     equipment_ball_count: z.number().int().min(1).max(20),
     private_court_capacity: z.number().int().min(1).max(100),
     opening_hour: z.number().int().min(0).max(23).nullable(),

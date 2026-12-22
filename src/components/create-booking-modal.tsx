@@ -88,9 +88,10 @@ export function CreateBookingModal({
     ? validPlayerCount ? playerCount : 0
     : privateEquipmentLimit(venue, bookingDate, selectedHour, duration);
   const equipmentQuantity = blocked ? 0 : Math.min(requestedEquipmentQuantity, equipmentLimit);
+  const equipmentRate = venue.equipment_rental_price * (venue.equipment_rental_hourly ? (openPlay && session ? session.end - session.start : duration) : 1);
   const total = base === null ? null : memberId && step === 2
     ? (memberQuote ? memberQuote.totalCents / 100 : null)
-    : calculateReservationTotal(base, venue.equipment_rental_price, equipmentQuantity);
+    : calculateReservationTotal(base, equipmentRate, equipmentQuantity);
   const collected = total === null ? null : initialPaymentAmount(total, paymentOption);
 
   useEffect(() => {
@@ -339,7 +340,7 @@ export function CreateBookingModal({
                     Book as guest
                   </button></div>}
                 </>}
-                <EquipmentRental price={venue.equipment_rental_price} ballCount={venue.equipment_ball_count}
+                <EquipmentRental price={equipmentRate} ballCount={venue.equipment_ball_count}
                   quantity={equipmentQuantity} maxQuantity={equipmentLimit} onChange={setEquipmentQuantity} />
               </>
             ))}

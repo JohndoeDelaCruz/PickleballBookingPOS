@@ -9,6 +9,7 @@ import { OffDutyCloseout } from "@/components/off-duty-closeout";
 import { PlayerIdentity } from "@/components/player-identity";
 import { PlayerMatchRecord } from "@/components/player-match-record";
 import app from "@/components/player-app.module.css";
+import { resortStatusLabels, resortStayTime, type ResortBooking } from "@/lib/resort";
 import { formatDate, upcomingBookingFilters } from "@/lib/booking";
 import { pickupDeadline, pickupOrderPath, pickupOrderSchema } from "@/lib/counter-orders";
 import { getCurrentMembership, getSession, getVenue } from "@/lib/data";
@@ -45,6 +46,7 @@ export default async function MyBookings() {
     player,
     matchRecordResult,
     recognition,
+    { data: nextResort },
   ] = await Promise.all([
     getVenue(),
     upcoming()
@@ -59,8 +61,10 @@ export default async function MyBookings() {
     staff ? null : getPlayerProfile(user.id),
     staff ? null : db.rpc("paddle_stack_my_match_record"),
     staff ? null : getPlayerRecognition(false),
+    db.from("resort_bookings").select("id,package_name,start_at,end_at,status,hold_expires_at").eq("user_id", user.id).in("status", ["awaiting_payment","awaiting_verification","confirmed"]).or(`status.neq.awaiting_payment,hold_expires_at.gt.${nowIso}`).gt("end_at", new Date(now.getTime()+8*3600000).toISOString().slice(0,19)).order("start_at").limit(1).maybeSingle(),
   ]);
 
+  const resortStay = nextResort as Pick<ResortBooking, "id" | "package_name" | "start_at" | "end_at" | "status"> | null;
   const openShift = openShiftResult?.data as Shift | null | undefined;
   const currentMembershipStatus = membership ? membershipStatus(membership, today) : membership;
   const matchRecord = playerMatchRecordSchema.safeParse(matchRecordResult?.data).data;
@@ -96,6 +100,11 @@ export default async function MyBookings() {
         </div>
       )}
       {openShift && <OffDutyCloseout shift={openShift} operator={user.email ?? "Signed-in staff"} />}
+      <section className={`panel ${styles.sideCard}`} aria-labelledby="resort-stays">
+        <h2 id="resort-stays"><CalendarDays size={18} aria-hidden="true" /> Resort stays</h2>
+        {resortStay ? <Link href={`/resort/reservations/${resortStay.id}`} className={styles.textLink}>{resortStay.package_name} · {resortStayTime(resortStay)} · {resortStatusLabels[resortStay.status]} <ArrowUpRight size={16} /></Link> : <p>No upcoming resort stay.</p>}
+        <div className={app.header}><Link href="/resort/reservations" className="button button-small button-outline">My resort reservations</Link><Link href="/resort" className="button button-small button-lime">Book the resort</Link></div>
+      </section>
       <BookingOverview
         bookings={upcomingRows ?? []}
         hold={hold ?? null}

@@ -126,7 +126,7 @@ export function ClubConsole({
   const [cart, setCart] = useState<Record<string, number>>({});
   const [modal, setModal, modalClosing] = useAnimatedModal<Modal>();
   const [reservationAction, setReservationAction, reservationActionClosing] =
-    useAnimatedModal<{ kind: "cancel" | "balance"; booking: PosBooking }>();
+    useAnimatedModal<{ kind: "cancel" | "balance" | "no_show"; booking: PosBooking }>();
   const [selected, setSelected] = useState<Product | Sale | PosBooking | null>(
     null,
   );
@@ -550,7 +550,7 @@ export function ClubConsole({
               <td>{s.customer_name}</td>
               <td>
                 <span className="subtle-pill">
-                  {s.kind === "retail" ? "Retail" : s.kind === "membership" ? "Membership" : "Court booking"}
+                  {s.kind === "retail" ? "Retail" : s.kind === "membership" ? "Membership" : s.kind === "resort" ? "Resort reservation" : "Court booking"}
                 </span>
               </td>
               <td>
@@ -806,7 +806,7 @@ export function ClubConsole({
                       {data.sales.slice(recentTransactions.start, recentTransactions.end).map((s) => (
                         <li key={s.id}>
                           <div>
-                            <strong>{s.kind === "retail" ? "Counter sale" : s.kind === "membership" ? "Membership" : "Court booking"}</strong>
+                            <strong>{s.kind === "retail" ? "Counter sale" : s.kind === "membership" ? "Membership" : s.kind === "resort" ? "Resort reservation" : "Court booking"}</strong>
                             <small>{s.customer_name} · {s.number}</small>
                           </div>
                           <div className="overview-transaction-amount">
@@ -1099,7 +1099,7 @@ export function ClubConsole({
                             <span
                               className={`status-pill ${b.status === "confirmed" ? "status-ok" : b.status.includes("awaiting") ? "status-pending" : "status-muted"}`}
                             >
-                              {review?.overdue ? "Review overdue" : statusName(b.status)}
+                              {review?.overdue ? "Review overdue" : b.no_show_at ? "No-show" : statusName(b.status)}
                             </span>
                             {reviewOnly && review?.payment_submitted_at && (
                               <small>Submitted {dateLabel(review.payment_submitted_at)}</small>
@@ -1131,6 +1131,7 @@ export function ClubConsole({
                               <button type="button" className="console-button small"
                                 aria-label={`Cancel reservation ${b.reference}`}
                                 onClick={() => setReservationAction({ kind: "cancel", booking: b })}>Cancel reservation</button>}
+                            {manager && !demo && b.status === "confirmed" && new Date(`${b.booking_date}T${String(b.start_hour).padStart(2,"0")}:00:00+08:00`).getTime() <= Date.now() && <button type="button" className="console-button small" onClick={() => setReservationAction({ kind: "no_show", booking: b })}>Mark no-show</button>}
                             </div>
                           </td>
                         </tr>
@@ -1438,11 +1439,11 @@ export function ClubConsole({
         <BalancePaymentModal booking={reservationAction.booking} closing={reservationActionClosing}
           onClose={() => setReservationAction(null)} />
       )}
-      {reservationAction?.kind === "cancel" && (
-        <StaffCancelBookingModal booking={reservationAction.booking} closing={reservationActionClosing}
+      {(reservationAction?.kind === "cancel" || reservationAction?.kind === "no_show") && (
+        <StaffCancelBookingModal noShow={reservationAction.kind === "no_show"} booking={reservationAction.booking} closing={reservationActionClosing}
           onClose={() => setReservationAction(null)} onSaved={() => {
             setReservationAction(null);
-            showToast("Reservation cancelled.");
+            showToast(reservationAction.kind === "no_show" ? "Reservation marked no-show." : "Reservation cancelled.");
           }} />
       )}
       {(modal === "open" || modal === "close") && (

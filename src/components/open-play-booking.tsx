@@ -179,7 +179,8 @@ export function OpenPlayBooking({
   const quoteFailed = quoteKey !== null && memberQuote?.key === quoteKey && memberQuote.discountCents === null;
   const checkingPrice = quoteKey !== null && memberQuote?.key !== quoteKey;
   const discountCents = people >= 1 && memberQuote?.key === quoteKey ? memberQuote.discountCents ?? 0 : 0;
-  const regularTotal = calculateReservationTotal((people || 0) * price, venue.equipment_rental_price, equipmentQuantity);
+  const equipmentRate = venue.equipment_rental_price * (venue.equipment_rental_hourly ? Math.max(1, activeSession.end_hour - activeSession.start_hour) : 1);
+  const regularTotal = calculateReservationTotal((people || 0) * price, equipmentRate, equipmentQuantity);
   const totalCents = Math.round(regularTotal * 100) - discountCents;
   const time = `${formatHour(start)}–${formatHour(activeSession.end_hour)}`;
   const passSelection = `${date}:${start}`;
@@ -353,7 +354,7 @@ export function OpenPlayBooking({
                       autoComplete="tel" placeholder="09171234567" required />
                   </label>
                 </div>
-                <EquipmentRental price={venue.equipment_rental_price} ballCount={venue.equipment_ball_count}
+                <EquipmentRental price={equipmentRate} ballCount={venue.equipment_ball_count}
                   quantity={equipmentQuantity} maxQuantity={equipmentLimit} onChange={setEquipmentQuantity} disabled={pending} />
                 <dl className="summary-rows equipment-cost-rows">
                   <div>
@@ -363,7 +364,7 @@ export function OpenPlayBooking({
                   {discountCents > 0 && (
                     <div><dt>Membership discount · 1 pass</dt><dd>−{money(discountCents / 100)}</dd></div>
                   )}
-                  <div><dt>Equipment rental</dt><dd>{money(equipmentQuantity * venue.equipment_rental_price)}</dd></div>
+                  <div><dt>Equipment rental</dt><dd>{money(equipmentQuantity * equipmentRate)}</dd></div>
                 </dl>
                 <div className="summary-total"><span>Booking total</span><strong>{displayedTotal}</strong></div>
                 {!checkingPrice && !quoteFailed && (

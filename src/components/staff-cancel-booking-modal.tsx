@@ -1,13 +1,15 @@
 "use client";
 
 import { useState, useTransition, type FormEvent } from "react";
+import { markCourtNoShow } from "@/app/resort/actions";
 import { staffSetStatus } from "@/app/actions";
 import { formatHour, money } from "@/lib/booking";
 import { Modal } from "./modal";
 
-export function StaffCancelBookingModal({ booking, releaseBlock = false, closing, onClose, onSaved }: {
+export function StaffCancelBookingModal({ booking, releaseBlock = false, noShow = false, closing, onClose, onSaved }: {
   booking: { id: string; reference: string; customer_name: string; start_hour: number; duration: number; paid_amount: number };
   releaseBlock?: boolean;
+  noShow?: boolean;
   closing: boolean;
   onClose: () => void;
   onSaved: () => void;
@@ -20,13 +22,13 @@ export function StaffCancelBookingModal({ booking, releaseBlock = false, closing
     if (pending || closing) return;
     setError("");
     startTransition(async () => {
-      const result = await staffSetStatus(booking.id, "cancelled");
+      const result = noShow ? await markCourtNoShow(booking.id) : await staffSetStatus(booking.id, "cancelled");
       if (result.error) setError(result.error);
       else onSaved();
     });
   }
 
-  return <Modal title={releaseBlock ? "Release court block?" : "Cancel reservation?"} closing={closing}
+  return <Modal title={noShow ? "Mark reservation as no-show?" : releaseBlock ? "Release court block?" : "Cancel reservation?"} closing={closing}
     onClose={() => !pending && onClose()}>
     <form className="form-stack" onSubmit={submit}>
       <p>
@@ -41,7 +43,7 @@ export function StaffCancelBookingModal({ booking, releaseBlock = false, closing
       <div className="membership-plan-actions">
         <button type="button" className="console-button" disabled={pending || closing} onClick={onClose}>Go back</button>
         <button type="submit" className="console-button primary" disabled={pending || closing}>
-          {pending ? "Updating…" : releaseBlock ? "Release block" : "Cancel reservation"}
+          {pending ? "Updating…" : noShow ? "Mark no-show" : releaseBlock ? "Release block" : "Cancel reservation"}
         </button>
       </div>
     </form>

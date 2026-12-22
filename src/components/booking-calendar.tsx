@@ -119,7 +119,7 @@ export function BookingCalendar({
     initialReview && initialDate === validInitial && (initialOpenPlay ? initialSession !== undefined : selection !== null),
   );
   const [openBookingBar, setOpenBookingBar] = useState<BookingBarDetails | null>(null);
-  const [availability, setAvailability] = useState<{ date: string; slots: Availability[] } | null>(null);
+  const [availability, setAvailability] = useState<{ date: string; slots: Availability[]; resortReserved?: boolean } | null>(null);
   const [refreshing, setRefreshing] = useState(ready);
   const [loadError, setLoadError] = useState("");
   const [error, setError] = useState("");
@@ -160,9 +160,10 @@ export function BookingCalendar({
   const quote = memberQuote?.key === quoteKey ? memberQuote : null;
   const quoteLoading = quoteKey !== null && !quote;
   const memberDiscount = quote?.discount ?? 0;
+  const equipmentRate = venue.equipment_rental_price * (venue.equipment_rental_hourly ? duration : 1);
   const courtSubtotal = selectedHour === undefined ? null : calculateCourtTotal(venue, selectedHour, duration, date);
   const bookingTotal = courtSubtotal === null ? null : calculateReservationTotal(
-    courtSubtotal - memberDiscount, venue.equipment_rental_price, equipmentQuantity,
+    courtSubtotal - memberDiscount, equipmentRate, equipmentQuantity,
   );
   const slots = availability?.date === date ? availability.slots : [];
   const loading = ready && (refreshing || (availability?.date !== date && !loadError));
@@ -239,12 +240,13 @@ export function BookingCalendar({
     const client = createClient();
     async function refresh() {
       setRefreshing(true);
-      const [{ data, error: requestError }, scheduleResult] = await Promise.all(
+      const [{ data, error: requestError }, scheduleResult, resortResult] = await Promise.all(
         [
           client.rpc("get_availability", { p_date: date }),
           "schedule_config" in initialVenue
             ? client.rpc("get_booking_schedule", { p_date: date })
             : Promise.resolve({ data: null, error: null }),
+          client.rpc("is_resort_day_reserved", { p_date: date }),
         ],
       );
       if (!active) return;
@@ -256,7 +258,7 @@ export function BookingCalendar({
         return;
       }
       setLoadError("");
-      setAvailability({ date, slots: data || [] });
+      setAvailability({ date, slots: data || [], resortReserved: resortResult.data === true });
       if (scheduleResult.data)
         setLiveSchedule({ date, schedule: scheduleResult.data as DaySchedule });
       const checkedVenue = scheduleResult.data
@@ -363,6 +365,7 @@ export function BookingCalendar({
       {!reviewActive && (
         <>
           <h1 className={styles.pageTitle}>Reserve a court.</h1>
+          <Link href="/resort" className="text-link">Looking to book the resort?</Link>
           <div className={styles.picker}>
             {(venue.schedule_config || venue.open_play_enabled || "schedule_config" in initialVenue) && (
               <div className="booking-mode-switch" role="group" aria-label="Reservation type">
@@ -376,6 +379,7 @@ export function BookingCalendar({
                 </button>
               </div>
             )}
+            {availability?.date === date && availability.resortReserved && <div className="notice">Public court bookings are closed for a private resort reservation on this date. Choose another date.</div>}
             <div className={styles.dateToolbar}>
               <h2>{formatDate(date, { month: "long", year: "numeric" })}</h2>
               <label className={styles.calendarPicker}>
@@ -419,14 +423,14 @@ export function BookingCalendar({
               ))}
             </dl>
             <p className="small-print">Up to {equipmentLimit} players per court.</p>
-            <EquipmentRental price={venue.equipment_rental_price} ballCount={venue.equipment_ball_count}
+            <EquipmentRental price={equipmentRate} ballCount={venue.equipment_ball_count}
               quantity={equipmentQuantity} maxQuantity={equipmentLimit} onChange={setEquipmentQuantity} disabled={pending} />
             <dl className="summary-rows equipment-cost-rows">
               <div><dt>Court subtotal</dt><dd>{courtSubtotal === null ? "To be announced" : money(courtSubtotal)}</dd></div>
               {memberDiscount > 0 && (
                 <div><dt>Membership discount</dt><dd>−{money(memberDiscount)}</dd></div>
               )}
-              <div><dt>Equipment rental</dt><dd>{money(equipmentQuantity * venue.equipment_rental_price)}</dd></div>
+              <div><dt>Equipment rental</dt><dd>{money(equipmentQuantity * equipmentRate)}</dd></div>
             </dl>
             <div className="summary-total">
               <span>Booking total</span>

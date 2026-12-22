@@ -12,7 +12,7 @@ export const playerNameMaxLength = 100;
 
 export function isPlayerPath(path: string) {
   return [playerHomePath, playerBookingsPath, playerProfilePath, playerAccountPath, playerOpenPlayPath, "/book"].includes(path)
-    || path.startsWith("/booking/") || isPlayerBoardPath(path);
+    || path.startsWith("/booking/") || path === "/resort/reservations" || path.startsWith("/resort/reservations/") || isPlayerBoardPath(path);
 }
 
 export const playerSkills = {

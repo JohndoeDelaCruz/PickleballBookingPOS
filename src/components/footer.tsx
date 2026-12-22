@@ -26,6 +26,7 @@ export function Footer({ signedIn = false, staff = false, venueName }: { signedI
           <br />A good day together.
         </p>
         <div>
+          <Link href="/resort">Book the resort <ArrowUpRight size={17} /></Link>
           <Link href="/book">
             Reserve a court <ArrowUpRight size={17} />
           </Link>

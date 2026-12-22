@@ -295,8 +295,9 @@ export function SettingsForm({ initial, courtsReady = false, membership }: {
               label: "Equipment rental package (PHP)",
               min: 0,
               max: 100000,
-              hint: `${equipmentPackageLabel(venue.equipment_ball_count)} per set. Price multiplied by the number of sets selected.`,
+              hint: `${equipmentPackageLabel(venue.equipment_ball_count)} per set.`,
             })}
+            <label className="checkbox-label"><input type="checkbox" checked={Boolean(venue.equipment_rental_hourly)} onChange={event => update("equipment_rental_hourly", event.target.checked)} /> Charge equipment rental per hour</label>
             {numericField("equipment_ball_count", {
               label: "Balls per rental paddle",
               kind: "integer",

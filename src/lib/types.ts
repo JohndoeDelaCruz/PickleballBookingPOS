@@ -16,6 +16,7 @@ export type VenueSettings = {
   evening_hourly_rate: number;
   evening_start_hour: number;
   equipment_rental_price: number;
+  equipment_rental_hourly?: boolean;
   equipment_ball_count: number;
   private_court_capacity: number;
   opening_hour: number | null;
@@ -107,6 +108,8 @@ export type Booking = {
   hold_expires_at: string | null;
   payment_reference: string | null;
   payment_rejected_at?: string | null;
+  no_show_at?: string | null;
+  resort_booking_id?: string | null;
   customer_name: string;
   customer_phone: string;
   notes: string | null;
@@ -149,7 +152,8 @@ export const statusLabels: Record<BookingStatus, string> = {
   blocked: "Court blocked",
 };
 
-export function bookingStatusLabel(booking: Pick<Booking, "status" | "payment_rejected_at">) {
+export function bookingStatusLabel(booking: Pick<Booking, "status" | "payment_rejected_at" | "no_show_at">) {
+  if (booking.no_show_at) return "No-show";
   return booking.status === "cancelled" && booking.payment_rejected_at
     ? "Payment reference rejected"
     : statusLabels[booking.status];

@@ -5,7 +5,7 @@ import { legacySchedule, resolveSchedule } from "@/lib/schedule";
 import type { VenueSettings } from "@/lib/types";
 import { ScheduleRows } from "./schedule-rows";
 
-export function ScheduleOverview({ venue, ready, courtCount }: { venue: VenueSettings; ready: boolean; courtCount: number }) {
+export function ScheduleOverview({ venue, ready, courtCount, resortReserved = false }: { venue: VenueSettings; ready: boolean; courtCount: number; resortReserved?: boolean }) {
   const today = localDate();
   const config = ready ? venue.schedule_config ?? legacySchedule(venue) : null;
   const schedule = config && resolveSchedule({ ...venue, schedule_config: config }, today);
@@ -29,7 +29,7 @@ export function ScheduleOverview({ venue, ready, courtCount }: { venue: VenueSet
       {active && (
         <p><strong>{active.name}</strong> · Regular hours resume {formatDate(addDays(active.end_date, 1))}.</p>
       )}
-      {!config || courtCount === 0 || blocks.length === 0 ? (
+      {resortReserved ? <p>The resort is reserved today. Public court reservations are closed.</p> : !config || courtCount === 0 || blocks.length === 0 ? (
         <p>{!config ? "Play schedule is currently unavailable."
           : courtCount === 0 ? "No active courts are available today." : "No sessions are scheduled today."}</p>
       ) : (

@@ -26,7 +26,7 @@ export type SaleItem = {
 export type Sale = {
   id: string;
   number: string;
-  kind: "retail" | "booking" | "membership";
+  kind: "retail" | "booking" | "membership" | "resort";
   booking_id: string | null;
   customer_name: string;
   total_cents: number;
@@ -80,6 +80,7 @@ export type PosBooking = {
   duration: number;
   court_id: number | null;
   booking_type: string;
+  no_show_at?: string | null;
   status: string;
   total_amount: number;
   paid_amount: number;

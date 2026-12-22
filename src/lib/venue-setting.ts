@@ -23,7 +23,7 @@ export type IndividualSettingKey = z.infer<typeof individualSettingKey>;
 
 export const venueSectionFields = {
   details: ["name", "tagline", "address", "city", "phone", "email", "facebook_url"],
-  equipment: ["equipment_rental_price", "equipment_ball_count", "private_court_capacity", "hold_minutes"],
+  equipment: ["equipment_rental_price", "equipment_rental_hourly", "equipment_ball_count", "private_court_capacity", "hold_minutes"],
   payments: ["gcash_name", "gcash_number", "gcash_qr_url"],
   policy: ["cancellation_policy", "booking_enabled"],
 } as const satisfies Record<string, readonly (keyof VenueSettings)[]>;

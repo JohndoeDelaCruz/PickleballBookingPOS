@@ -23,6 +23,7 @@ type NavigationGroup = { label: string; items: (PageItem | { tab: WorkspaceTab }
 
 const groups: NavigationGroup[] = [
   { label: "Overview", standalone: true, items: [{ tab: "overview" }] },
+  { label: "Resort", items: [{ href: "/admin/resort", label: "Resort reservations", icon: CalendarDays }] },
   { label: "Courts", items: [
     { href: "/admin", label: "Court calendar", icon: CalendarDays },
     { tab: "bookings" },

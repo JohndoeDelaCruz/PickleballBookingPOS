@@ -1,3 +1,4 @@
+import { isResortDayReserved } from "@/lib/resort-data";
 import { Suspense } from "react";
 import { getSession, getVenue } from "@/lib/data";
 import { localDate, addDays, isValidDate } from "@/lib/booking";
@@ -34,10 +35,11 @@ async function CalendarData({ date }: { date: string }) {
   const registerRequest = getRegisterDay(date);
   const supabase = await createClient();
   await supabase.rpc("expire_unpaid_holds");
-  const [result, { venue }, register] = await Promise.all([
+  const [result, { venue }, register, resortReserved] = await Promise.all([
     readCalendarBookings(supabase, date, manager),
     venueRequest,
     registerRequest,
+    isResortDayReserved(date),
   ]);
   if (!result)
     return (
@@ -48,6 +50,7 @@ async function CalendarData({ date }: { date: string }) {
   return (
     <AdminCalendar
       bookings={result}
+      resortReserved={resortReserved}
       date={date}
       venue={venue}
       manager={manager}

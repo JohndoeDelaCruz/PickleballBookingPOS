@@ -49,9 +49,10 @@ export default async function AllBookings({ searchParams }: {
   return (
     <main id="main" className={`${app.page} player-dashboard`}>
       <header className={app.header}>
-        <h1>Bookings</h1>
+        <h1>Court bookings</h1>
         <Link href="/book" className={app.action}><Plus size={18} aria-hidden="true" /> Book a court</Link>
       </header>
+      <Link href="/resort/reservations" className={app.action}>View resort reservations</Link>
       {!staff && (
         <nav className={app.segments} data-second-active={all} aria-label="Booking views">
           <Link href={bookingsHref(false)} aria-current={!all ? "page" : undefined} scroll={false}>Upcoming</Link>

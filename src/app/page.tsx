@@ -2,7 +2,8 @@ import Link from "next/link";
 import Image from "next/image";
 import { ArrowDown, ArrowUpRight } from "lucide-react";
 import { getMembershipPlans, getVenue } from "@/lib/data";
-import { formatHour, money } from "@/lib/booking";
+import { isResortDayReserved } from "@/lib/resort-data";
+import { formatHour, localDate, money } from "@/lib/booking";
 import { activeCourts } from "@/lib/courts";
 import { isPublishedMembershipPlan } from "@/lib/membership";
 import { getCounterProducts } from "@/lib/counter-products";
@@ -16,8 +17,8 @@ import {
 } from "@/components/editorial-interactions";
 
 export default async function Home() {
-  const [{ venue, ready }, membershipPlans, products] = await Promise.all([
-    getVenue(), getMembershipPlans(), getCounterProducts(),
+  const [{ venue, ready }, membershipPlans, products, resortReserved] = await Promise.all([
+    getVenue(), getMembershipPlans(), getCounterProducts(), isResortDayReserved(localDate()),
   ]);
   const publishedPlans = membershipPlans.filter(isPublishedMembershipPlan);
   return (
@@ -47,18 +48,18 @@ export default async function Home() {
             </h1>
             <div className="hero-deck">
               <div className="hero-actions">
-                <a href="#reserve" className="hero-reserve-link">
-                  Reserve a court <ArrowUpRight size={20} />
-                </a>
-                <a href="#club" className="hero-explore-link">
-                  Explore the resort <ArrowDown size={18} />
+                <Link href="/resort" className="hero-reserve-link">
+                  Book the resort <ArrowUpRight size={20} />
+                </Link>
+                <a href="#reserve" className="hero-explore-link">
+                  Reserve a court <ArrowDown size={18} />
                 </a>
               </div>
             </div>
           </div>
         </div>
         <div className="hero-reservation" id="reserve">
-          <ScheduleOverview venue={venue} ready={ready} courtCount={activeCourts(venue.courts).length} />
+          <ScheduleOverview venue={venue} ready={ready} courtCount={activeCourts(venue.courts).length} resortReserved={resortReserved} />
         </div>
       </section>
       <div className="editorial-intro" data-slide-group="left">
@@ -98,9 +99,9 @@ export default async function Home() {
               pool, celebrate special occasions with family and friends, and
               enjoy a game of pickleball.
             </p>
-            <a href="#visit">
-              Plan your visit <ArrowUpRight size={19} />
-            </a>
+            <Link href="/resort">
+              View resort packages <ArrowUpRight size={19} />
+            </Link>
           </div>
         </div>
         <div className="manifesto-image" data-slide="right">

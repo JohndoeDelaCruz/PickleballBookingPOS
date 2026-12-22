@@ -20,8 +20,9 @@ import styles from "./admin-calendar.module.css";
 
 type CalendarRow = { hour: number; session?: ScheduleBlock };
 
-export function AdminCalendar({ bookings, date, venue, manager, register, operator }: {
+export function AdminCalendar({ bookings, date, venue, manager, register, operator, resortReserved = false }: {
   bookings: CalendarBooking[];
+  resortReserved?: boolean;
   date: string;
   venue: VenueSettings;
   manager: boolean;
@@ -37,7 +38,7 @@ export function AdminCalendar({ bookings, date, venue, manager, register, operat
   const activeBookings = bookings.filter(({ status }) => status !== "cancelled" && status !== "expired");
   const privateBookings = activeBookings.filter(({ booking_type }) => booking_type === "court");
   const schedule = resolveSchedule(venue, date);
-  const sessions = schedule.blocks.filter(({ kind }) => kind === "open_play");
+  const sessions = resortReserved ? [] : schedule.blocks.filter(({ kind }) => kind === "open_play");
   const hours = [...new Set([
     ...scheduleHours(schedule.blocks),
     ...activeBookings.flatMap(({ start_hour, duration }) =>
@@ -61,9 +62,9 @@ export function AdminCalendar({ bookings, date, venue, manager, register, operat
           min={addDays(localDate(), -365)} max={addDays(localDate(), 30)}
           onChange={(event) => event.target.value && router.push(`/admin?date=${event.target.value}`)} />
       </label>
-      <button type="button" className="console-button primary" onClick={() => setCreateOpen(true)}>
+      {resortReserved ? <Link href="/admin/resort" className="console-button primary">Manage resort reservations</Link> : <button type="button" className="console-button primary" onClick={() => setCreateOpen(true)}>
         <Plus size={16} aria-hidden="true" /> {manager ? "Add booking or block" : "Add walk-in"}
-      </button>
+      </button>}
     </>} />
     <div className={styles.dayBar}>
       <div>
@@ -72,6 +73,7 @@ export function AdminCalendar({ bookings, date, venue, manager, register, operat
       </div>
       {register && <RegisterControl compact data={register} shift={register.active?.own_shift ?? undefined} operator={operator} ready />}
     </div>
+    {resortReserved && <p className="notice">Private resort reserved. Public court play is closed; guest court reservations can be managed from the resort booking.</p>}
     {schedule.override && <p className={styles.override}>
       {schedule.override.name} · through {formatDate(schedule.override.end_date)}.
       {" "}Regular hours resume {formatDate(addDays(schedule.override.end_date, 1))}.
@@ -108,7 +110,7 @@ export function AdminCalendar({ bookings, date, venue, manager, register, operat
               </tr>;
             }
             const available = schedule.blocks.some((block) => block.kind === "court" && hour >= block.start && hour < block.end);
-            const emptyLabel = sessions.some(({ start, end }) => start <= hour && hour < end) ? "Unavailable" : available
+            const emptyLabel = resortReserved ? "Resort guests only" : sessions.some(({ start, end }) => start <= hour && hour < end) ? "Unavailable" : available
               ? isPastSlot(date, hour) ? "Past time" : "Available"
               : courtScheduleLabel(venue, date, hour) ?? "Closed";
             return <tr key={hour}>

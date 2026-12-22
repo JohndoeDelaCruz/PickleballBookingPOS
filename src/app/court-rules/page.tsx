@@ -57,7 +57,7 @@ export default async function CourtRulesPage() {
       icon: Trophy,
       title: "Equipment rental",
       rules: [
-        `${money(venue.equipment_rental_price)} per paddle, per session. Each rental set includes ${equipmentPackageLabel(venue.equipment_ball_count)}.`,
+        `${money(venue.equipment_rental_price)} per paddle, ${venue.equipment_rental_hourly ? "per hour" : "per session"}. Each rental set includes ${equipmentPackageLabel(venue.equipment_ball_count)}.`,
         "Please return all borrowed equipment after use.",
         "A ₱150 replacement fee will be charged for intentionally damaged or lost paddles.",
       ],
