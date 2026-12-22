@@ -7,7 +7,7 @@ import { pickupOrdersPath } from "./counter-orders";
 export const workspaceTabs = [
   { id: "overview", label: "Overview" },
   { id: "pos", label: "Point of sale" },
-  { id: "bookings", label: "Reservations" },
+  { id: "bookings", label: "Court reservations" },
   { id: "inventory", label: "Inventory" },
   { id: "transactions", label: "Transactions" },
   { id: "reports", label: "Collections report" },

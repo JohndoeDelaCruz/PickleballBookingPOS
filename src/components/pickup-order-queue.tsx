@@ -18,7 +18,9 @@ export function PickupOrderQueue({ rows, count, page, history }: { rows: PickupO
         <thead><tr><th>Reference</th><th>Customer</th><th>Product</th><th>Total</th><th>Pickup deadline</th><th>Status</th>{!history && <th>Action</th>}</tr></thead>
         <tbody>{rows.map((order) => <tr key={order.id}>
           <td>{pickupOrderReference(order.id)}</td><td>{order.customer_name}</td><td>{order.quantity} × {order.product_name}</td>
-          <td>{peso(order.quantity * order.price_cents)}</td><td>{pickupDeadline(order.expires_at)}</td><td>{pickupOrderStatuses[order.status]}</td>
+          <td data-label="Total" className="amount-cell">{peso(order.quantity * order.price_cents)}</td>
+          <td data-label="Pickup deadline">{pickupDeadline(order.expires_at)}</td>
+          <td><span className={`status-pill ${order.status === "pending" ? "status-pending" : order.status === "collected" ? "status-ok" : "status-muted"}`}>{pickupOrderStatuses[order.status]}</span></td>
           {!history && <td><button type="button" className="console-button small" onClick={() => setSelected(order)}>Open order</button></td>}
         </tr>)}</tbody>
       </table>

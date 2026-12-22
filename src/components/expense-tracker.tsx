@@ -81,14 +81,14 @@ export function ExpenseTracker({ report, month, page, today, manager }: {
             <tbody>
               {report.rows.map((expense) => (
                 <tr key={expense.id}>
-                  <td>{formatDate(expense.expense_date, { month: "short", day: "numeric" })}</td>
+                  <td data-label="Date paid">{formatDate(expense.expense_date, { month: "short", day: "numeric" })}</td>
                   <td className={styles.description}>
                     <strong>{expense.description}</strong>
                     {expense.void_reason && <small>Voided · {expense.void_reason}</small>}
                   </td>
                   <td>{expenseCategories[expense.category]}</td>
                   <td>{expense.shift_id ? "Register cash" : expensePaymentMethods[expense.payment_method]}</td>
-                  <td>{peso(expense.amount_cents)}</td>
+                  <td data-label="Amount" className="amount-cell">{peso(expense.amount_cents)}</td>
                   {manager && <td>
                     {!expense.voided_at && <button type="button" className="button button-small"
                       aria-label={`Void ${expense.description}`}

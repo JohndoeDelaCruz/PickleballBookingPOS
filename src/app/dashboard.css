@@ -21,22 +21,31 @@
   font-family: var(--font-body), Arial, sans-serif;
 }
 
-.club-app {
+.club-app:has(.management-sidebar) {
   --console-ink: var(--ink);
   --console-muted: var(--muted);
   --workspace-sidebar-width: 246px;
+  --dashboard-panel-radius: 12px;
+  --dashboard-control-radius: 8px;
+  --dashboard-selected: #e7eef8;
+  --dashboard-selected-ink: #174e8d;
+  --dashboard-danger: #a12727;
   background: var(--dashboard-canvas);
 }
 
 body:has(.player-dashboard) { background: #f5f5f7; }
 html:has(.player-dashboard-header) { scroll-padding-top: 84px; }
 
-.club-app .workspace-page-heading h1,
 .player-dashboard h1 {
   font: 700 clamp(28px, 3.8vw, 40px)/1.12 var(--font-body), Arial, sans-serif;
   letter-spacing: -.04em;
   overflow-wrap: anywhere;
   text-transform: none;
+}
+.club-app .workspace-page-heading h1 {
+  font: 650 1.875rem/1.2 var(--font-body);
+  letter-spacing: -.025em;
+  overflow-wrap: anywhere;
 }
 
 :is(.club-app, .player-dashboard) :is(.panel, .console-panel, .metric-card, .stat-card) {
@@ -46,10 +55,11 @@ html:has(.player-dashboard-header) { scroll-padding-top: 84px; }
   box-shadow: 0 2px 8px rgb(31 35 44 / 3%);
 }
 
-.club-app :is(.panel-heading, .settings-card-heading) h2 { font-weight: 700; }
+.club-app :is(.panel, .console-panel, .metric-card, .stat-card) { box-shadow: none; }
+.club-app :is(.panel-heading, .settings-card-heading) h2 { font-size: 1.0625rem; font-weight: 650; letter-spacing: -.015em; }
 .club-app .panel-heading { border-color: var(--line); }
 .club-app .management-sidebar .brand-name { font: 700 15px/1.2 var(--font-body); color: var(--ink); overflow-wrap: anywhere; }
-.club-app .management-sidebar .brand-subtitle { color: var(--muted); }
+.club-app .management-sidebar .brand-subtitle { display: none; }
 
 .club-app .management-sidebar {
   color: var(--ink);
@@ -59,8 +69,9 @@ html:has(.player-dashboard-header) { scroll-padding-top: 84px; }
 .club-app .management-sidebar-scroll { scrollbar-color: #d1d1d6 transparent; }
 .club-app .management-sidebar .management-nav-heading { color: var(--muted); letter-spacing: 0; font-weight: 600; }
 .club-app .management-sidebar nav :is(a, button) {
-  min-height: 42px;
-  border-radius: 11px;
+  min-height: 34px;
+  padding-block: 5px;
+  border-radius: 8px;
   color: #4f5057;
   font-size: 14px;
   font-weight: 500;
@@ -80,7 +91,15 @@ html:has(.player-dashboard-header) { scroll-padding-top: 84px; }
 .club-app .management-sidebar .sidebar-profile small,
 .club-app .management-sidebar .sidebar-account-icon { color: var(--muted); }
 .club-app .management-sidebar .sidebar-profile { border-color: var(--line); color: var(--ink); border-radius: 12px; }
-.club-app .management-sidebar .sidebar-profile > span:first-child { color: #174e8d; background: #e7eef8; }
+.club-app .management-sidebar .sidebar-profile > span:first-child { color: var(--dashboard-selected-ink); background: var(--dashboard-selected); }
+.club-app .management-sidebar .sidebar-utility { padding-inline: 13px; gap: 12px; }
+.club-app .management-sidebar .sidebar-utility svg { flex: 0 0 19px; width: 19px; height: 19px; }
+.club-app .management-nav-group + .management-nav-group { margin-top: 7px; }
+.club-app .management-sidebar nav { gap: 1px; }
+.club-app .management-sidebar .management-nav-heading { margin-bottom: 3px; }
+.club-app .management-sidebar-heading { padding-bottom: 10px; }
+.club-app .management-sidebar-bottom { padding-top: 6px; }
+.club-app .management-sidebar .sidebar-profile { padding-block: 8px; }
 .club-app :is(.management-collapse-toggle, .management-close-toggle) { color: var(--muted); border-color: var(--line); }
 .club-app :is(.management-collapse-toggle, .management-close-toggle):hover { color: var(--ink); background: var(--dashboard-subtle); }
 .club-app .management-sidebar.is-collapsed .management-nav-group + .management-nav-group { border-color: var(--line); }
@@ -142,6 +161,203 @@ a:has(> .dashboard-link-hint) { position: relative; }
 .club-app .settings-card .field .settings-field-error { color: #8e2d24; font-weight: 650; }
 .club-app .settings-card .field [aria-invalid="true"] { border-color: #a53d32; }
 .club-app .workspace-save-bar { justify-content: flex-end; }
+
+/* Staff controls and page hierarchy */
+.club-app .console-content { max-width: 1450px; padding-block: 28px 40px; }
+.club-app .workspace-page-heading {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 12px;
+  padding-bottom: 20px;
+  margin-bottom: 22px;
+  border-bottom: 1px solid var(--line);
+}
+.club-app .workspace-page-heading .staff-notifications { grid-column: 3; grid-row: 1; }
+.club-app .workspace-page-heading .heading-actions { grid-column: 2; grid-row: 1; justify-content: flex-end; }
+.club-app .workspace-heading-title { min-width: 0; }
+.club-app .workspace-heading-title p { margin-top: 4px; font-size: .875rem; line-height: 1.5; }
+.club-app :is(.console-button, .button, .icon-button, .console-date) {
+  color: var(--ink);
+  background-color: var(--dashboard-surface);
+  border-color: var(--line);
+  font-weight: 550;
+}
+.club-app :is(.console-button, .button, .icon-button):hover:enabled,
+.club-app :is(a.console-button, a.button):hover { background: var(--dashboard-hover); }
+.club-app :is(.console-button.primary, .button-dark, .button-lime) {
+  background: var(--dashboard-accent);
+  border-color: var(--dashboard-accent);
+  color: var(--dashboard-accent-ink);
+  font-weight: 600;
+}
+.club-app :is(.console-button.primary, .button-dark, .button-lime):hover:not(:disabled) { background: var(--dashboard-accent-hover); color: white; border-color: var(--dashboard-accent-hover); }
+.club-app :is(.console-button, .button).destructive { background: transparent; color: var(--dashboard-danger); border-color: #e5c9c9; }
+.club-app :is(.console-button, .button).destructive:hover:enabled { background: #fdf0f0; }
+.club-app :is(.console-button, .button).destructive.primary { background: var(--dashboard-danger); color: white; border-color: var(--dashboard-danger); }
+.club-app :is(.text-link, .overview-panel-link, .receipt-action) { color: var(--dashboard-accent); font-weight: 550; }
+.club-app :is(.text-link, .overview-panel-link, .receipt-action):hover { text-decoration: underline; }
+.club-app :is(button, a, input, select, textarea, summary):focus-visible { outline: 2px solid var(--dashboard-focus); outline-offset: 2px; }
+.club-app .field > :is(span, label), .club-app .field label { color: var(--ink); font-weight: 550; }
+.club-app :is(.field small, .small-print, .toggle-field small) { color: var(--muted); }
+.club-app :is(.catalog-search, .inline-search) {
+  border: 1px solid var(--line);
+  border-radius: var(--dashboard-control-radius);
+  background: var(--dashboard-surface);
+  min-width: 0;
+  min-height: 44px;
+  padding-inline: 12px;
+}
+.club-app :is(.catalog-search, .inline-search) input { color: var(--ink); min-width: 0; }
+.club-app :is(.catalog-search, .inline-search):focus-within { outline: 2px solid var(--dashboard-focus); outline-offset: 1px; }
+.club-app .category-tabs { gap: 6px; }
+.club-app .category-tabs button { border-radius: var(--dashboard-control-radius); color: var(--muted); background: transparent; border-color: transparent; }
+.club-app .category-tabs button.active { color: var(--dashboard-selected-ink); background: var(--dashboard-selected); border-color: transparent; font-weight: 600; }
+.club-app .catalog-empty { margin: 16px 0; display: grid; justify-items: start; gap: 10px; color: var(--muted); }
+.club-app .product-tile { box-shadow: none; border-radius: 10px; }
+.club-app .product-tile:enabled:hover { box-shadow: none; border-color: var(--dashboard-accent); transform: none; }
+.club-app .product-tile-copy h3 { font-size: .9375rem; overflow-wrap: anywhere; }
+.club-app .product-tile-copy > div { flex-wrap: wrap; }
+.club-app .product-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 152px), 1fr)); }
+.club-app .product-add, .club-app .pos-mobile-cart { background: var(--dashboard-accent); color: white; }
+.club-app .checkout-button { border-radius: var(--dashboard-control-radius); }
+.club-app .cart-customer { background: var(--dashboard-subtle); }
+.club-app .cart-panel, .club-app .product-tile { background: var(--dashboard-surface); border-color: var(--line); }
+.club-app .cart-panel :is(.cart-customer, .cart-line, .cart-heading, .cart-totals) { border-color: var(--line); }
+.club-app .cart-grand-total strong, .club-app .cart-empty h3 { color: var(--ink); }
+.club-app .product-tile-copy > span { text-transform: none; letter-spacing: 0; color: var(--muted); }
+.club-app .product-tile-copy small:not(.low-stock) { color: var(--muted); }
+.club-app .cart-customer > span { background: var(--dashboard-selected); color: var(--dashboard-selected-ink); }
+.club-app .console-date input { width: 143px; max-width: 100%; min-width: 0; }
+
+.club-app .overview-operations { align-items: start; }
+.club-app .overview-content { gap: 20px; }
+.club-app .overview-content .panel-heading { min-height: 54px; padding: 14px 18px; }
+.club-app .overview-content .attention-row { padding: 12px 18px; }
+.club-app .overview-content .attention-row:hover { background: var(--dashboard-hover); }
+.club-app .overview-content .attention-icon { background: transparent; color: var(--muted); width: 26px; height: 26px; }
+.club-app a.attention-row { text-decoration: none; color: inherit; }
+.club-app .attention-count { background: var(--dashboard-warning); color: var(--dashboard-warning-ink); }
+.club-app .overview-content .court-timeline { padding-inline: 18px; }
+.club-app .overview-resort { padding: 12px 18px; border-bottom: 1px solid var(--line); }
+.club-app .overview-resort-heading { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.club-app .overview-resort-heading h3 { font-size: .875rem; font-weight: 650; margin: 0; }
+.club-app .overview-resort .overview-schedule-note { padding: 8px 0 0; }
+.club-app .overview-stay { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px 16px; padding: 10px 0; font-size: .875rem; }
+.club-app .overview-stay small { display: block; color: var(--muted); font-size: .8125rem; }
+.club-app .overview-stay > span:last-child { display: inline-flex; align-items: center; gap: 5px; color: var(--dashboard-accent); }
+.club-app .overview-private-day { margin: 8px 0 0; padding: 10px 12px; border-radius: var(--dashboard-control-radius); color: var(--dashboard-warning-ink); background: var(--dashboard-warning); font-size: .8125rem; }
+.club-app .timeline-row { align-items: start; }
+.club-app .overview-content .timeline-blocks > a { padding: 8px 10px; }
+.club-app .overview-content .metrics-grid,
+.club-app :is(.metrics-grid, .finance-stats, .admin-stats) {
+  gap: 0;
+  padding: 6px 0;
+  border: 1px solid var(--line);
+  border-radius: var(--dashboard-panel-radius);
+  background: var(--dashboard-surface);
+}
+.club-app :is(.metrics-grid, .finance-stats, .admin-stats) :is(.metric-card, .stat-card) { background: transparent; border: 0; border-radius: 0; padding: 16px 18px; }
+.club-app :is(.metrics-grid, .finance-stats, .admin-stats) :is(.metric-card, .stat-card) > strong { font-size: 1.5rem; font-weight: 650; letter-spacing: -.025em; }
+.club-app .metric-card > div > svg { display: none; }
+.club-app .metric-card > div > span, .club-app .stat-card > span { color: var(--muted); font-weight: 550; }
+.club-app .metric-card > p, .club-app .stat-card > small { font-size: .8125rem; margin-top: 5px; }
+.club-app .overview-metrics .overview-sparkline { width: 42px; }
+@container staff-overview (min-width: 900px) {
+  .club-app .overview-operations:has(> .overview-metrics) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.55fr);
+    grid-template-areas: "attention schedule" "figures schedule";
+    grid-template-rows: auto 1fr;
+    gap: 16px;
+  }
+  .club-app .overview-operations:has(> .overview-metrics) > :first-child { grid-area: attention; }
+  .club-app .overview-operations:has(> .overview-metrics) > :nth-child(2) { grid-area: schedule; }
+  .club-app .overview-operations > .overview-metrics { grid-area: figures; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .club-app .overview-operations > .overview-metrics .metric-card { padding: 12px 14px; }
+  .club-app .overview-operations > .overview-metrics .overview-sparkline { display: none; }
+}
+@container staff-overview (max-width: 899px) {
+  .club-app .overview-operations:has(> .overview-metrics) { grid-template-columns: minmax(0, 1fr); }
+}
+
+.club-app .panel-heading { min-height: 54px; padding: 14px 18px; }
+.club-app :is(.console-table, .admin-table) th { text-transform: none; font-size: .8125rem; letter-spacing: 0; font-weight: 600; white-space: nowrap; }
+.club-app :is(.console-table, .admin-table) td { padding: 12px 18px; color: var(--ink); }
+.club-app :is(.console-table, .admin-table) strong { color: var(--ink); font-weight: 600; }
+.club-app .console-table .amount-cell { text-align: end; font-variant-numeric: tabular-nums; }
+.club-app .receipt-action { display: inline-flex; align-items: center; gap: 6px; }
+.club-app .row-actions button.receipt-action { color: var(--dashboard-accent); }
+.club-app .row-actions button.refund-link { color: var(--dashboard-danger); }
+.club-app .finance-month-table tbody th, .club-app .finance-month-table tfoot th { position: sticky; left: 0; background: var(--dashboard-surface); z-index: 1; }
+.club-app .finance-month-table thead th:first-child { position: sticky; left: 0; z-index: 2; }
+.club-app .finance-month-table tbody tr.finance-selected-day { background: var(--dashboard-selected); }
+.club-app .finance-month-table tbody tr.finance-selected-day th { background: var(--dashboard-selected); }
+.club-app .finance-month-table tfoot td, .club-app .finance-month-table tfoot th { background: var(--dashboard-subtle); }
+.club-app .console-table-wrap { container: records / inline-size; min-width: 0; }
+.club-app .workspace-mobile-header { display: none; }
+.club-app .settings-section-picker { display: none; }
+.club-app .settings-card-icon { background: transparent; color: var(--muted); }
+.club-app .workspace-tabs { border-radius: var(--dashboard-control-radius); }
+.club-app .workspace-tabs > button[aria-selected="true"] { color: var(--dashboard-selected-ink); font-weight: 650; }
+.club-app .settings-card-body { gap: 18px; }
+.club-app .workspace-account-note { background: var(--dashboard-subtle); box-shadow: none; border: 0; }
+.club-app .staff-notification-bell { border-radius: var(--dashboard-control-radius); }
+.club-app .finance-log-panel .table-scroll { container: records / inline-size; }
+
+@container records (max-width: 680px) {
+  .club-app :is(.console-table, .finance-log-table), .club-app :is(.console-table, .finance-log-table) tbody { display: block; min-width: 0; width: 100%; white-space: normal; }
+  .club-app :is(.console-table, .finance-log-table) thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .club-app :is(.console-table, .finance-log-table) tbody tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; padding: 16px; border-bottom: 1px solid var(--line); }
+  .club-app :is(.console-table, .finance-log-table) tbody tr:last-child { border-bottom: 0; }
+  .club-app :is(.console-table, .finance-log-table) tbody tr td { width: auto; min-width: 0; max-width: none; padding: 0; border: 0; text-align: start; white-space: normal; overflow-wrap: anywhere; }
+  .club-app :is(.console-table, .finance-log-table) tbody tr td.amount-cell { text-align: start; }
+  .club-app :is(.console-table, .finance-log-table) td[data-label]::before { content: attr(data-label); display: block; color: var(--muted); font-size: .75rem; margin-bottom: 3px; }
+  .club-app :is(.console-table, .finance-log-table) td:is(:has(button), .record-actions, [colspan]) { grid-column: 1 / -1; }
+  .club-app :is(.console-table, .finance-log-table) td:empty { display: none; }
+  .club-app :is(.console-table, .finance-log-table) td button { min-height: 44px; white-space: normal; }
+  .club-app .console-table .row-actions { flex-wrap: wrap; }
+  .club-app .console-table :is(.subtle-pill, .status-pill) { white-space: normal; }
+  .club-app .inventory-product > div:last-child { min-width: 0; }
+}
+@media (max-width: 1100px) {
+  .club-app .workspace-page-heading { grid-template-columns: minmax(0, 1fr) auto; }
+  .club-app .workspace-page-heading .staff-notifications { grid-column: 2; }
+  .club-app .workspace-page-heading .heading-actions { grid-column: 1 / -1; grid-row: 2; justify-content: flex-start; }
+}
+@media (max-width: 650px) {
+  .club-app .workspace-mobile-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: sticky;
+    top: 0;
+    z-index: 25;
+    gap: 12px;
+    padding: 8px 16px;
+    border-bottom: 1px solid var(--line);
+    background: var(--dashboard-surface);
+  }
+  .club-app .workspace-mobile-header .brand { min-width: 0; }
+  .club-app .workspace-mobile-header .brand-subtitle { display: none; }
+  .club-app .workspace-mobile-header .brand-name { color: var(--ink); font-size: 15px; overflow-wrap: anywhere; }
+  .club-app .workspace-mobile-header .venue-brand-logo { width: 30px; height: 30px; }
+  .club-app .workspace-mobile-header .workspace-menu-button { position: static; margin: 0; padding-inline: 8px; border: 0; box-shadow: none; color: var(--ink); }
+  .club-app .workspace-page-heading h1 { font-size: 1.5rem; }
+  .club-app .workspace-page-heading { grid-template-columns: minmax(0, 1fr) auto; padding-bottom: 16px; margin-bottom: 18px; }
+  .club-app .heading-actions > .console-date { flex: 0 1 auto; }
+  .club-app .console-date input { width: 124px; }
+  .club-app .heading-actions > .console-date > svg { display: none; }
+  .club-app .console-content { padding: 20px 16px 28px; }
+  .club-app :is(.console-button, .button, .icon-button) { min-height: 44px; }
+  .club-app .icon-button { min-width: 44px; }
+  .club-app .management-sidebar nav :is(a, button) { min-height: 44px; }
+  .club-app .settings-section-picker { display: block; width: 100%; margin-bottom: 18px; padding: 10px 12px; min-height: 46px; border: 1px solid var(--line); border-radius: var(--dashboard-control-radius); background: var(--dashboard-surface); font-size: 1rem; color: var(--ink); }
+  .club-app .workspace-tabs:has(#settings-tab-details) { display: none; }
+  .club-app .overview-metrics .overview-sparkline { display: none; }
+  .club-app .overview-content .metric-card > strong { font-size: 1.25rem; }
+  .club-app .overview-content .panel-heading { padding-inline: 14px; }
+  .club-app :is(.metrics-grid, .finance-stats, .admin-stats) :is(.metric-card, .stat-card) { padding: 12px; }
+}
 
 .dashboard-feedback {
   display: flex;

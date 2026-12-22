@@ -58,8 +58,8 @@ function Overview({ courtCount = 2 }: { courtCount?: number }) {
     <div className="overview-operations">
       <Panel><Block className={styles.line} /><Block className={styles.line} /></Panel>
       <Panel>{Array.from({ length: Math.min(4, courtCount) }, (_, index) => <div className={styles.timeline} key={index}><Block className={styles.label} /><Block className={styles.session} /></div>)}</Panel>
+      <Stats overview />
     </div>
-    <Stats overview />
     <Table rows={3} />
   </div>;
 }

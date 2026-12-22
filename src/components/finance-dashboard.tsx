@@ -147,6 +147,21 @@ export function FinanceDashboard({
           </small>
         </div>
         <div className="panel stat-card">
+          <span>Balance to collect</span>
+          <strong>{money(totals.balance_due)}</strong>
+          <small>Due at the venue before play</small>
+        </div>
+        <div className="panel stat-card">
+          <span>Pending value</span>
+          <strong>{money(totals.pending_value)}</strong>
+          <small>Not yet verified</small>
+        </div>
+        <div className="panel stat-card">
+          <span>Confirmed booking value</span>
+          <strong>{money(totals.booking_value)}</strong>
+          <small>Includes unpaid balances</small>
+        </div>
+        <div className="panel stat-card">
           <span>Private court hours</span>
           <strong>{courts.reduce((sum, court) => sum + courtFinance(totals, court.id).hours, 0)}</strong>
           <small>
@@ -157,21 +172,6 @@ export function FinanceDashboard({
           <span>Open-play sales</span>
           <strong>{money(totals.open_play_sales)}</strong>
           <small>{totals.open_play_players} players</small>
-        </div>
-        <div className="panel stat-card">
-          <span>Confirmed booking value</span>
-          <strong>{money(totals.booking_value)}</strong>
-          <small>Includes unpaid balances</small>
-        </div>
-        <div className="panel stat-card">
-          <span>Balance to collect</span>
-          <strong>{money(totals.balance_due)}</strong>
-          <small>Due at the venue before play</small>
-        </div>
-        <div className="panel stat-card">
-          <span>Pending value</span>
-          <strong>{money(totals.pending_value)}</strong>
-          <small>Not yet verified</small>
         </div>
       </div>
       <details className="workspace-disclosure finance-report-note">
@@ -395,7 +395,7 @@ export function FinanceDashboard({
                           </>
                         )}
                       </td>
-                      <td>
+                      <td data-label="Booking value">
                         {money(b.total_amount)}
                         <small>
                           {b.payment_option === "reservation_fee"
@@ -434,7 +434,7 @@ export function FinanceDashboard({
                           {statusLabels[b.status]}
                         </span>
                       </td>
-                      <td className="finance-staff-note">
+                      <td className="finance-staff-note" data-label="Staff notes">
                         {b.booking_finance?.notes || "—"}
                       </td>
                       <td>

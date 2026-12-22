@@ -79,8 +79,15 @@ export function ResortAdminBooking({ booking: r, manager }: { booking: ResortBoo
     if (["cancel", "no_show", "reject", "verify", "balance"].includes(action) && !window.confirm(action === "verify" ? "Verify that the payment was received?" : action === "balance" ? "Confirm the balance was collected?" : `${action === "no_show" ? "Mark as no-show" : action === "reject" ? "Reject payment and release" : "Cancel"} this reservation?`)) return;
     setError(""); start(async () => { const result = await staffResortAction(r.id, action, method, reference); if (result.error) setError(result.error); else router.refresh(); });
   };
-  return <article className={styles.booking}><div className={styles.row}><div><strong>{r.package_name} · {r.reference}</strong><p>{resortStayTime(r)}</p><p>{r.customer_name} · {r.guest_count} guests · {r.customer_phone}</p></div><span data-status={r.status} className={styles.status}>{resortStatusLabels[r.status]}</span></div>
-    <div className={styles.row}><b>{money(r.total_cents / 100)}</b><span>Paid {money(r.paid_cents / 100)} · Balance {money((r.total_cents-r.paid_cents)/100)}</span></div>
+  return <article className={`${styles.booking} ${styles.adminBooking}`}><header className={styles.row}>
+    <div><h2>{r.customer_name}</h2><p>{r.package_name} · {r.guest_count} guests · {resortStayTime(r)}</p>
+      <p className="small-print">{r.reference} · {r.customer_phone}</p></div>
+    <span data-status={r.status} className={styles.status}>{resortStatusLabels[r.status]}</span></header>
+    <dl className={styles.bookingAmounts}>
+      <div><dt>Total</dt><dd>{money(r.total_cents / 100)}</dd></div>
+      <div><dt>Paid</dt><dd>{money(r.paid_cents / 100)}</dd></div>
+      <div><dt>Balance</dt><dd>{money((r.total_cents-r.paid_cents)/100)}</dd></div>
+    </dl>
     {r.payment_reference && r.status === "awaiting_verification" && <p>GCash reference {r.payment_reference} · Verify {money(r.initial_payment_cents/100)}</p>}
     <div className={styles.actions}>
       <Link href={`/resort/reservations/${r.id}`} className="button button-small button-outline">Details{r.status === "confirmed" ? " & guest court" : ""}</Link>
@@ -88,11 +95,14 @@ export function ResortAdminBooking({ booking: r, manager }: { booking: ResortBoo
       {manager && ["awaiting_payment","awaiting_verification","confirmed"].includes(r.status) && <button type="button" className="button button-small button-outline" disabled={pending} onClick={() => run("cancel")}>Cancel</button>}
       {manager && r.status === "confirmed" && new Date(`${r.start_at}+08:00`).getTime() <= Date.now() && <button type="button" className="button button-small button-outline" disabled={pending} onClick={() => run("no_show")}>Mark no-show</button>}
     </div>
-    {r.status === "confirmed" && r.paid_cents < r.total_cents && <form className={styles.fields} onSubmit={event => { event.preventDefault(); run("balance", String(new FormData(event.currentTarget).get("reference") ?? "")); }}>
+    {r.status === "confirmed" && r.paid_cents < r.total_cents && <details className={styles.collectBalance}>
+      <summary>Collect balance</summary>
+      <form className={styles.fields} onSubmit={event => { event.preventDefault(); run("balance", String(new FormData(event.currentTarget).get("reference") ?? "")); }}>
       <label className={styles.field}>Balance payment method<select value={method} onChange={e => setMethod(e.target.value)}><option value="cash">Cash</option><option value="gcash">GCash</option></select></label>
       {method === "gcash" && <label className={styles.field}>GCash reference<input name="reference" required minLength={6} maxLength={40} /></label>}
       <div className={styles.full}><button className="button button-small button-lime" disabled={pending}>Record balance payment</button></div>
-    </form>}
+      </form>
+    </details>}
     {error && <p className={styles.error} role="alert">{error}</p>}
   </article>;
 }

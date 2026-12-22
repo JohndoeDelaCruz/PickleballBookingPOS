@@ -35,7 +35,9 @@ import { defaultVenueName } from "@/lib/venue-brand";
 import { reservationsForDateHref, workspaceTab, workspaceTabLocation, workspaceTabs, type WorkspaceTab as Tab } from "@/lib/workspace";
 import { DashboardRetry } from "@/components/dashboard-retry";
 import { activeCourts, calendarCourts, courtName, defaultCourts } from "@/lib/courts";
-import { formatHour } from "@/lib/booking";
+import { formatDate, formatHour, localDate, addDays, isValidDate } from "@/lib/booking";
+import type { ResortDaySummary } from "@/lib/resort-data";
+import { resortStatusLabels, resortStayTime } from "@/lib/resort";
 import {
   cartTotal,
   centavos,
@@ -96,6 +98,7 @@ export function ClubConsole({
   initialDate = dayKey(),
   initialTab = "overview",
   register = null,
+  resortDay,
   followToday = false,
   operator = "Demo operator",
   canAssign = false,
@@ -105,6 +108,7 @@ export function ClubConsole({
   initialDate?: string;
   initialTab?: Tab;
   register?: RegisterData | null;
+  resortDay?: ResortDaySummary;
   followToday?: boolean;
   operator?: string;
   canAssign?: boolean;
@@ -193,6 +197,12 @@ export function ClubConsole({
     (b) => b.status === "awaiting_verification",
   );
   const overdue = data.paymentReviews?.filter((b) => b.overdue).length ?? 0;
+  const resortReserved = Boolean(resortDay?.stays?.length);
+  const resortPaymentCount = resortDay?.pendingPayments ?? 0;
+  const today = localDate();
+  const validCalendarDate = date >= addDays(today, -365) && date <= addDays(today, 30);
+  const validResortDate = date >= today && date <= addDays(today, 30);
+  const calendarHref = validCalendarDate ? `/admin?date=${date}` : "/admin";
   const reviewOnly = params.get("review") === "1";
   const dayOnly = tab === "bookings" && params.get("scope") === "day";
   const reviewingPayment = modal === "verify" || modal === "reject-payment";
@@ -241,6 +251,7 @@ export function ClubConsole({
     .filter((p): p is Product & { quantity: number } => !!p);
   const total = cartTotal(cartItems);
   const activeProducts = data.products.filter((p) => p.active);
+  const visibleProducts = products.filter((p) => p.active && (category === "All items" || p.category === category));
   const categories = [
     "All items",
     ...new Set(activeProducts.map((p) => p.category)),
@@ -515,12 +526,12 @@ export function ClubConsole({
   const saleStatus = (s: Sale) => s.status === "refunded" ? "Refunded" : s.paid_cents < s.total_cents ? "Part-paid" : "Paid";
   const saleActions = (s: Sale) => (
     <div className="row-actions">
-      <button type="button" title="View receipt" aria-label={`View receipt ${s.number}`}
+      <button type="button" className="receipt-action" title="View receipt" aria-label={`View receipt ${s.number}`}
         onClick={() => {
           setReceipt(s);
           open("receipt");
         }}>
-        <ReceiptText size={17} />
+        <ReceiptText size={17} aria-hidden="true" /> Receipt
       </button>
       {manager && s.refunded_cents === 0 && s.paid_cents > 0 && (
         <button type="button" className="refund-link" onClick={() => open("refund", s)}>Refund</button>
@@ -532,12 +543,12 @@ export function ClubConsole({
       <table className="console-table">
         <thead>
           <tr>
-            <th>TRANSACTION</th>
-            <th>CUSTOMER</th>
-            <th>TYPE</th>
-            <th>AMOUNT</th>
-            <th>STATUS</th>
-            <th />
+            <th scope="col">Transaction</th>
+            <th scope="col">Customer</th>
+            <th scope="col">Type</th>
+            <th scope="col" className="amount-cell">Amount</th>
+            <th scope="col">Status</th>
+            <th scope="col">Actions</th>
           </tr>
         </thead>
         <tbody>
@@ -553,7 +564,7 @@ export function ClubConsole({
                   {s.kind === "retail" ? "Retail" : s.kind === "membership" ? "Membership" : s.kind === "resort" ? "Resort reservation" : "Court booking"}
                 </span>
               </td>
-              <td>
+              <td data-label="Amount" className="amount-cell">
                 <strong>{peso(s.total_cents)}</strong>
                 {s.paid_cents < s.total_cents && (
                   <small>
@@ -622,7 +633,8 @@ export function ClubConsole({
               </div>
             </div>
           )}
-          <WorkspacePageHeading title={workspaceTabs.find((item) => item.id === tab)!.label} actions={<>
+          <WorkspacePageHeading title={workspaceTabs.find((item) => item.id === tab)!.label}
+            description={tab === "overview" ? formatDate(date, { weekday: "long", month: "long", day: "numeric", year: "numeric" }) : undefined} actions={<>
               {["overview", "transactions", "reports", "bookings"].includes(
                 tab,
               ) && (
@@ -630,25 +642,27 @@ export function ClubConsole({
                   <CalendarDays size={16} />
                   <input
                     type="date"
-                    aria-label="Report date"
+                    aria-label={tab === "overview" || tab === "bookings" ? "View date" : "Report date"}
                     value={date}
+                    min="2000-01-01"
+                    max="2100-12-31"
                     onChange={(e) => {
-                      if (!e.target.value) return;
+                      if (!e.target.validity.valid || !isValidDate(e.target.value)) return;
                       setDate(e.target.value);
                       const nextDate = e.target.value;
                       if (!demo) {
                         const url = new URL(window.location.href);
                         url.searchParams.set("date", nextDate);
-                        startNavigation(() => router.push(`${url.pathname}${url.search}`));
+                        startNavigation(() => router.push(`${url.pathname}${url.search}`, { scroll: false }));
                       }
                     }}
                   />
                 </label>
               )}
               {tab === "overview" && <>
-                <button className="console-button" type="button" onClick={() => go("bookings")}>
-                  <CalendarDays size={16} aria-hidden="true" /> Reservations
-                </button>
+                {!demo && <Link href={validResortDate ? `/admin/resort?view=new&date=${date}` : "/admin/resort"} className="console-button">
+                  <CalendarDays size={16} aria-hidden="true" /> {validResortDate ? "Add resort stay" : "Resort stays"}
+                </Link>}
                 <button
                   className="console-button primary"
                   type="button"
@@ -673,7 +687,7 @@ export function ClubConsole({
                   <Plus size={16} /> Sample booking
                 </button>
               ) : (
-                <Link className="console-button primary" href={`/admin?date=${date}`}>
+                <Link className="console-button primary" href={calendarHref}>
                   Court calendar <ArrowUpRight size={16} />
                 </Link>
               ))}
@@ -697,17 +711,23 @@ export function ClubConsole({
                 <section className="console-panel">
                   <div className="panel-heading">
                     <h2>Needs attention</h2>
-                    <span className="attention-count">{pending.length + lowStock.length}</span>
+                    <span className="attention-count">{pending.length + lowStock.length + resortPaymentCount}</span>
                   </div>
                   <button type="button" className="attention-row" data-urgent={overdue > 0 || undefined} onClick={() => go("bookings", true)}>
                     <span className="attention-icon peach"><QrCode size={17} aria-hidden="true" /></span>
                     <span>
-                      <strong>Payments to verify</strong>
+                      <strong>Pickleball payments</strong>
                       {overdue > 0 && <small className="review-overdue">{overdue} overdue</small>}
                     </span>
                     <b>{pending.length}</b>
                     <ChevronRight size={15} aria-hidden="true" />
                   </button>
+                  {!demo && canAssign && <Link className="attention-row" href="/admin/resort?status=awaiting_verification">
+                    <span className="attention-icon peach"><QrCode size={17} aria-hidden="true" /></span>
+                    <span><strong>Resort payments</strong>{resortDay?.pendingPayments == null && <small>Check queue</small>}</span>
+                    <b>{resortDay?.pendingPayments ?? "—"}</b>
+                    <ChevronRight size={15} aria-hidden="true" />
+                  </Link>}
                   <button type="button" className="attention-row" onClick={() => go("inventory")}>
                     <span className="attention-icon lime"><Package size={17} aria-hidden="true" /></span>
                     <span><strong>Low stock</strong></span>
@@ -717,15 +737,25 @@ export function ClubConsole({
                 </section>
                 <section className="console-panel">
                   <div className="panel-heading">
-                    <h2>Court schedule</h2>
-                    <Link href={demo ? "/demo?tab=bookings" : `/admin?date=${date}`} className="overview-panel-link"
+                    <h2>Daily reservations</h2>
+                    <Link href={demo ? "/demo?tab=bookings" : calendarHref} className="overview-panel-link"
                       onClick={demo ? (event) => { event.preventDefault(); go("bookings"); } : undefined}>
                       Court calendar <ArrowUpRight size={15} aria-hidden="true" />
                     </Link>
                   </div>
+                  {!demo && <div className="overview-resort">
+                    <div className="overview-resort-heading"><h3>Resort stays</h3><Link href="/admin/resort" className="overview-panel-link">All stays <ArrowUpRight size={14} aria-hidden="true" /></Link></div>
+                    {resortDay?.stays == null ? <p className="overview-schedule-note">Couldn’t load resort availability.</p>
+                      : resortDay.stays.length === 0 ? <p className="overview-schedule-note">No resort stays on this date.</p>
+                      : resortDay.stays.map(stay => <Link key={stay.id} href={`/resort/reservations/${stay.id}`} className="overview-stay">
+                        <span><strong>{stay.customer_name}</strong><small>{resortStayTime(stay)} · {stay.guest_count} guests</small></span>
+                        <span>{resortStatusLabels[stay.status]} <ChevronRight size={15} aria-hidden="true" /></span>
+                      </Link>)}
+                    {resortReserved && <p className="overview-private-day">Public court bookings are closed for this resort stay.</p>}
+                  </div>}
                   <div className="court-timeline">
                     {scheduledCourts.map(({ id, name }) => {
-                      const bookings = courtBookings.filter((b) => b.court_id === id);
+                      const bookings = courtBookings.filter((b) => b.court_id === id).sort((a, b) => a.start_hour - b.start_hour);
                       return <div className="timeline-row" key={id}>
                         <div className="timeline-court"><strong>{name}</strong></div>
                         <div className="timeline-blocks">
@@ -738,11 +768,11 @@ export function ClubConsole({
                               <span>{b.customer_name} · {statusName(b.status)}</span>
                             </Link>
                           ))}
-                          {!bookings.length && <span className="timeline-empty">No bookings</span>}
+                          {!bookings.length && <span className="timeline-empty">{resortReserved ? "Resort guests only" : "No bookings"}</span>}
                         </div>
                       </div>;
                     })}
-                    {data.openPlaySessions?.map(({ start, end, players, capacity }) => (
+                    {(demo || resortDay?.stays?.length === 0) && data.openPlaySessions?.map(({ start, end, players, capacity }) => (
                       <div className="timeline-row" key={`${start}:${end}`}>
                         <div className="timeline-court">
                           <strong>Open play</strong>
@@ -758,11 +788,10 @@ export function ClubConsole({
                       <p className="overview-schedule-note">No courts scheduled for this date.</p>}
                   </div>
                 </section>
-              </div>
-              <div className="metrics-grid overview-metrics">
+                <div className="metrics-grid overview-metrics">
                 <Metric
                   label="NET COLLECTIONS"
-                  value={<OverviewMetricValue value={metrics.net} currency animate={!isNavigating}
+                  value={<OverviewMetricValue value={metrics.net} currency
                     trend={data.overviewTrends && { values: data.overviewTrends.net, label: "Daily net collections over the seven days ending on the selected date" }} />}
                   hint="Payments received less refunds"
                   icon={<Banknote size={19} />}
@@ -770,7 +799,7 @@ export function ClubConsole({
                 />
                 <Metric
                   label="COURT RESERVATIONS"
-                  value={<OverviewMetricValue value={todayBookings.filter((b) => b.status === "confirmed").length} animate={!isNavigating}
+                  value={<OverviewMetricValue value={todayBookings.filter((b) => b.status === "confirmed").length}
                     trend={data.overviewTrends && { values: data.overviewTrends.reservations, label: "Daily confirmed reservations over the seven days ending on the selected date" }} />}
                   hint="Confirmed for the selected play date"
                   icon={<CalendarDays size={19} />}
@@ -778,7 +807,7 @@ export function ClubConsole({
                 />
                 <Metric
                   label="RETAIL SALES"
-                  value={<OverviewMetricValue value={metrics.retail} currency animate={!isNavigating}
+                  value={<OverviewMetricValue value={metrics.retail} currency
                     trend={data.overviewTrends && { values: data.overviewTrends.retail, label: "Daily retail sales over the seven days ending on the selected date" }} />}
                   hint="Counter sales created on this date"
                   icon={<ShoppingBasket size={19} />}
@@ -786,12 +815,13 @@ export function ClubConsole({
                 />
                 <Metric
                   label="BOOKING BALANCES"
-                  value={<OverviewMetricValue value={metrics.due} currency animate={!isNavigating}
+                  value={<OverviewMetricValue value={metrics.due} currency
                     trend={data.overviewTrends && { values: data.overviewTrends.balances, label: "Outstanding balances by play date from the selected date through 30 days ahead" }} />}
                   hint="Confirmed reservations in the next 30 days"
                   icon={<Clock3 size={19} />}
                   tone="blue"
                 />
+                </div>
               </div>
               <section className="console-panel">
                 <div className="panel-heading">
@@ -849,11 +879,12 @@ export function ClubConsole({
                   />
                   <span>↵</span>
                 </div>
-                <div className="category-tabs">
+                <div className="category-tabs" role="group" aria-label="Product categories">
                   {categories.map((c) => (
                     <button
                       key={c}
                       className={category === c ? "active" : ""}
+                      aria-pressed={category === c}
                       onClick={() => setCategory(c)}
                     >
                       {c}
@@ -861,15 +892,7 @@ export function ClubConsole({
                   ))}
                 </div>
                 <div className="product-grid">
-                  {activeProducts
-                    .filter(
-                      (p) =>
-                        (category === "All items" || p.category === category) &&
-                        `${p.name} ${p.sku} ${p.barcode}`
-                          .toLowerCase()
-                          .includes(search.toLowerCase()),
-                    )
-                    .map((p, i) => (
+                  {visibleProducts.map((p, i) => (
                       <button
                         className="product-tile"
                         key={p.id}
@@ -902,6 +925,10 @@ export function ClubConsole({
                       </button>
                     ))}
                 </div>
+                {activeProducts.length > 0 && !visibleProducts.length && <div className="catalog-empty" role="status">
+                  <p>No products match your search.</p>
+                  <button className="console-button" type="button" onClick={() => { setSearch(""); setCategory("All items"); }}>Clear filters</button>
+                </div>}
                 {!activeProducts.length && (
                   <Empty
                     title="No products available"
@@ -1057,11 +1084,11 @@ export function ClubConsole({
                 <table className="console-table">
                   <thead>
                     <tr>
-                      <th>RESERVATION</th>
-                      <th>COURT & TIME</th>
-                      <th>PAYMENT</th>
-                      <th>STATUS</th>
-                      <th>ACTION</th>
+                      <th scope="col">Reservation</th>
+                      <th scope="col">Court &amp; time</th>
+                      <th scope="col">Payment</th>
+                      <th scope="col">Status</th>
+                      <th scope="col">Actions</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -1084,7 +1111,7 @@ export function ClubConsole({
                               {hourLabel(b.start_hour + b.duration)}
                             </small>
                           </td>
-                          <td>
+                          <td data-label="Paid / total">
                             <strong>
                               {peso(Math.round(Number(b.paid_amount) * 100))} /{" "}
                               {peso(Math.round(Number(b.total_amount) * 100))}
@@ -1105,7 +1132,7 @@ export function ClubConsole({
                               <small>Submitted {dateLabel(review.payment_submitted_at)}</small>
                             )}
                           </td>
-                          <td>
+                          <td className="record-actions">
                             <div className="reservation-row-actions">
                             {b.status === "awaiting_verification" ? (
                               <button
@@ -1128,7 +1155,7 @@ export function ClubConsole({
                               </span>
                             )}
                             {manager && !demo && ["awaiting_payment", "awaiting_verification", "confirmed"].includes(b.status) &&
-                              <button type="button" className="console-button small"
+                              <button type="button" className="console-button small destructive"
                                 aria-label={`Cancel reservation ${b.reference}`}
                                 onClick={() => setReservationAction({ kind: "cancel", booking: b })}>Cancel reservation</button>}
                             {manager && !demo && b.status === "confirmed" && new Date(`${b.booking_date}T${String(b.start_hour).padStart(2,"0")}:00:00+08:00`).getTime() <= Date.now() && <button type="button" className="console-button small" onClick={() => setReservationAction({ kind: "no_show", booking: b })}>Mark no-show</button>}
@@ -1189,12 +1216,12 @@ export function ClubConsole({
                   <table className="console-table">
                     <thead>
                       <tr>
-                        <th>PRODUCT</th>
-                        <th>CATEGORY</th>
-                        <th>SELLING PRICE</th>
-                        <th>ON HAND</th>
-                        <th>STATUS</th>
-                        <th />
+                        <th scope="col">Product</th>
+                        <th scope="col">Category</th>
+                        <th scope="col" className="amount-cell">Selling price</th>
+                        <th scope="col" className="amount-cell">On hand</th>
+                        <th scope="col">Status</th>
+                        <th scope="col">Actions</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -1214,8 +1241,8 @@ export function ClubConsole({
                               </div>
                             </td>
                             <td>{p.category}</td>
-                            <td>{peso(p.price_cents)}</td>
-                            <td>
+                            <td data-label="Selling price" className="amount-cell">{peso(p.price_cents)}</td>
+                            <td data-label="On hand" className="amount-cell">
                               <strong>{p.stock}</strong>
                               <small>Alert at {p.reorder_level}</small>
                             </td>

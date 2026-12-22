@@ -7,6 +7,7 @@ import { isValidDate } from "@/lib/booking";
 import { ClubConsole } from "@/components/club-console";
 import { workspaceTab } from "@/lib/workspace";
 import { getRegisterDay } from "@/lib/register-data";
+import { getResortDaySummary } from "@/lib/resort-data";
 export const metadata: Metadata = {
   title: "Venue management",
   robots: { index: false, follow: false },
@@ -23,7 +24,8 @@ export default async function StaffPage({
   const p = await searchParams;
   const reportDate = isValidDate(p.date) && p.date >= "2000-01-01" && p.date <= "2100-12-31" ? p.date : null;
   const date = reportDate ?? dayKey();
-  const [data, register] = await Promise.all([getPosData(date, role), getRegisterDay(date)]);
-  return <ClubConsole initial={data} initialDate={date} initialTab={workspaceTab(p.tab)} register={register} followToday={!reportDate}
+  const manager = role === "owner" || role === "manager";
+  const [data, register, resortDay] = await Promise.all([getPosData(date, role), getRegisterDay(date), getResortDaySummary(date, manager)]);
+  return <ClubConsole initial={data} initialDate={date} initialTab={workspaceTab(p.tab)} register={register} resortDay={resortDay} followToday={!reportDate}
     operator={user.email ?? "Signed-in staff"} canAssign={role === "owner" || role === "manager"} />;
 }

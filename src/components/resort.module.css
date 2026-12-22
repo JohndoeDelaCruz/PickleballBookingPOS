@@ -40,5 +40,40 @@
 .days { display: flex; flex-wrap: wrap; gap: 12px; }
 .days label { display: flex; gap: 5px; align-items: center; font-size: 13px; }
 .error { color: #972e20; font-size: 14px; margin: 0; }
+
+:global(.workspace-app) .tabbar { gap: 16px; border-bottom: 1px solid var(--line); margin-bottom: 8px; }
+:global(.workspace-app) .tabbar a { border: 0; border-bottom: 2px solid transparent; border-radius: 0; padding: 10px 4px; min-height: 44px; color: var(--muted); font-size: 14px; background: transparent; }
+:global(.workspace-app) .tabbar a[aria-current="page"] { border-color: var(--dashboard-accent); color: var(--dashboard-accent); font-weight: 650; }
+.reservationFilters { display: flex; flex-wrap: wrap; gap: 5px; }
+.reservationFilters a { display: inline-flex; align-items: center; min-height: 40px; padding: 7px 12px; font-size: 14px; border-radius: var(--dashboard-control-radius); color: var(--muted); }
+.reservationFilters a[aria-current="page"] { color: var(--dashboard-selected-ink); background: var(--dashboard-selected); font-weight: 600; }
+.reservationFilters a:hover { background: var(--dashboard-hover); }
+.adminPackages { background: var(--dashboard-surface); border: 1px solid var(--line); border-radius: var(--dashboard-panel-radius); padding: 18px; }
+.adminPackages h2 { font-size: 18px; margin: 0 0 8px; font-weight: 650; }
+.adminPackages details + details { border-block-start: 1px solid var(--line); }
+.adminPackages summary { display: flex; align-items: center; gap: 10px; cursor: pointer; padding: 14px 0; font-size: 15px; }
+.adminPackages summary > span:first-child { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.adminPackages summary small { display: block; font-size: 13px; color: var(--muted); margin-top: 4px; }
+.adminPackages summary::after, .collectBalance summary::after { content: ""; display: inline-block; width: 8px; height: 8px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(45deg); margin-inline-start: 4px; flex: none; }
+.adminPackages details[open] > summary::after, .collectBalance[open] > summary::after { transform: rotate(225deg); }
+.adminPackages summary::-webkit-details-marker, .collectBalance summary::-webkit-details-marker { display: none; }
+.adminPackages .card { border: 0; border-radius: 0; padding: 6px 0 18px; }
+.adminPackages .card > h2 { font-size: 14px; color: var(--muted); }
+.adminBooking { gap: 16px; padding: 20px; }
+.adminBooking h2 { font-size: 18px; font-weight: 650; margin: 0; }
+.adminBooking .row > div { min-width: 0; flex: 1 1 220px; }
+.adminBooking .row p { font-size: 14px; overflow-wrap: anywhere; }
+.bookingAmounts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; padding: 12px 0; border-block: 1px solid var(--line); margin: 0; }
+.bookingAmounts dt { color: var(--muted); font-size: 13px; }
+.bookingAmounts dd { margin: 4px 0 0; font-size: 16px; font-variant-numeric: tabular-nums; font-weight: 650; overflow-wrap: anywhere; }
+.collectBalance { border-top: 1px solid var(--line); }
+.collectBalance summary { cursor: pointer; font-size: 14px; font-weight: 600; color: var(--dashboard-accent); min-height: 44px; display: flex; align-items: center; justify-content: space-between; padding-block: 8px; }
+.collectBalance > form { padding-top: 8px; }
+:global(.workspace-app) .card .fields { min-width: 0; padding: 0; margin: 0; border: 0; }
+@media (max-width: 650px) {
+  .adminBooking, .adminPackages { padding: 16px; }
+  .adminPackages .fields { grid-template-columns: minmax(0, 1fr); }
+  .reservationFilters a { min-height: 44px; }
+}
 @media (max-width: 720px) { .layout { grid-template-columns: 1fr; gap: 14px; } .page { padding-inline: 16px; } }
 @media (max-width: 370px) { .fields { grid-template-columns: 1fr; } .full { grid-column: auto; } }

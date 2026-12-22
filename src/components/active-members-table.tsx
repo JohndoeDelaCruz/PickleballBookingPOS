@@ -24,8 +24,8 @@ export function ActiveMembersTable({ rows, count, pages, application }: {
           <tbody>{rows.map((row) => <tr key={row.id}>
             <td><strong>{row.full_name || row.email || "Member"}</strong>{row.full_name && row.email && <small>{row.email}</small>}</td>
             <td>{row.plan_name}</td>
-            <td>{formatDate(row.starts_on)}</td>
-            <td>{formatDate(row.expires_on)}</td>
+            <td data-label="Starts on">{formatDate(row.starts_on)}</td>
+            <td data-label="Expires on">{formatDate(row.expires_on)}</td>
             {showActions && <td>{row.cancellable_sale && (
               <button type="button" className="console-button small" aria-haspopup="dialog"
                 aria-label={`Cancel membership sale for ${row.full_name || row.email || "member"}`}

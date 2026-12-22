@@ -1,61 +1,18 @@
 "use client";
 
-import { useEffect, useRef } from "react";
 import { peso } from "@/lib/pos";
 
 const countFormat = new Intl.NumberFormat("en-PH");
-const duration = 620;
-
-export function OverviewMetricValue({ value, currency, animate, trend }: {
+export function OverviewMetricValue({ value, currency, trend }: {
   value: number;
   currency?: boolean;
-  animate: boolean;
   trend?: { values: number[]; label: string };
 }) {
-  const number = useRef<HTMLSpanElement>(null);
-  const displayed = useRef(0);
-  const format = currency ? peso : countFormat.format;
-  const formatted = format(value);
-
-  useEffect(() => {
-    const node = number.current;
-    if (!node || !animate) return;
-    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const from = displayed.current;
-    const started = performance.now();
-    let frame = 0;
-
-    function show(amount: number) {
-      displayed.current = amount;
-      if (node) node.textContent = format(amount);
-    }
-    function finish() {
-      cancelAnimationFrame(frame);
-      show(value);
-    }
-    if (reduced.matches || from === value) show(value);
-    else {
-      show(from);
-      function tick(now: number) {
-        const progress = Math.min(1, (now - started) / duration);
-        show(Math.round(from + (value - from) * (1 - (1 - progress) ** 3)));
-        if (progress < 1) frame = requestAnimationFrame(tick);
-      }
-      frame = requestAnimationFrame(tick);
-    }
-    reduced.addEventListener("change", finish);
-    return () => {
-      cancelAnimationFrame(frame);
-      reduced.removeEventListener("change", finish);
-    };
-  }, [animate, format, value]);
+  const formatted = currency ? peso(value) : countFormat.format(value);
 
   return <strong className="overview-metric-value">
-    <span className="overview-metric-number">
-      <span className="sr-only">{formatted}</span>
-      <span aria-hidden="true" ref={number}>{formatted}</span>
-    </span>
-    {trend && trend.values.length > 1 && <Sparkline values={trend.values} label={trend.label} />}
+    <span className="overview-metric-number">{formatted}</span>
+    {trend && trend.values.some(amount => amount !== trend.values[0]) && <Sparkline values={trend.values} label={trend.label} />}
   </strong>;
 }
 

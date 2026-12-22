@@ -236,6 +236,10 @@ export function SettingsForm({ initial, courtsReady = false, membership }: {
           Unsaved elsewhere · {otherDrafts.map(({ label }) => label).join(", ")}
         </span>}
       </div>}
+      <select className="settings-section-picker" aria-label="Venue settings section" value={section}
+        onChange={event => selectSection(event.target.value as SettingsSection)}>
+        {availableSections.map(({ id, label }) => <option value={id} key={id}>{label}</option>)}
+      </select>
       <WorkspaceTabs id="settings" label="Venue settings sections" items={availableSections} value={section} onChange={selectSection} />
       <div className="venue-settings-layout">
         <div className="venue-settings-main">
