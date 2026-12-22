@@ -1,0 +1,18 @@
+.cards { display: grid; gap: 16px; }
+.summary { display: grid; gap: 14px; padding: 22px; }
+.block, .line, .short, .tile {
+  display: block;
+  border-radius: 9px;
+  background: #e9e9ed;
+}
+.block { height: 80px; margin-bottom: 6px; }
+.line { width: min(72%, 280px); height: 17px; }
+.short { width: min(45%, 180px); height: 12px; }
+.tile { width: 48px; height: 48px; }
+.row { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 15px; padding: 18px; }
+.row + .row { border-top: 1px solid var(--line); }
+.row > div { display: grid; gap: 9px; }
+
+@media (min-width: 1024px) {
+  .cards { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+}

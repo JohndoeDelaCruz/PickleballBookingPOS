@@ -59,7 +59,7 @@ export default async function RootLayout({
         </a>
         <Header signedIn={Boolean(user)} staff={staff} venueName={venueName} />
         <ToastProvider>{children}</ToastProvider>
-        {user && !staff && <Suspense><PlayerNavigation /></Suspense>}
+        {user && !staff && <Suspense><PlayerNavigation venueName={venueName} /></Suspense>}
         <Footer signedIn={Boolean(user)} staff={staff} venueName={venueName} />
         <PlayerServiceWorker />
       </body>

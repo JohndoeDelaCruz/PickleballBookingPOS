@@ -1,7 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { playerBookingActions, type BookingSummary } from "../src/lib/player-bookings";
-import { workspaceTabLocation } from "../src/lib/workspace";
+import { workspaceTabLocation, workspaceView } from "../src/lib/workspace";
+import { isPlayerPath } from "../src/lib/player";
 
 const now = Date.parse("2026-12-05T04:00:00Z");
 const confirmed: BookingSummary = {
@@ -53,4 +54,15 @@ test("staff review navigation keeps reservation filters in history and clears th
   assert.equal(workspaceTabLocation(review, "bookings"), reservations);
   assert.equal(workspaceTabLocation(review, "overview"), "https://example.test/staff?tab=overview&date=2026-12-05");
   assert.equal(workspaceTabLocation(review, "bookings", true), review);
+});
+
+test("dashboard route feedback follows resort and staff service pages", () => {
+  assert.equal(workspaceView("/admin/resort"), "resort");
+  assert.equal(workspaceView("/staff/pickup-orders"), "pickup-orders");
+  assert.equal(workspaceView("/staff/paddle-stack"), "paddle-stack");
+  assert.equal(workspaceView("/admin"), "calendar");
+  assert.equal(workspaceView("/staff", "pos"), "pos");
+  assert.equal(isPlayerPath("/resort"), true);
+  assert.equal(isPlayerPath("/resort/reservations/example"), true);
+  assert.equal(isPlayerPath("/"), false);
 });

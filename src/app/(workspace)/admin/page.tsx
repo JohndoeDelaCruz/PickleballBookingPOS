@@ -33,13 +33,14 @@ async function CalendarData({ date }: { date: string }) {
   const manager = role !== "cashier";
   const venueRequest = getVenue();
   const registerRequest = getRegisterDay(date);
+  const resortRequest = isResortDayReserved(date);
   const supabase = await createClient();
   await supabase.rpc("expire_unpaid_holds");
   const [result, { venue }, register, resortReserved] = await Promise.all([
     readCalendarBookings(supabase, date, manager),
     venueRequest,
     registerRequest,
-    isResortDayReserved(date),
+    resortRequest,
   ]);
   if (!result)
     return (

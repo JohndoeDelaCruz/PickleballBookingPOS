@@ -8,6 +8,19 @@
 .playerHome .columns { grid-template-columns: minmax(0, 1fr); }
 .playerHome .sidebar { margin-top: 0; }
 .playerHome .sidebar:empty { display: none; }
+.homeSummary { display: grid; gap: 18px; min-width: 0; }
+.homeSummary .resortSummary { overflow: hidden; padding: 0; }
+.resortPhoto {
+  min-height: 108px;
+  background: #d6e0e2 url("/images/casa-poolside.webp") center 55% / cover no-repeat;
+}
+.resortSummaryBody { padding: 18px; }
+.resortSummaryBody h2 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 18px; font-weight: 700; }
+.resortSummaryBody p { margin: 8px 0 16px; color: var(--muted); font-size: 14px; }
+.resortActions { display: flex; flex-wrap: wrap; gap: 8px; }
+.recordLoading { display: grid; gap: 14px; padding: 20px; }
+.recordLoading > span[aria-hidden] { display: block; width: 46%; height: 18px; border-radius: 6px; background: #eeeef1; }
+.recordLoading > span[aria-hidden]:last-child { width: 100%; height: 56px; }
 .playerHome .paymentNotice, .playerHome .nextBooking { grid-template-columns: auto minmax(0, 1fr); }
 .playerHome :is(.paymentNotice, .nextBooking) :global(.button) { grid-column: 1 / -1; }
 .openPlayLinks { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 10px; }
@@ -138,7 +151,7 @@
 }
 
 .booking:is(:hover, :focus-visible) {
-  background: #f6f3eb;
+  background: var(--dashboard-hover, #f6f6f8);
 }
 
 .booking:focus-visible {
@@ -153,7 +166,7 @@
   min-height: 56px;
   padding: 5px;
   border-radius: 7px;
-  background: #eeeae0;
+  background: #e9e9ed;
 }
 
 .dateTile span {
@@ -261,6 +274,17 @@
 
 .emptyActions {
   margin-top: 14px;
+}
+
+@media (min-width: 1024px) {
+  .homeSummary[data-player="true"] { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); align-items: stretch; }
+  .playerHome .columns:has(.sidebar:not(:empty)) { grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr); }
+  .playerHome :is(.paymentNotice, .nextBooking) { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .playerHome :is(.paymentNotice, .nextBooking) :global(.button) { grid-column: auto; }
+  .playerHome .sidebar { margin-top: 52px; }
+  .resortPhoto { min-height: 132px; }
+  .resortSummaryBody { padding: 20px; }
+  .openPlayLink { padding: 19px; }
 }
 
 @media (max-width: 800px) {

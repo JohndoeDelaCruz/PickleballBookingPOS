@@ -14,6 +14,7 @@ import {
   X,
 } from "lucide-react";
 import { Brand } from "./brand";
+import { DashboardLink } from "./dashboard-link";
 import { createClient } from "@/lib/supabase/client";
 import { accountRoleLabels } from "@/lib/account-roles";
 import type { WorkspaceRole } from "@/lib/session-access";
@@ -184,14 +185,14 @@ export function ManagementSidebar({
           {demo ? <div className="sidebar-profile">
             <span aria-hidden="true"><UserRound size={17} /></span>
             <div className="management-label"><strong>Demo workspace</strong><small>Sample data</small></div>
-          </div> : <Link href="/account" className="sidebar-profile" title="Account settings" aria-current={path === "/account" ? "page" : undefined} onNavigate={onMobileClose}>
+          </div> : <DashboardLink href="/account" className="sidebar-profile" title="Account settings" aria-current={path === "/account" ? "page" : undefined} onNavigate={onMobileClose} eager>
             <span aria-hidden="true"><UserRound size={17} /></span>
             <div className="management-label">
               <strong>{role ? accountRoleLabels[role] : "Staff"}</strong>
               <small>Account settings</small>
             </div>
             <Settings2 size={16} className="management-label sidebar-account-icon" aria-hidden="true" />
-          </Link>}
+          </DashboardLink>}
         </div>
       </aside>
     </>

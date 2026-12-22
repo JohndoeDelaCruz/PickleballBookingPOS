@@ -23,7 +23,7 @@ export default async function StaffPage({
   const p = await searchParams;
   const reportDate = isValidDate(p.date) && p.date >= "2000-01-01" && p.date <= "2100-12-31" ? p.date : null;
   const date = reportDate ?? dayKey();
-  const [data, register] = await Promise.all([getPosData(date), getRegisterDay(date)]);
+  const [data, register] = await Promise.all([getPosData(date, role), getRegisterDay(date)]);
   return <ClubConsole initial={data} initialDate={date} initialTab={workspaceTab(p.tab)} register={register} followToday={!reportDate}
     operator={user.email ?? "Signed-in staff"} canAssign={role === "owner" || role === "manager"} />;
 }

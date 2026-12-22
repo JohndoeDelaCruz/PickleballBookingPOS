@@ -8,6 +8,7 @@ const labels: Record<WorkspaceView, string> = {
   expenses: "expenses",
   access: "account access",
   memberships: "membership applications",
+  resort: "resort reservations", "paddle-stack": "Paddle Stack", "pickup-orders": "pickup orders",
   calendar: "court calendar", finance: "booking finance", settings: "venue settings", account: "account settings",
 };
 const tones = ["lime", "lavender", "peach", "blue"];

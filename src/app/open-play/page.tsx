@@ -8,6 +8,7 @@ import { getSession } from "@/lib/data";
 import type { MonthlyLeaderboard, SessionHistory } from "@/lib/paddle-stack";
 import app from "@/components/player-app.module.css";
 import { DashboardRetry } from "@/components/dashboard-retry";
+import { DashboardLink } from "@/components/dashboard-link";
 import { playerLeaderboardPath, playerOpenPlayBookingPath, playerOpenPlayPath } from "@/lib/player";
 import { createClient } from "@/lib/supabase/server";
 import { Leaderboard, SessionArchive } from "./open-play-views";
@@ -41,12 +42,12 @@ export default async function OpenPlay({ searchParams }: { searchParams: Promise
         </Link>
       </header>
       <nav className={app.segments} aria-label="Open Play views" data-second-active={leaderboard}>
-        <Link href={playerOpenPlayPath} aria-current={!leaderboard ? "page" : undefined} scroll={false}>
+        <DashboardLink href={playerOpenPlayPath} aria-current={!leaderboard ? "page" : undefined} scroll={false}>
           Session history
-        </Link>
-        <Link href={playerLeaderboardPath} aria-current={leaderboard ? "page" : undefined} scroll={false}>
+        </DashboardLink>
+        <DashboardLink href={playerLeaderboardPath} aria-current={leaderboard ? "page" : undefined} scroll={false}>
           Leaderboard
-        </Link>
+        </DashboardLink>
       </nav>
       <Suspense key={leaderboard ? month ?? "current" : page} fallback={
         <div role="status" className={styles.loading}>

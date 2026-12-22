@@ -13,7 +13,7 @@
 }
 
 .resultProfileHeader { justify-content: space-between; }
-.resultProfileHeader time { color: #506453; font-size: .83rem; font-weight: 650; }
+.resultProfileHeader time { color: var(--muted); font-size: .83rem; font-weight: 650; }
 .resultProfileDetails {
   padding-top: 10px;
   border-top: 1px solid #eaf4df31;
@@ -42,7 +42,7 @@
 }
 
 .profileVisits h2 { margin: 0 0 3px; font: 750 1.02rem/1.25 var(--font-body), Arial, sans-serif; }
-.profileVisits p { margin: 0; color: #506453; font-size: .8rem; line-height: 1.4; }
+.profileVisits p { margin: 0; color: var(--muted); font-size: .8rem; line-height: 1.4; }
 .profileVisits > strong { color: #234831; font-size: 1.35rem; font-variant-numeric: tabular-nums; }
 
 .identity,
@@ -301,7 +301,7 @@ dialog.coverCropDialog {
 }
 
 .membershipLink:hover {
-  background: #edf1e5;
+  background: #f0f0f3;
 }
 
 .activeMembershipBadge {
@@ -342,7 +342,7 @@ dialog.coverCropDialog {
 .identityBadge {
   border-radius: 999px;
   padding: 4px 9px;
-  background: #eaf0e1;
+  background: #eeeef1;
   color: var(--ink);
 }
 
@@ -424,8 +424,8 @@ dialog.coverCropDialog {
   text-decoration: none;
 }
 
-.achievements a:hover { background: #f2f5eb; }
-.achievements a:active { background: #eaf0e1; }
+.achievements a:hover { background: #f6f6f8; }
+.achievements a:active { background: #eeeef1; }
 .achievements a:focus-visible { outline-offset: -3px; }
 
 .achievementIcon {
@@ -462,7 +462,7 @@ dialog.coverCropDialog {
 
 .settingsIdentity p {
   margin: 0;
-  color: #506453;
+  color: var(--muted);
   font-size: .85rem;
 }
 
@@ -490,15 +490,15 @@ dialog.coverCropDialog {
 
 .settingsRow::-webkit-details-marker { display: none; }
 .settingsRow:focus-visible { outline-offset: -3px; }
-.settingsRow:hover:not(:disabled) { background: #edf1e5; }
-.settingsRow:active:not(:disabled) { background: #e4ebd7; }
+.settingsRow:hover:not(:disabled) { background: #f0f0f3; }
+.settingsRow:active:not(:disabled) { background: #e3e3e8; }
 .settingsSignOut { grid-template-columns: auto minmax(0, 1fr); }
 
 .securityCard[open] > summary { border-radius: 22px 22px 0 0; }
 .securityCard > form {
   margin: 0;
   padding: 14px;
-  border-top: 1px solid #e4e9de;
+  border-top: 1px solid var(--line);
 }
 .securityCard :global(.password-fields) { gap: 12px; }
 .securityCard :global(.password-input) input {
@@ -568,44 +568,14 @@ dialog.coverCropDialog {
   padding: 5px 6px;
   border: 1px solid var(--line);
   border-radius: 999px;
-  background: var(--player-paper, var(--white));
-  box-shadow: 0 7px 24px #17332226, 0 2px 6px #17332212;
-}
-
-@supports (backdrop-filter: blur(16px)) {
-  @media (prefers-reduced-transparency: no-preference) {
-    .navigation {
-      background: rgb(255 254 248 / 89%);
-      backdrop-filter: blur(16px) saturate(130%);
-    }
-  }
+  background: var(--player-paper, #fff);
+  box-shadow: 0 6px 24px #25262b16, 0 2px 6px #25262b10;
 }
 
 .navigationInner {
-  --tab-gap: 4px;
-  position: relative;
-  isolation: isolate;
   display: grid;
-  grid-template-columns: repeat(var(--tab-count), minmax(0, 1fr));
-  gap: var(--tab-gap);
-}
-
-.navigationInner::before {
-  content: '';
-  position: absolute;
-  inset: 0 auto 0 0;
-  z-index: -1;
-  width: calc((100% - (var(--tab-count) - 1) * var(--tab-gap)) / var(--tab-count));
-  border-radius: 999px;
-  background: #e7eedc;
-  pointer-events: none;
-  transform: translateX(calc(var(--active-tab) * (100% + var(--tab-gap))));
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .navigationInner::before {
-    transition: transform 280ms cubic-bezier(.22, 1, .36, 1);
-  }
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 4px;
 }
 
 .navigation a {
@@ -623,18 +593,82 @@ dialog.coverCropDialog {
   text-decoration: none;
 }
 
-.navigation a[aria-current='page'] {
-  color: var(--ink);
-  font-weight: 700;
+.navigation a[aria-current],
+.navigation a[data-resort-fallback] {
+  color: #174e8d;
+  background: #e7eef8;
+  font-weight: 650;
 }
 
-@media (hover: hover) {
-  .navigation a:not([aria-current='page']):hover {
-    background: #edf1e5;
+.navigation a:not([aria-current]):hover { background: var(--dashboard-subtle); color: var(--ink); }
+.navigation .navigationBrand, .navigation .navigationWebsite, .navigation .desktopResort { display: none; }
+
+@media (min-width: 1024px) {
+  .navigation {
+    inset: 0 auto 0 0;
+    display: flex;
+    flex-direction: column;
+    gap: 30px;
+    width: var(--player-desktop-sidebar);
+    min-height: 100dvh;
+    margin: 0;
+    padding: 26px 14px 18px;
+    border: 0;
+    border-right: 1px solid var(--line);
+    border-radius: 0;
+    background: #fafafb;
+    box-shadow: none;
+    overflow-y: auto;
+  }
+  .navigation .navigationBrand {
+    display: flex;
+    justify-content: flex-start;
+    align-items: center;
+    gap: 10px;
+    padding: 6px 10px;
+    text-align: left;
     color: var(--ink);
+    font-size: 16px;
+    letter-spacing: -.025em;
+  }
+  .navigationBrand img { flex: 0 0 40px; width: 40px; height: 40px; border-radius: 50%; }
+  .navigationBrand strong { overflow-wrap: anywhere; }
+  .navigationInner { grid-template-columns: minmax(0, 1fr); gap: 5px; }
+  .navigationInner a {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 12px;
+    padding: 11px 13px;
+    min-height: 44px;
+    font-size: 15px;
+    font-weight: 500;
+    border-radius: 11px;
+    text-align: start;
+  }
+  .navigationInner a[data-resort-fallback] { background: transparent; color: var(--muted); font-weight: 500; }
+  .navigationInner a[data-resort-fallback]:hover { background: var(--dashboard-subtle); color: var(--ink); }
+  .navigation .desktopResort { display: flex; }
+  .navigation .navigationWebsite {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-top: auto;
+    padding: 12px 13px;
+    font-size: 14px;
+    border-radius: 11px;
   }
 }
 
 @media (max-width: 400px) {
   .profileFields { grid-template-columns: minmax(0, 1fr); }
 }
+
+@media (min-width: 1024px) {
+  .settingsPage { max-width: 1040px; }
+  .profileDetails { padding: 24px; }
+  .settingsAccount, .settingsRow { padding-inline: 20px; }
+  .profilePage { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); align-items: start; }
+  .settingsLayout { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+}
+.profileAside, .settingsLayout, .settingsGroup { display: grid; gap: clamp(16px, 3vw, 23px); align-content: start; min-width: 0; }

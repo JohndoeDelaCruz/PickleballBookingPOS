@@ -1,11 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Suspense } from "react";
 import { getSession } from "@/lib/data";
 import { getResortPackages, getResortSettings } from "@/lib/resort-data";
 import { createClient } from "@/lib/supabase/server";
 import { ResortReservation } from "@/components/resort-reservation";
 import { ResortAdminBooking, ResortPackageEditor, ResortSettingsEditor } from "@/components/resort-admin";
 import { WorkspacePageHeading } from "@/components/workspace-page-heading";
+import { DashboardLink } from "@/components/dashboard-link";
+import { WorkspaceSkeleton } from "@/components/workspace-skeleton";
 import type { ResortBooking } from "@/lib/resort";
 import styles from "@/components/resort.module.css";
 
@@ -16,21 +19,38 @@ export default async function AdminResortPage({ searchParams }: { searchParams: 
   const manager = role === "owner" || role === "manager";
   const settingsView = params.view === "settings" && manager;
   const newView = params.view === "new";
-  const [settings, packages] = await Promise.all([getResortSettings(), getResortPackages(manager)]);
+  return <div className={styles.stack}>
+    <WorkspacePageHeading title="Resort management" actions={<Link className="console-button secondary" href="/resort">View booking page</Link>} />
+    <nav className={styles.tabbar} aria-label="Resort management">
+      <DashboardLink href="/admin/resort" aria-current={!settingsView && !newView ? "page" : undefined} prefetchOnIntent={false}>Reservations</DashboardLink>
+      <DashboardLink href="/admin/resort?view=new" aria-current={newView ? "page" : undefined} prefetchOnIntent={false}>New reservation</DashboardLink>
+      {manager && <DashboardLink href="/admin/resort?view=settings" aria-current={settingsView ? "page" : undefined}>Packages &amp; settings</DashboardLink>}
+    </nav>
+    <Suspense key={`${settingsView}:${newView}:${params.status ?? ""}`} fallback={<WorkspaceSkeleton view="resort" heading={false} />}>
+      <ResortContent manager={manager} settingsView={settingsView} newView={newView} status={params.status} />
+    </Suspense>
+  </div>;
+}
+
+async function readReservations(status?: string) {
   const db = await createClient();
   await db.rpc("expire_unpaid_holds");
   let query = db.from("resort_bookings").select("*").order("start_at", { ascending: false }).limit(100);
-  if (["awaiting_payment", "awaiting_verification", "confirmed", "cancelled", "expired", "no_show"].includes(params.status ?? "")) query = query.eq("status", params.status);
-  const { data, error } = settingsView || newView ? { data: [], error: null } : await query;
-  return <div className={styles.stack}>
-    <WorkspacePageHeading title="Resort management" actions={<Link className="console-button secondary" href="/resort">View booking page</Link>} />
-    <nav className={styles.tabbar} aria-label="Resort management"><Link href="/admin/resort" aria-current={!settingsView && !newView ? "page" : undefined}>Reservations</Link><Link href="/admin/resort?view=new" aria-current={newView ? "page" : undefined}>New reservation</Link>{manager && <Link href="/admin/resort?view=settings" aria-current={settingsView ? "page" : undefined}>Packages &amp; settings</Link>}</nav>
-    {settings === null || packages === null ? <div className="notice">Resort management is unavailable. Apply the resort reservations migration first.</div> : settingsView ? <div className={styles.stack}>
+  if (["awaiting_payment", "awaiting_verification", "confirmed", "cancelled", "expired", "no_show"].includes(status ?? "")) query = query.eq("status", status);
+  return query;
+}
+
+async function ResortContent({ manager, settingsView, newView, status }: {
+  manager: boolean; settingsView: boolean; newView: boolean; status?: string;
+}) {
+  const [settings, packages, { data, error }] = await Promise.all([
+    getResortSettings(), getResortPackages(manager), settingsView || newView ? { data: [], error: null } : readReservations(status),
+  ]);
+  return settings === null || packages === null ? <div className="notice">Resort management is unavailable. Apply the resort reservations migration first.</div> : settingsView ? <div className={styles.stack}>
       <ResortSettingsEditor key={settings.revision} settings={settings} />
       <div className={styles.layout}>{packages.map(p => <ResortPackageEditor key={`${p.id}-${p.revision}`} pkg={p} />)}<ResortPackageEditor /></div>
     </div> : newView ? <ResortReservation packages={packages.filter(p => p.active)} enabled signedIn userName="" initial={{}} staff /> : <>
-      <div className={styles.actions}>{["all","awaiting_verification","confirmed","awaiting_payment","cancelled","no_show"].map(status => <Link className="console-button" href={status === "all" ? "/admin/resort" : `/admin/resort?status=${status}`} key={status}>{status === "all" ? "All" : status.replaceAll("_", " ")}</Link>)}</div>
+      <div className={styles.actions}>{["all","awaiting_verification","confirmed","awaiting_payment","cancelled","no_show"].map(filter => <DashboardLink className="console-button" href={filter === "all" ? "/admin/resort" : `/admin/resort?status=${filter}`} key={filter} prefetchOnIntent={false} aria-current={(status ?? "all") === filter ? "page" : undefined}>{filter === "all" ? "All" : filter.replaceAll("_", " ")}</DashboardLink>)}</div>
       {error ? <p>Couldn’t load resort reservations.</p> : <div className={styles.list}>{(data as ResortBooking[]).map(r => <ResortAdminBooking key={`${r.id}-${r.status}-${r.paid_cents}`} booking={r} manager={manager} />)}{!data?.length && <div className={styles.card}>No resort reservations in this view.</div>}</div>}
-    </>}
-  </div>;
+    </>;
 }

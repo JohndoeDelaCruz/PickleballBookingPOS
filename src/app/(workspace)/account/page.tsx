@@ -49,29 +49,35 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
       <header className={app.header}>
         <h1>Settings</h1>
       </header>
-      <section className={`${app.card} ${styles.settingsAccount}`} aria-labelledby="signed-in-heading">
-        <span className={app.iconTile}><UserRound size={21} aria-hidden="true" /></span>
-        <div className={styles.settingsIdentity}>
-          <h2 id="signed-in-heading">{name || "Player account"}</h2>
-          <p>{user.email}</p>
+      <div className={styles.settingsLayout}>
+        <div className={styles.settingsGroup}>
+          <section className={`${app.card} ${styles.settingsAccount}`} aria-labelledby="signed-in-heading">
+            <span className={app.iconTile}><UserRound size={21} aria-hidden="true" /></span>
+            <div className={styles.settingsIdentity}>
+              <h2 id="signed-in-heading">{name || "Player account"}</h2>
+              <p>{user.email}</p>
+            </div>
+          </section>
+          <PlayerProfileVisits count={visits} />
+          {application !== undefined && (
+            <div className={styles.settingsMembership}><MembershipStatus application={application} account /></div>
+          )}
         </div>
-      </section>
-      <PlayerProfileVisits count={visits} />
-      {application !== undefined && (
-        <div className={styles.settingsMembership}><MembershipStatus application={application} account /></div>
-      )}
-      <section className={app.group} aria-labelledby="security-settings">
-        <header className={app.groupHeading}><h2 id="security-settings">Security</h2></header>
-        <PlayerPasswordSection />
-      </section>
-      <section className={app.group} aria-labelledby="account-access">
-        <header className={app.groupHeading}><h2 id="account-access">Account access</h2></header>
-        <form action={signOutPlayer} className={app.card}>
-          {signout === "failed" && <p className="error-message" role="alert">We couldn’t sign you out. Please try again.</p>}
-          <PlayerSignOutButton />
-        </form>
-        <div className={styles.settingsDelete}><DeleteOwnAccount email={user.email} /></div>
-      </section>
+        <div className={styles.settingsGroup}>
+          <section className={app.group} aria-labelledby="security-settings">
+            <header className={app.groupHeading}><h2 id="security-settings">Security</h2></header>
+            <PlayerPasswordSection />
+          </section>
+          <section className={app.group} aria-labelledby="account-access">
+            <header className={app.groupHeading}><h2 id="account-access">Account access</h2></header>
+            <form action={signOutPlayer} className={app.card}>
+              {signout === "failed" && <p className="error-message" role="alert">We couldn’t sign you out. Please try again.</p>}
+              <PlayerSignOutButton />
+            </form>
+            <div className={styles.settingsDelete}><DeleteOwnAccount email={user.email} /></div>
+          </section>
+        </div>
+      </div>
       <nav aria-label="Venue links" className={app.groupHeading}>
         <Link href="/" className={app.quietAction}>Visit website</Link>
         <Link href="/privacy" className={app.quietAction}>Privacy</Link>

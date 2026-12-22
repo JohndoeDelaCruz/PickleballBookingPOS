@@ -4,7 +4,7 @@
 .heading p { max-width: 680px; color: var(--muted); margin: 0; line-height: 1.65; }
 .layout { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 22px; align-items: start; }
 .stack { display: grid; gap: 14px; min-width: 0; }
-.card { padding: clamp(16px, 2.4vw, 26px); border: 1px solid var(--line); border-radius: 14px; background: var(--cream); min-width: 0; }
+.card { padding: clamp(16px, 2.4vw, 26px); border: 1px solid var(--line); border-radius: var(--dashboard-panel-radius, 14px); background: var(--dashboard-surface, var(--cream)); min-width: 0; }
 .card h2 { font-size: 20px; margin: 0 0 12px; letter-spacing: -.02em; }
 .card h3 { font-size: 17px; margin: 0 0 6px; }
 .card p { line-height: 1.55; }
@@ -16,7 +16,7 @@
 .fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
 .full { grid-column: 1 / -1; }
 .field { display: grid; gap: 6px; min-width: 0; font-size: 13px; font-weight: 650; }
-.field input, .field select, .field textarea { min-width: 0; width: 100%; min-height: 43px; padding: 10px; border: 1px solid var(--line); border-radius: 7px; background: #fffdf8; color: inherit; font-size: 16px; }
+.field input, .field select, .field textarea { min-width: 0; width: 100%; min-height: 43px; padding: 10px; border: 1px solid var(--line); border-radius: 7px; background: var(--dashboard-surface, #fffdf8); color: inherit; font-size: 16px; }
 .field textarea { min-height: 85px; resize: vertical; font: inherit; font-size: 14px; }
 .total { display: flex; align-items: center; justify-content: space-between; padding: 13px 0; border-top: 1px solid var(--line); font-weight: 700; gap: 12px; }
 .total b { font-size: 24px; }
@@ -27,7 +27,7 @@
 .availability { min-height: 22px; font-size: 14px; }
 .actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 .list { display: grid; gap: 12px; }
-.booking { display: grid; gap: 10px; padding: 17px; border: 1px solid var(--line); border-radius: 12px; background: #fffdf8; }
+.booking { display: grid; gap: 10px; padding: 17px; border: 1px solid var(--line); border-radius: var(--dashboard-panel-radius, 12px); background: var(--dashboard-surface, #fffdf8); }
 .row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: start; gap: 10px; }
 .row p { margin: 4px 0; }
 .status { padding: 5px 9px; border-radius: 999px; color: #244735; background: #e2eed9; font-size: 12px; font-weight: 700; }
@@ -35,8 +35,8 @@
 .status[data-status="awaiting_payment"], .status[data-status="awaiting_verification"] { background: #f6e9d0; color: #73521c; }
 .qr { width: min(230px,100%); aspect-ratio: 1; object-fit: contain; background: white; border: 1px solid var(--line); border-radius: 10px; margin-block: 12px; }
 .tabbar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; }
-.tabbar a { padding: 10px 16px; border: 1px solid var(--line); border-radius: 8px; text-decoration: none; }
-.tabbar a[aria-current="page"] { background: #214a3b; color: white; }
+.tabbar a { padding: 10px 16px; border: 1px solid var(--line); border-radius: 10px; background: var(--dashboard-surface, transparent); text-decoration: none; }
+.tabbar a[aria-current="page"] { background: var(--dashboard-accent, #214a3b); color: white; }
 .days { display: flex; flex-wrap: wrap; gap: 12px; }
 .days label { display: flex; gap: 5px; align-items: center; font-size: 13px; }
 .error { color: #972e20; font-size: 14px; margin: 0; }

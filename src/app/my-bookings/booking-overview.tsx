@@ -4,6 +4,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { ArrowRight, ArrowUpRight, CalendarDays, ChevronRight, Clock3 } from "lucide-react";
 import { DashboardRetry } from "@/components/dashboard-retry";
+import { DashboardLink } from "@/components/dashboard-link";
 import { addDays, formatDate, formatHour, localDate, money, TIME_ZONE } from "@/lib/booking";
 import { courtName, type Court } from "@/lib/courts";
 import { bookingPayments } from "@/lib/payment";
@@ -105,9 +106,9 @@ export function BookingOverview({
         <section aria-labelledby="customer-upcoming">
           <header className={styles.sectionHeader}>
             <h2 id="customer-upcoming">{upcoming.some(({ booking_date }) => booking_date === today) ? "Today and upcoming" : "Upcoming bookings"}</h2>
-            <Link href="/my-bookings/all?view=all" prefetch={false} className={styles.textLink}>
+            <DashboardLink href="/my-bookings/all?view=all" prefetchOnIntent={false} className={styles.textLink}>
               All bookings <ArrowUpRight size={15} aria-hidden="true" />
-            </Link>
+            </DashboardLink>
           </header>
           {bookingsUnavailable ? (
             <div className="dashboard-feedback" role="status">
@@ -126,7 +127,7 @@ export function BookingOverview({
                 const statusId = `booking-status-${booking.id}`;
                 return (
                   <li key={booking.id}>
-                    <Link href={`/booking/${booking.id}`} prefetch={false} className={styles.booking}
+                    <DashboardLink href={`/booking/${booking.id}`} prefetchOnIntent={false} className={styles.booking}
                       aria-label={`View booking for ${title}, ${date}, ${time}`} aria-describedby={statusId}>
                       <div className={styles.dateTile} aria-hidden="true">
                         <span>{formatDate(booking.booking_date, { month: "short" })}</span>
@@ -150,7 +151,7 @@ export function BookingOverview({
                         </div>
                       </div>
                       <ChevronRight className={styles.bookingAction} size={19} aria-hidden="true" />
-                    </Link>
+                    </DashboardLink>
                   </li>
                 );
               })}

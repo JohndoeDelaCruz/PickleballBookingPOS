@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { DashboardLink } from "./dashboard-link";
 import { usePathname } from "next/navigation";
 import {
   LayoutDashboard, ShoppingBasket, CalendarDays, Package, ReceiptText,
@@ -91,7 +91,10 @@ export function WorkspaceNavigation({
               return tab && onSelect ? (
                 <button key={href} type="button" {...props} onClick={() => onSelect(tab)}>{content}</button>
               ) : (
-                <Link key={href} href={href} {...props} onNavigate={onNavigate}>{content}</Link>
+                <DashboardLink key={href} href={href} {...props} onNavigate={onNavigate}
+                  eager={href === "/admin/settings"}
+                  prefetchOnIntent={href === "/admin/settings" || href === accountRolesPath}
+                >{content}</DashboardLink>
               );
             })}
           </nav>

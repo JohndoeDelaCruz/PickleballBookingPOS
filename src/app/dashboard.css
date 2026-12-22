@@ -1,18 +1,22 @@
-:is(.club-app, .player-dashboard, .player-dashboard-header, .player-dashboard-footer) {
-  --dashboard-canvas: #f5f4ef;
-  --dashboard-surface: #fffefa;
-  --dashboard-accent: #ff744d;
-  --dashboard-accent-hover: #f3633b;
-  --dashboard-accent-ink: #25221e;
-  --dashboard-focus: #486b55;
-  --dashboard-panel-radius: 16px;
+:is(.club-app, .player-dashboard, .player-dashboard-header, .player-dashboard-footer, body:has([data-player-nav])) {
+  --font-body: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  --dashboard-canvas: #f5f5f7;
+  --dashboard-surface: #fff;
+  --dashboard-subtle: #eeeef1;
+  --dashboard-hover: #f6f6f8;
+  --dashboard-accent: #1765b7;
+  --dashboard-accent-hover: #124f94;
+  --dashboard-accent-ink: #fff;
+  --dashboard-focus: #1765b7;
+  --dashboard-panel-radius: 20px;
   --dashboard-control-radius: 10px;
   --dashboard-warning: #fff3df;
   --dashboard-warning-line: #e7d3ae;
   --dashboard-warning-ink: #6d451b;
-  --line: #deddd4;
-  --ink: #262823;
-  --muted: #60645b;
+  --line: #dedee3;
+  --ink: #202124;
+  --muted: #65656e;
+  --cream: var(--dashboard-canvas);
   color: var(--ink);
   font-family: var(--font-body), Arial, sans-serif;
 }
@@ -20,16 +24,17 @@
 .club-app {
   --console-ink: var(--ink);
   --console-muted: var(--muted);
+  --workspace-sidebar-width: 246px;
   background: var(--dashboard-canvas);
 }
 
-body:has(.player-dashboard) { background: #f5f4ef; }
+body:has(.player-dashboard) { background: #f5f5f7; }
 html:has(.player-dashboard-header) { scroll-padding-top: 84px; }
 
 .club-app .workspace-page-heading h1,
 .player-dashboard h1 {
-  font: 750 clamp(28px, 3.8vw, 40px)/1.15 var(--font-body), Arial, sans-serif;
-  letter-spacing: -.045em;
+  font: 700 clamp(28px, 3.8vw, 40px)/1.12 var(--font-body), Arial, sans-serif;
+  letter-spacing: -.04em;
   overflow-wrap: anywhere;
   text-transform: none;
 }
@@ -38,11 +43,68 @@ html:has(.player-dashboard-header) { scroll-padding-top: 84px; }
   border-color: var(--line);
   border-radius: var(--dashboard-panel-radius);
   background: var(--dashboard-surface);
+  box-shadow: 0 2px 8px rgb(31 35 44 / 3%);
 }
 
 .club-app :is(.panel-heading, .settings-card-heading) h2 { font-weight: 700; }
 .club-app .panel-heading { border-color: var(--line); }
-.club-app .management-sidebar .brand-name { font-size: 15px; overflow-wrap: anywhere; }
+.club-app .management-sidebar .brand-name { font: 700 15px/1.2 var(--font-body); color: var(--ink); overflow-wrap: anywhere; }
+.club-app .management-sidebar .brand-subtitle { color: var(--muted); }
+
+.club-app .management-sidebar {
+  color: var(--ink);
+  background: #fafafb;
+  border-right: 1px solid var(--line);
+}
+.club-app .management-sidebar-scroll { scrollbar-color: #d1d1d6 transparent; }
+.club-app .management-sidebar .management-nav-heading { color: var(--muted); letter-spacing: 0; font-weight: 600; }
+.club-app .management-sidebar nav :is(a, button) {
+  min-height: 42px;
+  border-radius: 11px;
+  color: #4f5057;
+  font-size: 14px;
+  font-weight: 500;
+}
+.club-app .management-sidebar nav :is(a, button):hover,
+.club-app .management-sidebar .sidebar-utility:hover { color: var(--ink); background: #ebebef; }
+.club-app .management-sidebar nav .selected,
+.club-app .management-sidebar nav .selected:hover,
+.club-app .management-sidebar .sidebar-profile[aria-current="page"] {
+  color: #174e8d;
+  background: #e7eef8;
+  font-weight: 650;
+}
+.club-app .management-sidebar .nav-count,
+.club-app .management-sidebar .selected .nav-count { background: #dce4ef; color: #174e8d; }
+.club-app .management-sidebar .sidebar-utility,
+.club-app .management-sidebar .sidebar-profile small,
+.club-app .management-sidebar .sidebar-account-icon { color: var(--muted); }
+.club-app .management-sidebar .sidebar-profile { border-color: var(--line); color: var(--ink); border-radius: 12px; }
+.club-app .management-sidebar .sidebar-profile > span:first-child { color: #174e8d; background: #e7eef8; }
+.club-app :is(.management-collapse-toggle, .management-close-toggle) { color: var(--muted); border-color: var(--line); }
+.club-app :is(.management-collapse-toggle, .management-close-toggle):hover { color: var(--ink); background: var(--dashboard-subtle); }
+.club-app .management-sidebar.is-collapsed .management-nav-group + .management-nav-group { border-color: var(--line); }
+.club-app .metric-card > div > span,
+.club-app .stat-card > span { color: var(--muted); }
+.club-app :is(.metric-card, .stat-card) > strong { font-variant-numeric: tabular-nums; letter-spacing: -.04em; font-weight: 700; }
+@container staff-overview (min-width: 740px) {
+  .club-app .overview-metrics .metric-card { padding: 18px 17px; }
+  .club-app .overview-metrics .metric-card > strong { margin-top: 8px; font-size: clamp(20px, 2.6cqi, 32px); }
+}
+.club-app .finance-day-totals > div { border-radius: var(--dashboard-panel-radius); }
+.club-app :is(.console-table, .admin-table) th { background: #f6f6f8; color: var(--muted); }
+.club-app :is(.console-table, .admin-table) :is(th, td) { border-color: #eaeaee; }
+.club-app :is(.console-table, .admin-table) tbody tr:hover { background: #f8f8fa; }
+.club-app .field :is(input, select, textarea) { color: var(--ink); border-color: var(--line); background: var(--dashboard-surface); }
+.club-app .field :is(input, select, textarea):focus { border-color: var(--dashboard-focus); box-shadow: 0 0 0 3px #1765b71a; }
+.club-app .workspace-tabs { gap: 8px; padding: 4px; background: #eaeaee; border: 0; border-radius: 12px; }
+.club-app .workspace-tabs > button { padding: 9px 15px; min-height: 40px; margin: 0; border: 0; border-radius: 9px; color: var(--muted); }
+.club-app .workspace-tabs > button:hover { color: var(--ink); }
+.club-app .workspace-tabs > button[aria-selected="true"] { color: var(--ink); background: white; box-shadow: 0 1px 4px #20212412; }
+
+.dashboard-link-hint { position: absolute; inset: 0; pointer-events: none; border-radius: inherit; }
+a:has(> .dashboard-link-hint) { position: relative; }
+.dashboard-link-hint[data-pending="true"] { background: #1765b71a; box-shadow: inset 0 0 0 1px #1765b750; }
 
 :is(.club-app, .player-dashboard) :is(.button, .console-button, .icon-button, .console-date, .field input, .field select, .field textarea) {
   border-radius: var(--dashboard-control-radius);
@@ -60,6 +122,10 @@ html:has(.player-dashboard-header) { scroll-padding-top: 84px; }
 .player-dashboard .button-lime:hover:not(:disabled) {
   background: var(--dashboard-accent-hover);
   border-color: var(--dashboard-accent-hover);
+}
+
+.club-app :is(button, a, input, select, textarea, summary):focus-visible {
+  outline-color: var(--dashboard-focus);
 }
 
 :is(.player-dashboard, .player-dashboard-header, .player-dashboard-footer) :is(a, button, input, select, textarea, summary):focus-visible {
@@ -178,16 +244,46 @@ html:has([data-player-nav]) {
 }
 
 body:has([data-player-nav]) {
-  --player-paper: #fffefa;
+  --player-paper: #fff;
   --dashboard-warning: #fff3df;
   --dashboard-warning-line: #e7d3ae;
   --dashboard-warning-ink: #6d451b;
   --dashboard-control-radius: 10px;
   padding-bottom: var(--player-nav-space);
-  background: #f5f4ef;
+  background: var(--dashboard-canvas);
 }
 
 body:has([data-player-nav]) :is(.button, button.icon-button) { border-radius: 999px; }
+body:has([data-player-nav]) :is(.panel, .reservation-workspace .payment-option, .reservation-workspace .booking-mode-switch, .reservation-workspace .slot-button) {
+  border-radius: var(--dashboard-control-radius);
+  border-color: var(--line);
+}
+body:has([data-player-nav]) .panel { border-radius: var(--dashboard-panel-radius); background: var(--dashboard-surface); }
+body:has([data-player-nav]) .button-lime { background: var(--dashboard-accent); color: var(--dashboard-accent-ink); border-color: var(--dashboard-accent); }
+body:has([data-player-nav]) .button-lime:hover { background: var(--dashboard-accent-hover); border-color: var(--dashboard-accent-hover); }
+body:has([data-player-nav]) .reservation-workspace :is(input, select, textarea) { border-radius: var(--dashboard-control-radius); background: white; border-color: var(--line); }
+body:has([data-player-nav]) .reservation-workspace .booking-mode-switch { background: var(--dashboard-subtle); }
+body:has([data-player-nav]) .reservation-workspace .booking-mode-switch button { border-radius: 8px; }
+body:has([data-player-nav]) .reservation-workspace .slot-button:enabled:not([aria-pressed="true"]) { background: var(--dashboard-surface); }
+body:has([data-player-nav]) .reservation-workspace .slot-button:not([aria-pressed="true"]):hover:enabled { background: var(--dashboard-hover); }
+body:has([data-player-nav]) .reservation-workspace .slot-button[aria-pressed="true"]:enabled,
+body:has([data-player-nav]) .reservation-workspace .payment-option.is-selected {
+  background: #e7eef8;
+  border-color: var(--dashboard-accent);
+  color: #174e8d;
+}
+body:has([data-player-nav]) .reservation-workspace .notice { border-radius: var(--dashboard-control-radius); }
+html:has([data-player-nav]), html:has(.workspace-app) { scroll-behavior: auto; }
+
+@media (min-width: 1024px) {
+  html:has([data-player-nav]) {
+    --player-desktop-sidebar: 238px;
+    --player-nav-space: 0px;
+    scroll-padding-top: 20px;
+  }
+  body:has([data-player-nav]) { padding-inline-start: var(--player-desktop-sidebar); padding-bottom: 0; }
+  body:has([data-player-nav]) .reservation-page { padding-top: 36px; }
+}
 
 .auth-social { display: grid; gap: 8px; }
 .auth-google {

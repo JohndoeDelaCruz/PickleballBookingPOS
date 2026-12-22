@@ -4,8 +4,11 @@
   overflow: hidden;
   list-style: none;
 }
+.headingActions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.loading { display: grid; padding: 18px; gap: 16px; }
+.loading > span[aria-hidden] { display: block; height: 58px; border-radius: 11px; background: #eeeef1; }
 
-.list li + li { border-top: 1px solid #e7ebe1; }
+.list li + li { border-top: 1px solid var(--line); }
 .row {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
@@ -13,8 +16,8 @@
   gap: 12px;
   padding: 15px;
 }
-.row:hover { background: #f2f5eb; }
-.row:active { background: #eaf0e1; }
+.row:hover { background: var(--dashboard-hover, #f6f6f8); }
+.row:active { background: #eeeef1; }
 .row:focus-visible { outline-offset: -3px; }
 
 .dateTile {
@@ -26,14 +29,14 @@
   min-height: 55px;
   padding: 5px;
   border-radius: 14px;
-  background: #edf2e5;
-  color: #315039;
+  background: #e7eef8;
+  color: #174e8d;
   line-height: 1.15;
 }
 .dateTile strong { font-size: 1.27rem; font-variant-numeric: tabular-nums; }
 .dateTile span { font-size: .73rem; font-weight: 700; }
 .details { display: grid; gap: 4px; overflow-wrap: anywhere; }
-.details p { margin: 0; color: #506453; font-size: .8rem; line-height: 1.4; }
+.details p { margin: 0; color: var(--muted); font-size: .85rem; line-height: 1.4; }
 .rowTitle { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 8px; }
 .rowTitle strong { font-size: 1rem; }
 .status {
@@ -53,7 +56,7 @@
   flex-wrap: wrap;
   gap: 2px 10px;
   padding-top: 3px;
-  color: #3b573f;
+  color: var(--muted);
   font-size: .74rem;
   font-variant-numeric: tabular-nums;
 }
@@ -90,6 +93,6 @@
 }
 .emptyAction:hover { background: #ebf7c7; }
 .pages { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 9px; }
-.pages span, .note { color: #506453; font-size: .83rem; }
+.pages span, .note { color: var(--muted); font-size: .83rem; }
 .note { display: flex; align-items: flex-start; gap: 7px; margin: 0; }
 .note svg { flex: 0 0 auto; margin-top: 2px; }

@@ -4,11 +4,13 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { workspaceView } from "@/lib/workspace";
 import { useWorkspace } from "./workspace-context";
 import { WorkspaceSkeleton } from "./workspace-skeleton";
+import { PlayerRouteLoading } from "./player-route-loading";
 
 export function WorkspaceRouteLoading() {
   const path = usePathname();
   const params = useSearchParams();
   const workspace = useWorkspace();
+  if (!workspace && path === "/account") return <PlayerRouteLoading />;
   const view = workspaceView(path, params.get("tab"));
   const skeleton = <WorkspaceSkeleton view={view}
     financeView={params.get("view") === "daily" ? "daily" : "month"}

@@ -14,7 +14,7 @@ export const workspaceTabs = [
 ] as const;
 
 export type WorkspaceTab = (typeof workspaceTabs)[number]["id"];
-export type WorkspaceView = WorkspaceTab | "calendar" | "finance" | "expenses" | "settings" | "account" | "access" | "memberships";
+export type WorkspaceView = WorkspaceTab | "calendar" | "finance" | "expenses" | "settings" | "account" | "access" | "memberships" | "resort" | "paddle-stack" | "pickup-orders";
 
 export function isWorkspacePath(path: string) {
   return path === "/staff" || path === paddleStackPath || path === expensesPath || path === membershipReviewPath || path === pickupOrdersPath || path === "/admin" || path.startsWith("/admin/") || path === "/account";
@@ -46,6 +46,9 @@ export function reservationsForDateHref(date: string, reference?: string) {
 }
 
 export function workspaceView(path: string, tab?: unknown): WorkspaceView {
+  if (path === "/admin/resort") return "resort";
+  if (path === paddleStackPath) return "paddle-stack";
+  if (path === pickupOrdersPath) return "pickup-orders";
   if (path === "/admin/settings") return "settings";
   if (path === "/admin/finance") return "finance";
   if (path === expensesPath) return "expenses";

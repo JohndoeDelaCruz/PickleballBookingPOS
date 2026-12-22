@@ -4,6 +4,7 @@ import { dayKey, type OverviewOpenPlaySession, type OverviewTrends, type PosBook
 import { getCourtInventory, getVenue } from "./data";
 import { resolveSchedule } from "./schedule";
 import type { CalendarBooking } from "./types";
+import type { WorkspaceRole } from "./session-access";
 
 async function readPosRows<Row>(read: (start: number, end: number) => PromiseLike<{
   data: Row[] | null;
@@ -19,7 +20,7 @@ async function readPosRows<Row>(read: (start: number, end: number) => PromiseLik
   }
 }
 
-export async function getPosData(day = dayKey()): Promise<PosData> {
+export async function getPosData(day = dayKey(), verifiedRole?: WorkspaceRole): Promise<PosData> {
   const inventory = await getCourtInventory();
   const empty: PosData = {
     courts: inventory.courts,
@@ -61,7 +62,7 @@ export async function getPosData(day = dayKey()): Promise<PosData> {
         .order("created_at", { ascending: false })
         .limit(50),
       readPosRows<PosBooking>((start, end) => db.rpc("pos_reservations", { p_date: day }).range(start, end)),
-      db.rpc("club_role"),
+      verifiedRole ? Promise.resolve({ data: verifiedRole, error: null }) : db.rpc("club_role"),
       readPosRows<PosPaymentReview>((start, end) => db.rpc("pos_payment_reviews").range(start, end)),
       db.rpc("pos_overview_trends", { p_date: day }),
     ]);

@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { Suspense } from "react";
 import { CalendarDays, CircleHelp, Plus } from "lucide-react";
 import app from "@/components/player-app.module.css";
 import { DashboardRetry } from "@/components/dashboard-retry";
+import { DashboardLink } from "@/components/dashboard-link";
 import { equipmentBookingLabel, formatDate, formatHour, money, upcomingBookingFilters } from "@/lib/booking";
 import { courtName } from "@/lib/courts";
 import { getSession, getVenue } from "@/lib/data";
@@ -33,12 +35,37 @@ export default async function AllBookings({ searchParams }: {
   const all = staff || params.view === "all" || (params.view === undefined && page > 1);
   if (!user) redirect(`/login?next=${encodeURIComponent(bookingsHref(all, page))}`);
 
-  const { ready, venue } = await getVenue();
+  return (
+    <main id="main" className={`${app.page} player-dashboard`}>
+      <header className={app.header}>
+        <h1>Court bookings</h1>
+        <div className={styles.headingActions}>
+          <DashboardLink href="/resort/reservations" className={app.quietAction} prefetchOnIntent={false}>Resort reservations</DashboardLink>
+          <DashboardLink href="/book" className={app.action} prefetchOnIntent={false}><Plus size={18} aria-hidden="true" /> Book a court</DashboardLink>
+        </div>
+      </header>
+      {!staff && (
+        <nav className={app.segments} data-second-active={all} aria-label="Booking views">
+          <DashboardLink href={bookingsHref(false)} aria-current={!all ? "page" : undefined} scroll={false} prefetchOnIntent={false}>Upcoming</DashboardLink>
+          <DashboardLink href={bookingsHref(true)} aria-current={all ? "page" : undefined} scroll={false} prefetchOnIntent={false}>All bookings</DashboardLink>
+        </nav>
+      )}
+      <Suspense key={`${all}:${page}`} fallback={<div className={`${app.card} ${styles.loading}`} role="status">
+        <span className="sr-only">Loading bookings…</span>
+        {Array.from({ length: 3 }, (_, index) => <span key={index} aria-hidden="true" />)}
+      </div>}>
+        <BookingList userId={user.id} all={all} page={page} />
+      </Suspense>
+    </main>
+  );
+}
+
+async function BookingList({ userId, all, page }: { userId: string; all: boolean; page: number }) {
+  const [{ ready, venue }, db] = await Promise.all([getVenue(), createClient()]);
   const { dateFilter, statusFilter, today, hour } = upcomingBookingFilters(new Date());
-  const db = await createClient();
   if (ready) await db.rpc("expire_unpaid_holds");
   const offset = (page - 1) * pageSize;
-  const query = db.from("bookings").select("*").eq("user_id", user.id)
+  const query = db.from("bookings").select("*").eq("user_id", userId)
     .order("booking_date", { ascending: !all })
     .order("start_hour", { ascending: !all }).order("id").range(offset, offset + pageSize);
   const { data, error } = ready ? await (all ? query : query.or(dateFilter).or(statusFilter)) : { data: [], error: null };
@@ -47,18 +74,7 @@ export default async function AllBookings({ searchParams }: {
   if (page > 1 && (error?.code === "PGRST103" || (!error && !bookings.length))) redirect(bookingsHref(all));
 
   return (
-    <main id="main" className={`${app.page} player-dashboard`}>
-      <header className={app.header}>
-        <h1>Court bookings</h1>
-        <Link href="/book" className={app.action}><Plus size={18} aria-hidden="true" /> Book a court</Link>
-      </header>
-      <Link href="/resort/reservations" className={app.action}>View resort reservations</Link>
-      {!staff && (
-        <nav className={app.segments} data-second-active={all} aria-label="Booking views">
-          <Link href={bookingsHref(false)} aria-current={!all ? "page" : undefined} scroll={false}>Upcoming</Link>
-          <Link href={bookingsHref(true)} aria-current={all ? "page" : undefined} scroll={false}>All bookings</Link>
-        </nav>
-      )}
+    <>
       {error ? <div className="dashboard-feedback" role="status"><p>Bookings couldn’t load.</p><DashboardRetry label="Retry bookings" /></div> : bookings.length ? (
         <ul className={`${app.card} ${styles.list}`} role="list" aria-label={all ? "All bookings" : "Upcoming bookings"}>
           {bookings.map((booking) => {
@@ -71,7 +87,7 @@ export default async function AllBookings({ searchParams }: {
             const statusLabel = inProgress ? "In progress" : status === "confirmed" && ended ? "Past reservation" : bookingStatusLabel(booking);
             return (
               <li key={id}>
-                <Link href={`/booking/${id}`} className={styles.row} prefetch={false}
+                <DashboardLink href={`/booking/${id}`} className={styles.row} prefetchOnIntent={false}
                   aria-label={`View booking for ${title}, ${formatDate(date)}, ${formatHour(start)}. ${statusLabel}.`}>
                   <span className={styles.dateTile} aria-hidden="true">
                     <strong>{formatDate(date, { day: "numeric" })}</strong>
@@ -90,7 +106,7 @@ export default async function AllBookings({ searchParams }: {
                       {status === "confirmed" && <span>{balance > 0 ? `${money(balance)} balance` : "Fully paid"}</span>}
                     </p>
                   </div>
-                </Link>
+                </DashboardLink>
               </li>
             );
           })}
@@ -113,6 +129,6 @@ export default async function AllBookings({ searchParams }: {
       {bookings.some(({ status }) => status === "awaiting_verification") && (
         <p className={styles.note}><CircleHelp size={16} aria-hidden="true" /> Your booking is confirmed once staff verify your GCash payment.</p>
       )}
-    </main>
+    </>
   );
 }
