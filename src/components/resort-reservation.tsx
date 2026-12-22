@@ -66,13 +66,15 @@ export function ResortReservation({ packages, enabled, signedIn, userName, initi
           setId(item.id); setGuests(Math.min(item.max_guests, Math.max(1, guests))); setHours(Math.min(hours, item.max_extra_hours)); setGas(false); setError("");
         }}>
           <strong>{item.name}</strong><b>{money(item.price_cents / 100)}</b>
-          <small>{resortPackageTime(item)} · {item.included_guests} guests included</small><small>{item.description}</small>
+          <small>{resortPackageTime(item)} · {item.included_guests} guests included</small>
+          {item.max_guests > item.included_guests && <small>{money(item.extra_guest_cents / 100)} per additional guest · Up to {item.max_guests} guests total</small>}
+          <small>{item.description}</small>
         </button>)}
       </section>
       <section className={`${styles.card} ${styles.stack}`}><h2>Your stay</h2>
         <div className={styles.fields}>
           <label className={styles.field}>Date<input type="date" min={today} max={addDays(today, 30)} required value={date} onChange={e => setDate(e.target.value)} /></label>
-          <label className={styles.field}>Guests (max {p.max_guests})<input type="number" min={1} max={p.max_guests} required value={guests} onChange={e => setGuests(Number(e.target.value))} /></label>
+          <label className={styles.field}>Total guests (max {p.max_guests})<input type="number" min={1} max={p.max_guests} required value={guests} onChange={e => setGuests(Number(e.target.value))} /></label>
           <label className={styles.field}>Extra hours · {money(p.extra_hour_cents / 100)}/hour<input type="number" min={0} max={p.max_extra_hours} value={hours} onChange={e => setHours(Number(e.target.value))} /></label>
           {p.gas_stove_cents > 0 && <label className="checkbox-label"><input type="checkbox" checked={gas} onChange={e => setGas(e.target.checked)} /> Gas stove · {money(p.gas_stove_cents / 100)}</label>}
         </div>
@@ -87,7 +89,7 @@ export function ResortReservation({ packages, enabled, signedIn, userName, initi
       <p>{p.name} · {date} · {resortPackageTime(p, hours)}</p>
       <dl className={styles.rows}>
         <div><dt>Package ({p.included_guests} included)</dt><dd>{money(p.price_cents / 100)}</dd></div>
-        <div><dt>Additional guests</dt><dd>{money(quote.guestCents / 100)}</dd></div>
+        <div><dt>Additional guests{quote.additionalGuests > 0 ? ` (${quote.additionalGuests} × ${money(p.extra_guest_cents / 100)})` : ""}</dt><dd>{money(quote.guestCents / 100)}</dd></div>
         <div><dt>Extra hours</dt><dd>{money(quote.hourCents / 100)}</dd></div>
         <div><dt>Gas stove rental</dt><dd>{money(quote.gasCents / 100)}</dd></div>
       </dl>

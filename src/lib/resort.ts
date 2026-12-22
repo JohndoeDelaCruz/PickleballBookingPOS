@@ -63,11 +63,12 @@ export type ResortBooking = {
 };
 
 export function resortQuote(p: ResortPackage, guests: number, hours: number, gas: boolean) {
-  const guestCents = Math.max(0, guests - p.included_guests) * p.extra_guest_cents;
+  const additionalGuests = Math.max(0, guests - p.included_guests);
+  const guestCents = additionalGuests * p.extra_guest_cents;
   const hourCents = hours * p.extra_hour_cents;
   const gasCents = gas ? p.gas_stove_cents : 0;
   const total = p.price_cents + guestCents + hourCents + gasCents;
-  return { guestCents, hourCents, gasCents, total, deposit: Math.ceil(total * p.deposit_percent / 100) };
+  return { additionalGuests, guestCents, hourCents, gasCents, total, deposit: Math.ceil(total * p.deposit_percent / 100) };
 }
 
 export function resortPackageTime(p: Pick<ResortPackage, "start_hour" | "duration">, extraHours = 0) {

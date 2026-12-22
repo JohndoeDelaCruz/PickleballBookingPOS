@@ -43,9 +43,16 @@ export function ResortPackageEditor({ pkg }: { pkg?: ResortPackage }) {
     <NumberField name="start_hour" label="Start hour (24-hour clock)" initial={p.start_hour} max={23} />
     <NumberField name="duration" label="Duration (hours)" initial={p.duration} min={1} max={24} />
     <span className={styles.full}>{resortPackageTime(p)}</span>
-    <NumberField name="included_guests" label="Included guests" initial={p.included_guests} min={1} max={500} />
-    <NumberField name="max_guests" label="Maximum guests" initial={p.max_guests} min={1} max={500} />
-    <NumberField name="extra_guest" label="Additional guest (₱)" initial={p.extra_guest_cents} moneyField />
+    <div className={styles.full}>
+      <h3>Guest capacity and pricing</h3>
+      <p className="small-print">Set the maximum above the included guest count to accept larger groups. Each additional guest is charged the rate below.</p>
+    </div>
+    <NumberField name="included_guests" label="Guests included in package price" initial={p.included_guests} min={1} max={500} />
+    <NumberField name="max_guests" label="Maximum total guests" initial={p.max_guests} min={1} max={500} />
+    <NumberField name="extra_guest" label="Rate per additional guest (₱)" initial={p.extra_guest_cents} moneyField />
+    <div className={styles.full}>
+      <h3>Extensions and add-ons</h3>
+    </div>
     <NumberField name="extra_hour" label="Additional hour (₱)" initial={p.extra_hour_cents} moneyField />
     <NumberField name="max_extra_hours" label="Maximum additional hours" initial={p.max_extra_hours} max={12} />
     <NumberField name="gas_stove" label="Optional gas stove rental (₱)" initial={p.gas_stove_cents} moneyField />

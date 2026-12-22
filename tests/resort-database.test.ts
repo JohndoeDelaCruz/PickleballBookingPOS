@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import { readdir, readFile } from "node:fs/promises";
 import { PGlite } from "@electric-sql/pglite";
 import { btree_gist } from "@electric-sql/pglite/contrib/btree_gist";
+import { resortQuote, type ResortPackage } from "../src/lib/resort";
 
 test("resort stays exclusively reserve their dates and guest courts retain independent pricing and payment", async () => {
   const db = new PGlite({ extensions: { btree_gist } });
@@ -45,12 +46,24 @@ test("resort stays exclusively reserve their dates and guest courts retain indep
     assert.deepEqual(membershipPrices.rows,[{id:false,price:30000},{id:true,price:50000}]);
     assert.equal((await db.query<{ count:number }>("select count(*)::int as count from public.courts where active")).rows[0].count,1);
     assert.equal((await db.query<{ count:number }>("select count(*)::int as count from public.membership_settings where open_play_discount_enabled and open_play_discount_cents=3000 and open_play_member_floor_cents=12000")).rows[0].count,2);
-    await db.exec("update public.resort_packages set max_guests=35");
     const dates = (await db.query<{a:string;b:string;c:string;d:string}>("select ((now() at time zone 'Asia/Manila')::date+2)::text a, ((now() at time zone 'Asia/Manila')::date+3)::text b, ((now() at time zone 'Asia/Manila')::date+4)::text c, ((now() at time zone 'Asia/Manila')::date+5)::text d")).rows[0];
-    const packages = (await db.query<{id:string;name:string}>("select id,name from public.resort_packages")).rows;
+    const packages = (await db.query<ResortPackage>("select * from public.resort_packages")).rows;
     const day = packages.find(p => p.name === "Day tour")!.id;
     const overnight = packages.find(p => p.name === "Overnight")!.id;
     const reserve = (who: string, pkg: string, date: string, total: number, guests=25, hours=0, gas=false) => call<string>(who,"reserve_resort",[pkg,date,guests,hours,gas,"Test guest","09171234567",false,total]);
+    await assert.rejects(() => reserve(customer, day, dates.a, 1150000, 30), /valid resort package/);
+    for (const pkg of packages) {
+      const updated = {...pkg, max_guests: 35, extra_guest_cents: 10000};
+      await call(staff, "save_resort_package", [JSON.stringify(updated), pkg.revision]);
+      const saved = (await db.query<ResortPackage>("select * from public.resort_packages where id=$1", [pkg.id])).rows[0];
+      assert.equal(saved.max_guests, 35);
+      assert.equal(saved.extra_guest_cents, 10000);
+      const quote = resortQuote(saved, 30, 0, false);
+      assert.equal(quote.additionalGuests, 5);
+      assert.equal(quote.guestCents, 50000);
+      assert.equal(quote.total, saved.price_cents + 50000);
+    }
+    await assert.rejects(() => reserve(customer, day, dates.a, 1210000, 36), /valid resort package/);
     const court = (who: string, date: string) => call<{id?:string;error?:string}>(who,"request_customer_booking_v2",["reserve_court",JSON.stringify({booking_date:date,court_id:1,start_hour:10,duration:2,customer_name:"Player",customer_phone:"09171234567",payment_option:"full",equipment_quantity:1,expected_total_cents:40000})]);
     const publicHold = await court(other, dates.c);
     assert.ok(publicHold.id, publicHold.error);
