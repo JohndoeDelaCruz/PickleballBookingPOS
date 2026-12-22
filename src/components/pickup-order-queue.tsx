@@ -13,18 +13,41 @@ import { useAnimatedModal } from "./use-animated-modal";
 export function PickupOrderQueue({ rows, count, page, history }: { rows: PickupOrder[]; count: number; page: number; history: boolean }) {
   const [selected, setSelected, closing] = useAnimatedModal<PickupOrder>();
   return <>
-    {rows.length > 0 ? <div className="console-table-wrap" tabIndex={0} role="region" aria-label="Pickup orders">
-      <table className="console-table">
-        <thead><tr><th>Reference</th><th>Customer</th><th>Product</th><th>Total</th><th>Pickup deadline</th><th>Status</th>{!history && <th>Action</th>}</tr></thead>
-        <tbody>{rows.map((order) => <tr key={order.id}>
-          <td>{pickupOrderReference(order.id)}</td><td>{order.customer_name}</td><td>{order.quantity} × {order.product_name}</td>
-          <td>{peso(order.quantity * order.price_cents)}</td><td>{pickupDeadline(order.expires_at)}</td><td>{pickupOrderStatuses[order.status]}</td>
-          {!history && <td><button type="button" className="console-button small" onClick={() => setSelected(order)}>Open order</button></td>}
-        </tr>)}</tbody>
-      </table>
-    </div> : <p className="panel">{history ? "No completed, cancelled, or expired orders yet." : "No orders awaiting pickup."}</p>}
-    <TablePagination label="Pickup order pages" count={count} page={page} pageSize={pickupOrderPageSize}
-      href={(page) => `${pickupOrdersPath}?view=${history ? "history" : "pending"}&page=${page}`} />
+    <section className="console-panel" aria-labelledby="pickup-orders-heading">
+      <div className="panel-heading">
+        <h2 id="pickup-orders-heading">{history ? "Order history" : "Awaiting pickup"}</h2>
+        <span className="subtle-pill">{count} {count === 1 ? "order" : "orders"}</span>
+      </div>
+      {rows.length > 0 ? <div className="console-table-wrap" tabIndex={0} role="region" aria-label="Pickup orders">
+        <table className="console-table">
+          <thead>
+            <tr>
+              <th scope="col">Reference</th>
+              <th scope="col">Customer</th>
+              <th scope="col">Product</th>
+              <th scope="col" className="workspace-table-amount">Total</th>
+              <th scope="col">Pickup deadline</th>
+              <th scope="col">Status</th>
+              {!history && <th scope="col">Action</th>}
+            </tr>
+          </thead>
+          <tbody>{rows.map((order) => {
+            const statusClass = order.status === "collected" ? "status-ok" : order.status === "pending" ? "status-pending" : "status-muted";
+            return <tr key={order.id}>
+              <td>{pickupOrderReference(order.id)}</td>
+              <td>{order.customer_name}</td>
+              <td>{order.quantity} × {order.product_name}</td>
+              <td className="workspace-table-amount">{peso(order.quantity * order.price_cents)}</td>
+              <td>{pickupDeadline(order.expires_at)}</td>
+              <td><span className={`status-pill ${statusClass}`}>{pickupOrderStatuses[order.status]}</span></td>
+              {!history && <td><button type="button" className="console-button small" onClick={() => setSelected(order)}>Open order</button></td>}
+            </tr>;
+          })}</tbody>
+        </table>
+      </div> : <p className="panel-empty-note">{history ? "No completed, cancelled, or expired orders yet." : "No orders awaiting pickup."}</p>}
+      <TablePagination label="Pickup order pages" count={count} page={page} pageSize={pickupOrderPageSize}
+        href={(page) => `${pickupOrdersPath}?view=${history ? "history" : "pending"}&page=${page}`} />
+    </section>
     {selected && <PickupCheckout key={selected.id} order={selected} closing={closing} close={() => setSelected(null)} />}
   </>;
 }

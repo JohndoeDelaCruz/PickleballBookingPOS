@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowUpRight, CalendarDays, Plus } from "lucide-react";
+import { ArrowUpRight, CalendarDays, ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import { addDays, courtScheduleLabel, formatDate, formatHour, isPastSlot, localDate, money } from "@/lib/booking";
 import { activeCourts, calendarCourts, defaultCourts } from "@/lib/courts";
 import type { RegisterDay as RegisterData } from "@/lib/register";
@@ -10,6 +10,7 @@ import { resolveSchedule, scheduleHours, type ScheduleBlock } from "@/lib/schedu
 import { bookingStatusLabel, type CalendarBooking, type VenueSettings } from "@/lib/types";
 import { reservationsForDateHref } from "@/lib/workspace";
 import { CreateBookingModal } from "./create-booking-modal";
+import { DashboardLink } from "./dashboard-link";
 import { RegisterControl } from "./register-day";
 import { StaffCancelBookingModal } from "./staff-cancel-booking-modal";
 import { TablePagination, useTablePage } from "./table-pagination";
@@ -53,15 +54,12 @@ export function AdminCalendar({ bookings, date, venue, manager, register, operat
     return entries;
   });
   const pagination = useTablePage(rows.length, date);
+  const today = localDate();
+  const earliestDate = addDays(today, -365);
+  const latestDate = addDays(today, 30);
 
   return <div className={styles.calendar}>
     <WorkspacePageHeading title="Court calendar" actions={<>
-      <label className="console-date">
-        <CalendarDays size={16} aria-hidden="true" />
-        <input type="date" aria-label="View date" value={date}
-          min={addDays(localDate(), -365)} max={addDays(localDate(), 30)}
-          onChange={(event) => event.target.value && router.push(`/admin?date=${event.target.value}`)} />
-      </label>
       {resortReserved ? <Link href="/admin/resort" className="console-button primary">Manage resort reservations</Link> : <button type="button" className="console-button primary" onClick={() => setCreateOpen(true)}>
         <Plus size={16} aria-hidden="true" /> {manager ? "Add booking or block" : "Add walk-in"}
       </button>}
@@ -70,6 +68,23 @@ export function AdminCalendar({ bookings, date, venue, manager, register, operat
       <div>
         <h2><time dateTime={date}>{formatDate(date, { weekday: "long", month: "long", day: "numeric", year: "numeric" })}</time></h2>
         <span>Philippine time</span>
+      </div>
+      <div className={styles.dateControls} role="group" aria-label="Calendar date">
+        <label className="console-date">
+          <CalendarDays size={16} aria-hidden="true" />
+          <input type="date" aria-label="View date" value={date} min={earliestDate} max={latestDate}
+            onChange={(event) => event.target.value && router.push(`/admin?date=${event.target.value}`)} />
+        </label>
+        <div className={styles.dayNavigation}>
+          {date > earliestDate ? <DashboardLink className="icon-button" href={`/admin?date=${addDays(date, -1)}`}
+            aria-label="Previous day" prefetchOnIntent={false}><ChevronLeft size={17} aria-hidden="true" /></DashboardLink>
+            : <button type="button" className="icon-button" disabled aria-label="Previous day"><ChevronLeft size={17} aria-hidden="true" /></button>}
+          <DashboardLink className="console-button" href={`/admin?date=${today}`}
+            aria-current={date === today ? "date" : undefined} prefetchOnIntent={false}>Today</DashboardLink>
+          {date < latestDate ? <DashboardLink className="icon-button" href={`/admin?date=${addDays(date, 1)}`}
+            aria-label="Next day" prefetchOnIntent={false}><ChevronRight size={17} aria-hidden="true" /></DashboardLink>
+            : <button type="button" className="icon-button" disabled aria-label="Next day"><ChevronRight size={17} aria-hidden="true" /></button>}
+        </div>
       </div>
       {register && <RegisterControl compact data={register} shift={register.active?.own_shift ?? undefined} operator={operator} ready />}
     </div>

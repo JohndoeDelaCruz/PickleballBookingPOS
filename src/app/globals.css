@@ -26,6 +26,8 @@
   --surface-hover: #f6f6f8;
   --panel-radius: 20px;
   --control-radius: 10px;
+  --section-title-size: clamp(20px, 2.2vw, 26px);
+  --section-title-weight: 650;
   --header-height: 66px;
   --dashboard-canvas: var(--canvas);
   --dashboard-surface: var(--surface);
@@ -127,7 +129,10 @@ h2 {
   line-height: 1.12;
 }
 h2 {
-  font-size: clamp(40px, 5.2vw, 66px);
+  font-size: var(--section-title-size);
+  font-weight: var(--section-title-weight);
+  line-height: 1.25;
+  letter-spacing: -.025em;
 }
 h3 {
   font-weight: 600;

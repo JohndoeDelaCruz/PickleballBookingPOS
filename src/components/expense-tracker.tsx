@@ -74,7 +74,7 @@ export function ExpenseTracker({ report, month, page, today, manager }: {
                 <th scope="col">Description</th>
                 <th scope="col">Category</th>
                 <th scope="col">Payment</th>
-                <th scope="col">Amount</th>
+                <th scope="col" className="workspace-table-amount">Amount</th>
                 {manager && <th scope="col">Action</th>}
               </tr>
             </thead>
@@ -88,9 +88,9 @@ export function ExpenseTracker({ report, month, page, today, manager }: {
                   </td>
                   <td>{expenseCategories[expense.category]}</td>
                   <td>{expense.shift_id ? "Register cash" : expensePaymentMethods[expense.payment_method]}</td>
-                  <td>{peso(expense.amount_cents)}</td>
+                  <td className="workspace-table-amount">{peso(expense.amount_cents)}</td>
                   {manager && <td>
-                    {!expense.voided_at && <button type="button" className="button button-small"
+                    {!expense.voided_at && <button type="button" className="button button-small destructive"
                       aria-label={`Void ${expense.description}`}
                       onClick={() => setDialog({ kind: "void", expense })}>Void</button>}
                   </td>}

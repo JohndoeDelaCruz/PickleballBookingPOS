@@ -532,12 +532,12 @@ export function ClubConsole({
       <table className="console-table">
         <thead>
           <tr>
-            <th>TRANSACTION</th>
-            <th>CUSTOMER</th>
-            <th>TYPE</th>
-            <th>AMOUNT</th>
-            <th>STATUS</th>
-            <th />
+            <th>Transaction</th>
+            <th>Customer</th>
+            <th>Type</th>
+            <th scope="col" className="workspace-table-amount">Amount</th>
+            <th>Status</th>
+            <th scope="col">Actions</th>
           </tr>
         </thead>
         <tbody>
@@ -553,7 +553,7 @@ export function ClubConsole({
                   {s.kind === "retail" ? "Retail" : s.kind === "membership" ? "Membership" : s.kind === "resort" ? "Resort reservation" : "Court booking"}
                 </span>
               </td>
-              <td>
+              <td className="workspace-table-amount">
                 <strong>{peso(s.total_cents)}</strong>
                 {s.paid_cents < s.total_cents && (
                   <small>
@@ -689,6 +689,40 @@ export function ClubConsole({
           <div hidden={isNavigating}>
           {tab === "overview" && (
             <div className="overview-content">
+              <div className="metrics-grid overview-metrics">
+                <Metric
+                  label="NET COLLECTIONS"
+                  value={<OverviewMetricValue value={metrics.net} currency animate={!isNavigating}
+                    trend={data.overviewTrends && { values: data.overviewTrends.net, label: "Daily net collections over the seven days ending on the selected date" }} />}
+                  hint="Payments received less refunds"
+                  icon={<Banknote size={19} />}
+                  tone="lime"
+                />
+                <Metric
+                  label="COURT RESERVATIONS"
+                  value={<OverviewMetricValue value={todayBookings.filter((b) => b.status === "confirmed").length} animate={!isNavigating}
+                    trend={data.overviewTrends && { values: data.overviewTrends.reservations, label: "Daily confirmed reservations over the seven days ending on the selected date" }} />}
+                  hint="Confirmed for the selected play date"
+                  icon={<CalendarDays size={19} />}
+                  tone="lavender"
+                />
+                <Metric
+                  label="RETAIL SALES"
+                  value={<OverviewMetricValue value={metrics.retail} currency animate={!isNavigating}
+                    trend={data.overviewTrends && { values: data.overviewTrends.retail, label: "Daily retail sales over the seven days ending on the selected date" }} />}
+                  hint="Counter sales created on this date"
+                  icon={<ShoppingBasket size={19} />}
+                  tone="peach"
+                />
+                <Metric
+                  label="BOOKING BALANCES"
+                  value={<OverviewMetricValue value={metrics.due} currency animate={!isNavigating}
+                    trend={data.overviewTrends && { values: data.overviewTrends.balances, label: "Outstanding balances by play date from the selected date through 30 days ahead" }} />}
+                  hint="Confirmed reservations in the next 30 days"
+                  icon={<Clock3 size={19} />}
+                  tone="blue"
+                />
+              </div>
               {!demo && <div className="console-panel overview-register">
                 <RegisterControl data={register} shift={shift} operator={operator} ready={data.ready} />
                 <OnDutyControl key={initialDate} data={register} date={initialDate} manager={canAssign} followToday={followToday} />
@@ -759,40 +793,6 @@ export function ClubConsole({
                   </div>
                 </section>
               </div>
-              <div className="metrics-grid overview-metrics">
-                <Metric
-                  label="NET COLLECTIONS"
-                  value={<OverviewMetricValue value={metrics.net} currency animate={!isNavigating}
-                    trend={data.overviewTrends && { values: data.overviewTrends.net, label: "Daily net collections over the seven days ending on the selected date" }} />}
-                  hint="Payments received less refunds"
-                  icon={<Banknote size={19} />}
-                  tone="lime"
-                />
-                <Metric
-                  label="COURT RESERVATIONS"
-                  value={<OverviewMetricValue value={todayBookings.filter((b) => b.status === "confirmed").length} animate={!isNavigating}
-                    trend={data.overviewTrends && { values: data.overviewTrends.reservations, label: "Daily confirmed reservations over the seven days ending on the selected date" }} />}
-                  hint="Confirmed for the selected play date"
-                  icon={<CalendarDays size={19} />}
-                  tone="lavender"
-                />
-                <Metric
-                  label="RETAIL SALES"
-                  value={<OverviewMetricValue value={metrics.retail} currency animate={!isNavigating}
-                    trend={data.overviewTrends && { values: data.overviewTrends.retail, label: "Daily retail sales over the seven days ending on the selected date" }} />}
-                  hint="Counter sales created on this date"
-                  icon={<ShoppingBasket size={19} />}
-                  tone="peach"
-                />
-                <Metric
-                  label="BOOKING BALANCES"
-                  value={<OverviewMetricValue value={metrics.due} currency animate={!isNavigating}
-                    trend={data.overviewTrends && { values: data.overviewTrends.balances, label: "Outstanding balances by play date from the selected date through 30 days ahead" }} />}
-                  hint="Confirmed reservations in the next 30 days"
-                  icon={<Clock3 size={19} />}
-                  tone="blue"
-                />
-              </div>
               <section className="console-panel">
                 <div className="panel-heading">
                   <h2>Recent transactions</h2>
@@ -849,11 +849,12 @@ export function ClubConsole({
                   />
                   <span>↵</span>
                 </div>
-                <div className="category-tabs">
+                <div className="category-tabs" role="group" aria-label="Product categories">
                   {categories.map((c) => (
                     <button
                       key={c}
                       className={category === c ? "active" : ""}
+                      aria-pressed={category === c}
                       onClick={() => setCategory(c)}
                     >
                       {c}
@@ -1057,11 +1058,11 @@ export function ClubConsole({
                 <table className="console-table">
                   <thead>
                     <tr>
-                      <th>RESERVATION</th>
-                      <th>COURT & TIME</th>
-                      <th>PAYMENT</th>
-                      <th>STATUS</th>
-                      <th>ACTION</th>
+                      <th>Reservation</th>
+                      <th>Court & time</th>
+                      <th>Payment</th>
+                      <th>Status</th>
+                      <th>Action</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -1128,10 +1129,10 @@ export function ClubConsole({
                               </span>
                             )}
                             {manager && !demo && ["awaiting_payment", "awaiting_verification", "confirmed"].includes(b.status) &&
-                              <button type="button" className="console-button small"
+                              <button type="button" className="console-button small destructive"
                                 aria-label={`Cancel reservation ${b.reference}`}
                                 onClick={() => setReservationAction({ kind: "cancel", booking: b })}>Cancel reservation</button>}
-                            {manager && !demo && b.status === "confirmed" && new Date(`${b.booking_date}T${String(b.start_hour).padStart(2,"0")}:00:00+08:00`).getTime() <= Date.now() && <button type="button" className="console-button small" onClick={() => setReservationAction({ kind: "no_show", booking: b })}>Mark no-show</button>}
+                            {manager && !demo && b.status === "confirmed" && new Date(`${b.booking_date}T${String(b.start_hour).padStart(2,"0")}:00:00+08:00`).getTime() <= Date.now() && <button type="button" className="console-button small destructive" onClick={() => setReservationAction({ kind: "no_show", booking: b })}>Mark no-show</button>}
                             </div>
                           </td>
                         </tr>
@@ -1152,27 +1153,20 @@ export function ClubConsole({
           )}
           {tab === "inventory" && (
             <>
-              <div className="inventory-summary">
-                <span>
-                  <Package size={17} />
-                  <strong>{data.products.length}</strong> products
-                </span>
-                <span>
-                  <AlertTriangle size={17} />
-                  <strong>{lowStock.length}</strong> running low
-                </span>
-                <span>
-                  Stock value at cost{" "}
-                  <strong>
-                    {peso(
-                      data.products.reduce(
-                        (s, p) => s + p.stock * p.cost_cents,
-                        0,
-                      ),
-                    )}
-                  </strong>
-                </span>
-              </div>
+              <dl className="inventory-summary">
+                <div>
+                  <dt><Package size={16} aria-hidden="true" /> Products</dt>
+                  <dd>{data.products.length}</dd>
+                </div>
+                <div>
+                  <dt><AlertTriangle size={16} aria-hidden="true" /> Low stock</dt>
+                  <dd>{lowStock.length}</dd>
+                </div>
+                <div>
+                  <dt>Stock value at cost</dt>
+                  <dd>{peso(data.products.reduce((sum, product) => sum + product.stock * product.cost_cents, 0))}</dd>
+                </div>
+              </dl>
               <section className="console-panel">
                 <div className="panel-heading">
                   <div className="inline-search">
@@ -1189,12 +1183,12 @@ export function ClubConsole({
                   <table className="console-table">
                     <thead>
                       <tr>
-                        <th>PRODUCT</th>
-                        <th>CATEGORY</th>
-                        <th>SELLING PRICE</th>
-                        <th>ON HAND</th>
-                        <th>STATUS</th>
-                        <th />
+                        <th>Product</th>
+                        <th>Category</th>
+                        <th scope="col" className="workspace-table-amount">Selling price</th>
+                        <th scope="col" className="workspace-table-amount">On hand</th>
+                        <th>Status</th>
+                        <th scope="col">Actions</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -1214,8 +1208,8 @@ export function ClubConsole({
                               </div>
                             </td>
                             <td>{p.category}</td>
-                            <td>{peso(p.price_cents)}</td>
-                            <td>
+                            <td className="workspace-table-amount">{peso(p.price_cents)}</td>
+                            <td className="workspace-table-amount">
                               <strong>{p.stock}</strong>
                               <small>Alert at {p.reorder_level}</small>
                             </td>

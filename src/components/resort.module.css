@@ -34,11 +34,22 @@
 .status[data-status="cancelled"], .status[data-status="expired"], .status[data-status="no_show"] { background: #f4e4df; color: #834331; }
 .status[data-status="awaiting_payment"], .status[data-status="awaiting_verification"] { background: #f6e9d0; color: #73521c; }
 .qr { width: min(230px,100%); aspect-ratio: 1; object-fit: contain; background: white; border: 1px solid var(--line); border-radius: 10px; margin-block: 12px; }
-.tabbar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; }
-.tabbar a { padding: 10px 16px; border: 1px solid var(--line); border-radius: 10px; background: var(--dashboard-surface, transparent); text-decoration: none; }
-.tabbar a[aria-current="page"] { background: var(--dashboard-accent, #214a3b); color: white; }
 .days { display: flex; flex-wrap: wrap; gap: 12px; }
 .days label { display: flex; gap: 5px; align-items: center; font-size: 13px; }
 .error { color: #972e20; font-size: 14px; margin: 0; }
+.adminPackages { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 390px), 1fr)); gap: 18px; align-items: start; }
+.adminBooking { padding: clamp(16px, 2vw, 22px); gap: 16px; }
+.adminBookingHeader { display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
+.adminBookingHeader > div { min-width: 0; }
+.adminBookingHeader h2 { margin: 0 0 5px; font-size: 18px; line-height: 1.3; font-weight: 650; letter-spacing: -.025em; }
+.adminBookingHeader p { margin: 4px 0 0; line-height: 1.4; font-size: 14px; overflow-wrap: anywhere; }
+.adminBookingHeader .bookingReference { color: var(--muted); font-size: 13px; }
+.bookingAmounts { margin: 0; display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 10px; padding: 14px 0; border-block: 1px solid var(--line); }
+.bookingAmounts > div { min-width: 0; }
+.bookingAmounts dt { color: var(--muted); font-size: 12px; margin-bottom: 4px; }
+.bookingAmounts dd { margin: 0; color: var(--ink); font-size: clamp(16px, 1.7vw, 22px); font-weight: 650; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.bookingActions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.paymentReview { padding: 10px 12px; border-radius: 9px; background: var(--dashboard-warning); color: var(--dashboard-warning-ink); font-size: 13px; margin: 0; overflow-wrap: anywhere; }
+.balanceForm { padding-top: 14px; border-top: 1px solid var(--line); }
 @media (max-width: 720px) { .layout { grid-template-columns: 1fr; gap: 14px; } .page { padding-inline: 16px; } }
 @media (max-width: 370px) { .fields { grid-template-columns: 1fr; } .full { grid-column: auto; } }

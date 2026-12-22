@@ -236,7 +236,8 @@ export function SettingsForm({ initial, courtsReady = false, membership }: {
           Unsaved elsewhere · {otherDrafts.map(({ label }) => label).join(", ")}
         </span>}
       </div>}
-      <WorkspaceTabs id="settings" label="Venue settings sections" items={availableSections} value={section} onChange={selectSection} />
+      <div className="settings-page-layout">
+      <WorkspaceTabs id="settings" label="Venue settings sections" items={availableSections} value={section} onChange={selectSection} adaptive />
       <div className="venue-settings-layout">
         <div className="venue-settings-main">
         <div id="settings-panel-courts" role="tabpanel" aria-labelledby="settings-tab-courts" hidden={section !== "courts"} tabIndex={0}>
@@ -499,6 +500,7 @@ export function SettingsForm({ initial, courtsReady = false, membership }: {
           </div>
           <button type="button" onClick={() => selectSection("schedule")} className="console-button settings-schedule-link">Edit hours & rates <CalendarDays size={16} /></button>
         </details>
+      </div>
       </div>
     </>
   );
