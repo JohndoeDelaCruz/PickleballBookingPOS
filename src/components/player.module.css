@@ -207,8 +207,8 @@ dialog.coverCropDialog {
   overflow: hidden;
   border: 4px solid var(--player-paper, var(--white));
   border-radius: 50%;
-  background: #d9ed9a;
-  color: #18372a;
+  background: var(--lime);
+  color: #174e8d;
   font-size: 20px;
   font-weight: 750;
 }
@@ -594,14 +594,14 @@ dialog.coverCropDialog {
 }
 
 .navigation a[aria-current],
-.navigation a[data-resort-fallback] {
+.navigation a[data-mobile-fallback] {
   color: #174e8d;
   background: #e7eef8;
   font-weight: 650;
 }
 
 .navigation a:not([aria-current]):hover { background: var(--dashboard-subtle); color: var(--ink); }
-.navigation .navigationBrand, .navigation .navigationWebsite, .navigation .desktopResort { display: none; }
+.navigation .navigationBrand, .navigation .navigationWebsite, .navigation .desktopOnly { display: none; }
 
 @media (min-width: 1024px) {
   .navigation {
@@ -646,9 +646,9 @@ dialog.coverCropDialog {
     border-radius: 11px;
     text-align: start;
   }
-  .navigationInner a[data-resort-fallback] { background: transparent; color: var(--muted); font-weight: 500; }
-  .navigationInner a[data-resort-fallback]:hover { background: var(--dashboard-subtle); color: var(--ink); }
-  .navigation .desktopResort { display: flex; }
+  .navigationInner a[data-mobile-fallback] { background: transparent; color: var(--muted); font-weight: 500; }
+  .navigationInner a[data-mobile-fallback]:hover { background: var(--dashboard-subtle); color: var(--ink); }
+  .navigation .desktopOnly { display: flex; }
   .navigation .navigationWebsite {
     display: flex;
     align-items: center;

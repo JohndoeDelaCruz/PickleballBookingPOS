@@ -1,13 +1,13 @@
 .display {
-  --monitor-muted: #b9ccbf;
-  --monitor-line: #466153;
+  --monitor-muted: #bec3cc;
+  --monitor-line: #414651;
   min-height: 100dvh;
   display: grid;
   align-content: start;
   gap: clamp(12px, 1.5vw, 24px);
   padding: clamp(14px, 2vw, 32px);
-  background: #122c21;
-  color: #f5f9ed;
+  background: #16191f;
+  color: #f7f8fa;
 }
 
 .display:fullscreen {
@@ -38,13 +38,13 @@
 }
 
 .venue {
-  color: #d6eb9f;
+  color: #cde1ff;
   font-size: clamp(0.85rem, 1.35vw, 1.25rem);
   font-weight: 750;
 }
 
 .header h1 {
-  color: #f5f9ed;
+  color: #f7f8fa;
   font: 750 clamp(2.45rem, 5vw, 5rem)/0.95 var(--font-display), Arial, sans-serif;
 }
 
@@ -56,7 +56,7 @@
 }
 
 .session p {
-  color: #e4eee0;
+  color: #e3e7ed;
   font-size: clamp(0.9rem, 1.2vw, 1.17rem);
 }
 
@@ -65,22 +65,22 @@
   padding: 4px 9px;
   border: 1px solid var(--monitor-line);
   border-radius: 999px;
-  color: #e4eee0;
+  color: #e3e7ed;
   font-size: clamp(0.75rem, 1vw, 1rem);
   font-weight: 650;
 }
 
 .session span[data-live="true"] {
-  border-color: #d6eb9f;
-  background: #d6eb9f;
-  color: #163327;
+  border-color: #cde1ff;
+  background: #cde1ff;
+  color: #142e50;
 }
 
 .setup {
   padding: 7px 10px 7px 13px;
   border: 1px solid var(--monitor-line);
   border-radius: 12px;
-  color: #e4eee0;
+  color: #e3e7ed;
 }
 
 .setup > div {
@@ -97,13 +97,13 @@
   padding: 6px 12px;
   border: 1px solid var(--monitor-line);
   border-radius: 999px;
-  background: #eaf2dc;
-  color: #153327;
+  background: #eef4ff;
+  color: #142e50;
   font: 700 0.88rem var(--font-body), Arial, sans-serif;
 }
 
 .setup button:hover {
-  background: #d6eb9f;
+  background: #cde1ff;
 }
 
 .boards {
@@ -121,7 +121,7 @@
   padding: clamp(12px, 1.35vw, 20px);
   border: 1px solid var(--monitor-line);
   border-radius: 16px;
-  background: #1b392c;
+  background: #232730;
 }
 
 .panelHeading h2,
@@ -153,8 +153,8 @@
 .nextGroup li {
   padding: 8px 10px;
   border-radius: 8px;
-  background: #d6eb9f;
-  color: #163327;
+  background: #cde1ff;
+  color: #142e50;
   font-size: clamp(1.05rem, 1.55vw, 1.55rem);
   font-weight: 780;
   overflow-wrap: anywhere;
@@ -169,7 +169,7 @@
 
 .waitingGroup h3 {
   margin: 0;
-  color: #e4eee0;
+  color: #e3e7ed;
   font-size: clamp(0.91rem, 1.17vw, 1.2rem);
 }
 
@@ -184,13 +184,13 @@
 }
 
 .waitingGroup ul:focus-visible {
-  outline: 2px solid #d6eb9f;
+  outline: 2px solid #cde1ff;
   outline-offset: 2px;
 }
 
 .waitingGroup li {
   padding: 3px 0;
-  color: #e4eee0;
+  color: #e3e7ed;
   overflow-wrap: anywhere;
 }
 
@@ -260,7 +260,7 @@
   overflow: hidden;
   border: 1px solid var(--monitor-line);
   border-radius: 50%;
-  background: #294b3a;
+  background: #343b48;
 }
 
 .rankAvatar img {
@@ -283,7 +283,7 @@
 }
 
 .rankTable tr[data-first="true"] td:first-child {
-  color: #e7ed9c;
+  color: #f1cd7d;
   font-weight: 800;
 }
 

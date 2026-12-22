@@ -43,7 +43,7 @@ export default async function Home() {
                 <span data-title-word="">Same time</span>
               </span>{" "}
               <span className="title-mask">
-                <em data-title-word="">tomorrow?</em>
+                <span data-title-word="">tomorrow?</span>
               </span>
             </h1>
             <div className="hero-deck">
@@ -62,44 +62,21 @@ export default async function Home() {
           <ScheduleOverview venue={venue} ready={ready} courtCount={activeCourts(venue.courts).length} resortReserved={resortReserved} />
         </div>
       </section>
-      <div className="editorial-intro" data-slide-group="left">
-        <span className="editorial-label">
-          A LITTLE TIME AWAY.{" "}
-          <br />
-          A DAY TO REMEMBER.
-        </span>
-        <p>
-          A place to unwind,
-          <br />
-          celebrate and play.
-        </p>
-        <a href="#club" aria-label="Explore the resort">
-          <ArrowUpRight size={30} />
-        </a>
+      <div className="editorial-intro" data-slide="up">
+        <p>A place to unwind, celebrate and play.</p>
+        <a href="#club" className="editorial-text-link">Explore the resort <ArrowUpRight size={18} aria-hidden="true" /></a>
       </div>
       <ClubMarquee venueName={venue.name} />
       <section className="club-manifesto" id="club">
         <div className="manifesto-text">
-          <h2 data-slide-group="left">
-            {["Relax.", "Celebrate.", "Make time", "to play."].map(
-              (line, i) => (
-                <span
-                  className={`manifesto-word ${i === 3 ? "manifesto-last" : ""}`}
-                  key={line}
-                >
-                  {line}
-                </span>
-              ),
-            )}
-          </h2>
+          <h2 data-slide="up">Relax. Celebrate. Make time to play.</h2>
           <div className="manifesto-copy" data-slide="left">
-            <span>This is {venue.name}.</span>
             <p>
               Our private resort and events place is a space to unwind by the
               pool, celebrate special occasions with family and friends, and
               enjoy a game of pickleball.
             </p>
-            <Link href="/resort">
+            <Link href="/resort" className="button button-dark">
               View resort packages <ArrowUpRight size={19} />
             </Link>
           </div>
@@ -111,14 +88,6 @@ export default async function Home() {
             fill
             sizes="(max-width: 750px) 100vw, 47vw"
           />
-          <div>
-            <span>YOUR TIME AWAY</span>
-            <strong>
-              Room to unwind.
-              <br />
-              Space to play.
-            </strong>
-          </div>
         </div>
       </section>
       <PlaySelector
@@ -156,26 +125,12 @@ export default async function Home() {
       )}
       <CourtsideJournal venueName={venue.name} />
       <section className="club-finish" id="visit">
-        <div className="finish-topline">
-          <span className="editorial-label">
-            LESS “WE SHOULD.” MORE “SEE YOU THERE.”
-          </span>
-          <span>YOUR NEXT GETAWAY IS WAITING.</span>
-        </div>
         <div className="finish-call">
-          <h2 data-slide="left">
-            See you
-            <br />
-            out there.
-          </h2>
-          <Link
-            href="/book"
-            className="finish-arrow"
-            data-slide="right"
-            aria-label="Book your next court session"
-          >
-            <ArrowUpRight strokeWidth={1} size={100} />
-          </Link>
+          <h2 data-slide="up">See you out there.</h2>
+          <div className="finish-actions" data-slide="up">
+            <Link href="/resort" className="button button-dark">Book the resort <ArrowUpRight size={18} aria-hidden="true" /></Link>
+            <Link href="/book" className="button button-outline">Reserve a court <ArrowUpRight size={18} aria-hidden="true" /></Link>
+          </div>
         </div>
         <div className="finish-information" data-slide-group="up">
           <div>

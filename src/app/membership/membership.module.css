@@ -41,8 +41,8 @@
 }
 
 .plan[data-annual] {
-  --plan-border: #d5dfcf;
-  background: #eff4ec;
+  --plan-border: #d4e1f2;
+  background: #edf3fb;
 }
 
 .plan h2 {
@@ -81,7 +81,7 @@
 }
 
 .plan:not([data-annual]) .apply {
-  background: #000;
+  background: var(--ink);
   color: var(--white);
 }
 

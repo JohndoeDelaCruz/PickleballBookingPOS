@@ -21,35 +21,29 @@ export function Footer({ signedIn = false, staff = false, venueName }: { signedI
   return (
     <footer className="club-footer">
       <div className="club-footer-upper">
-        <p>
-          A little time away.
-          <br />A good day together.
-        </p>
+        <Link href="/" className="footer-masthead" aria-label={`${venueName} home`}>
+          <VenueLogo className="footer-venue-logo" />
+          <span className="footer-masthead-name">{venueName}</span>
+        </Link>
         <div>
+          <h2>Reservations</h2>
           <Link href="/resort">Book the resort <ArrowUpRight size={17} /></Link>
           <Link href="/book">
             Reserve a court <ArrowUpRight size={17} />
           </Link>
+          <Link href="/membership">Membership <ArrowUpRight size={17} /></Link>
+        </div>
+        <div>
+          <h2>Information</h2>
           <Link href="/court-rules">
             Before you play <ArrowUpRight size={17} />
           </Link>
+          <Link href="/#visit">Contact and directions <ArrowUpRight size={17} /></Link>
           <Link href="/demo">
             Explore the management demo <ArrowUpRight size={17} />
           </Link>
         </div>
-        <span className="footer-club-label">
-          GETAWAYS.
-          <br />
-          CELEBRATIONS.
-          <br />
-          PICKLEBALL.
-        </span>
       </div>
-      <Link href="/" className="footer-masthead" aria-label={`${venueName} home`}>
-        <VenueLogo className="footer-venue-logo" large />
-        <span className="footer-masthead-name">{venueName}</span>
-        <span className="footer-masthead-arrow"><ArrowUpRight aria-hidden="true" focusable="false" strokeWidth={1.5} /></span>
-      </Link>
       <div className="club-footer-bottom">
         <span>© {new Date().getFullYear()} {venueName}</span>
         <div>

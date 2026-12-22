@@ -9,14 +9,14 @@
 .card h3 { font-size: 17px; margin: 0 0 6px; }
 .card p { line-height: 1.55; }
 .package { text-align: left; display: grid; width: 100%; gap: 6px; padding: 17px; border: 1px solid var(--line); border-radius: 10px; background: transparent; color: inherit; cursor: pointer; }
-.package[aria-pressed="true"] { border-color: var(--green); box-shadow: 0 0 0 1px var(--green); background: #e8eee4; }
+.package[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); background: var(--lime); }
 .package strong { font-size: 18px; }
 .package small { color: var(--muted); line-height: 1.5; }
 .package b { font-size: 20px; }
 .fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
 .full { grid-column: 1 / -1; }
 .field { display: grid; gap: 6px; min-width: 0; font-size: 13px; font-weight: 650; }
-.field input, .field select, .field textarea { min-width: 0; width: 100%; min-height: 43px; padding: 10px; border: 1px solid var(--line); border-radius: 7px; background: var(--dashboard-surface, #fffdf8); color: inherit; font-size: 16px; }
+.field input, .field select, .field textarea { min-width: 0; width: 100%; min-height: 43px; padding: 10px; border: 1px solid var(--line); border-radius: var(--control-radius); background: var(--surface); color: inherit; font-size: 16px; }
 .field textarea { min-height: 85px; resize: vertical; font: inherit; font-size: 14px; }
 .total { display: flex; align-items: center; justify-content: space-between; padding: 13px 0; border-top: 1px solid var(--line); font-weight: 700; gap: 12px; }
 .total b { font-size: 24px; }
@@ -27,7 +27,7 @@
 .availability { min-height: 22px; font-size: 14px; }
 .actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 .list { display: grid; gap: 12px; }
-.booking { display: grid; gap: 10px; padding: 17px; border: 1px solid var(--line); border-radius: var(--dashboard-panel-radius, 12px); background: var(--dashboard-surface, #fffdf8); }
+.booking { display: grid; gap: 10px; padding: 17px; border: 1px solid var(--line); border-radius: var(--dashboard-panel-radius, 12px); background: var(--surface); }
 .row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: start; gap: 10px; }
 .row p { margin: 4px 0; }
 .status { padding: 5px 9px; border-radius: 999px; color: #244735; background: #e2eed9; font-size: 12px; font-weight: 700; }

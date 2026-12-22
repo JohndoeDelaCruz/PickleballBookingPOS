@@ -5,7 +5,6 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { ArrowUpRight, LogOut, Menu, X } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
-import { isLandingReloadPending, LANDING_START_READY } from "@/lib/landing-startup";
 import { isPlayerDashboardPath } from "@/lib/player-bookings";
 import { isPlayerPath } from "@/lib/player";
 import { isPaddleStackDisplayPath } from "@/lib/paddle-stack";
@@ -24,61 +23,9 @@ export function Header({
   const pathname = usePathname();
   const router = useRouter();
   const menuButton = useRef<HTMLButtonElement>(null);
-  const header = useRef<HTMLElement>(null);
-  const landing = pathname === "/";
-  const [tone, setTone] = useState({ solid: false, overDark: true });
   useEffect(() => {
     setOpen(false);
   }, [pathname]);
-  useEffect(() => {
-    if (!landing) return;
-    let lastY = window.scrollY;
-    let solid = !isLandingReloadPending() && lastY > 12;
-    let frame = 0;
-    const update = () => {
-      frame = 0;
-      const y = Math.max(0, window.scrollY);
-      const delta = y - lastY;
-      const starting = isLandingReloadPending();
-      if (starting || y <= 12) {
-        solid = false;
-        lastY = starting ? 0 : y;
-      } else if (Math.abs(delta) >= 6) {
-        solid = delta > 0;
-        lastY = y;
-      }
-      const sampleY = (header.current?.offsetHeight ?? 88) / 2;
-      const sections = document.querySelectorAll(
-        ".club-hero, .club-manifesto, .club-footer",
-      );
-      const overDark = starting || Array.from(sections).some((section) => {
-        const rect = section.getBoundingClientRect();
-        return rect.top <= sampleY && rect.bottom > sampleY;
-      });
-      setTone((previous) =>
-        previous.solid === solid && previous.overDark === overDark
-          ? previous
-          : { solid, overDark },
-      );
-    };
-    const schedule = () => {
-      if (!frame) frame = window.requestAnimationFrame(update);
-    };
-    update();
-    window.addEventListener("scroll", schedule, { passive: true });
-    window.addEventListener("resize", schedule);
-    window.addEventListener(LANDING_START_READY, schedule);
-    // The streamed hero can arrive after this persistent header mounts.
-    const observer = new MutationObserver(schedule);
-    observer.observe(document.body, { childList: true });
-    return () => {
-      window.removeEventListener("scroll", schedule);
-      window.removeEventListener("resize", schedule);
-      window.removeEventListener(LANDING_START_READY, schedule);
-      observer.disconnect();
-      window.cancelAnimationFrame(frame);
-    };
-  }, [landing]);
   useEffect(() => {
     if (!open) return;
     const close = (event: KeyboardEvent) => {
@@ -121,15 +68,7 @@ export function Header({
     );
   }
   return (
-    <header
-      ref={header}
-      className={`club-header${landing ? " club-header-home" : ""}`}
-      data-surface={
-        !landing || open || tone.solid
-          ? "solid"
-          : tone.overDark ? "transparent-light" : "transparent-dark"
-      }
-    >
+    <header className="club-header">
       {wordmark}
       <nav className="club-desktop-links" aria-label="Main navigation">
         {links.map((l) => (
@@ -176,15 +115,13 @@ export function Header({
           className="club-mobile-links"
           aria-label="Mobile navigation"
         >
-          {links.map((l, i) => (
+          {links.map((l) => (
             <Link key={l.href} href={l.href} onClick={() => setOpen(false)}>
-              <span>0{i + 1}</span>
               {l.label}
               <ArrowUpRight size={22} />
             </Link>
           ))}
           <Link href={account} onClick={() => setOpen(false)}>
-            <span>04</span>
             {staff ? "Workspace" : signedIn ? "My bookings" : "Login"}
             <ArrowUpRight size={22} />
           </Link>
@@ -193,7 +130,7 @@ export function Header({
             href="/book"
             onClick={() => setOpen(false)}
           >
-            Your next game starts here <ArrowUpRight size={22} />
+            Reserve a court <ArrowUpRight size={22} />
           </Link>
           {signedIn && (
             <button onClick={signOut}>

@@ -42,12 +42,12 @@ export default async function LoginPage({
             src="/images/casa-court-side.webp"
             alt=""
             fill
-            sizes="(min-width: 850px) 50vw, 100vw"
+            sizes="(min-width: 850px) 50vw, 1px"
             loading="eager"
           />
         </div>
         <div className="auth-visual-brand">{wordmark}</div>
-        <p>In good<br />company.</p>
+        <p>Make time<br />to unwind.</p>
       </div>
       <div className="auth-panel">
         <div className="auth-panel-brand">{wordmark}</div>

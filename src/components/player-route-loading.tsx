@@ -13,6 +13,8 @@ function routeTitle(path: string) {
   if (path === "/book") return "Book a court";
   if (path === "/resort") return "Reserve the resort";
   if (path === "/resort/reservations") return "My resort reservations";
+  if (path === "/order" || path.startsWith("/order/")) return "Pickup orders";
+  if (path === "/membership" || path.startsWith("/membership/")) return "Membership";
   return "Reservation details";
 }
 

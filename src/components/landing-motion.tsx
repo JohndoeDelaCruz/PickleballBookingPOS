@@ -18,67 +18,27 @@ export function LandingMotion({ children }: { children: ReactNode }) {
       media.add("(prefers-reduced-motion: no-preference)", () => {
         const destroySmoothScroll = createLandingSmoothScroll();
         const heading = element.querySelectorAll("[data-title-word]");
-        const photo = element.querySelector(".hero-image");
         const slideDistance = () =>
-          Math.min(88, Math.max(36, window.innerWidth * 0.07));
+          Math.min(28, Math.max(10, window.innerWidth * 0.025));
         const intro = gsap.timeline({ defaults: { ease: "power3.out" } });
         intro
           .from(heading, {
-            opacity: 0,
-            duration: 1.8,
-            stagger: 0.22,
+            opacity: 0.7,
+            duration: 0.5,
+            stagger: 0.08,
             ease: "sine.out",
             clearProps: "opacity",
           })
           .from(
             ".hero-deck",
             {
-              opacity: 0,
-              x: slideDistance,
-              duration: 0.85,
+              opacity: 0.75,
+              y: 10,
+              duration: 0.35,
               clearProps: "opacity,transform",
             },
-            0.65,
-          )
-          .from(
-            ".hero-photo",
-            {
-              opacity: 0.5,
-              duration: 1.1,
-              clearProps: "opacity",
-            },
-            "-=.8",
+            0.12,
           );
-        if (photo)
-          gsap.fromTo(
-            photo,
-            { scale: 1.08, yPercent: -1.5 },
-            {
-              scale: 1.06,
-              yPercent: 1.5,
-              ease: "none",
-              scrollTrigger: {
-                trigger: ".club-hero",
-                start: "top bottom",
-                end: "bottom top",
-                scrub: 1.3,
-              },
-            },
-          );
-        gsap.fromTo(".manifesto-image > img", {
-          scale: 1.06,
-          yPercent: -2,
-        }, {
-          scale: 1.06,
-          yPercent: 2,
-          ease: "none",
-          scrollTrigger: {
-            trigger: ".manifesto-image",
-            start: "top bottom",
-            end: "bottom top",
-            scrub: 0.8,
-          },
-        });
         element
           .querySelectorAll<HTMLElement>("[data-slide], [data-slide-group]")
           .forEach((container) => {
@@ -99,16 +59,16 @@ export function LandingMotion({ children }: { children: ReactNode }) {
               x: direction === "up"
                 ? 0
                 : slideDistance() * (direction === "left" ? -1 : 1),
-              y: direction === "up" ? 30 : 0,
-              opacity: 0,
+              y: direction === "up" ? 12 : 0,
+              opacity: 0.82,
             });
             gsap.to(targets, {
               x: 0,
               y: 0,
               opacity: 1,
-              duration: 1.1,
+              duration: 0.45,
               ease: "power3.out",
-              stagger: grouped ? 0.13 : 0,
+              stagger: grouped ? 0.06 : 0,
               clearProps: "opacity,transform",
               scrollTrigger: {
                 trigger: container,

@@ -4,21 +4,17 @@
 
 .pageTitle,
 .reviewTitle {
-  font-size: clamp(39px, 7vw, 60px);
-  line-height: 1;
-  margin: 0 0 14px;
-  text-transform: uppercase;
+  font: 700 clamp(32px, 5vw, 48px)/1.12 var(--font-body);
+  letter-spacing: -.045em;
+  margin: 0 0 22px;
 }
 
 .pageTitle {
   display: flex;
   align-items: center;
-  min-height: clamp(104px, 13vw, 154px);
-  padding: clamp(16px, 2.8vw, 32px);
-  border-radius: 12px;
-  color: #fffdf5;
-  background: linear-gradient(90deg, #10241c 10%, #10241cdd 55%, #10241c33 100%),
-    #10241c url("/images/casa-court-overhead.webp") right 46% / min(66%, 600px) auto no-repeat;
+  min-height: 0;
+  padding-block: 5px;
+  color: var(--ink);
 }
 
 .picker :global(.booking-mode-switch) {
@@ -69,8 +65,9 @@
   min-height: 44px;
   padding-inline: 9px;
   border: 1px solid var(--line);
-  border-radius: 7px;
-  color: var(--green);
+  border-radius: var(--control-radius);
+  background: var(--surface);
+  color: var(--accent);
   font-size: 13px;
   font-weight: 600;
 }
@@ -168,8 +165,8 @@
   min-width: 0;
   padding: clamp(12px, 2vw, 16px);
   border: 1px solid var(--line);
-  border-radius: 9px;
-  background: #fffefa;
+  border-radius: var(--panel-radius);
+  background: var(--surface);
   overflow-wrap: anywhere;
 }
 
@@ -202,9 +199,9 @@
 }
 
 .timeChoices button[aria-pressed="true"]:enabled {
-  background: var(--ink);
-  color: var(--cream);
-  border-color: var(--ink);
+  background: var(--lime);
+  color: #174e8d;
+  border-color: var(--accent);
 }
 
 .timeChoices small,
@@ -213,7 +210,7 @@
 }
 
 .openAlternative {
-  background: #f8ede5;
+  background: var(--surface-subtle);
 }
 
 .sessionAlternativeRow {
@@ -244,8 +241,8 @@
 }
 
 .sessionControls button[aria-pressed="true"] {
-  border-color: var(--green);
-  background: #f8ede5;
+  border-color: var(--accent);
+  background: var(--lime);
 }
 
 .openSessions button {
@@ -258,8 +255,8 @@
 }
 
 .openSessions button[aria-pressed="true"] {
-  border-color: var(--green);
-  background: #f8ede5;
+  border-color: var(--accent);
+  background: var(--lime);
 }
 
 .openSessions small {
@@ -290,8 +287,8 @@
   gap: 8px;
   padding: 9px 12px;
   border: 1px solid var(--line);
-  border-radius: 10px;
-  background: #fffefa;
+  border-radius: var(--panel-radius);
+  background: var(--surface);
   box-shadow: 0 -5px 24px #2525201f;
   opacity: 0;
   visibility: hidden;
@@ -349,7 +346,7 @@
   padding: 0;
   border: 0;
   background: transparent;
-  color: var(--green);
+  color: var(--accent);
   font-weight: 600;
 }
 
@@ -377,7 +374,7 @@
 @media (max-width: 650px) {
   .pageTitle,
   .reviewTitle {
-    font-size: clamp(38px, 10vw, 52px);
+    font-size: clamp(32px, 8vw, 42px);
   }
 
   .pageTitle {

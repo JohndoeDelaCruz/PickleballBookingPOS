@@ -64,5 +64,8 @@ test("dashboard route feedback follows resort and staff service pages", () => {
   assert.equal(workspaceView("/staff", "pos"), "pos");
   assert.equal(isPlayerPath("/resort"), true);
   assert.equal(isPlayerPath("/resort/reservations/example"), true);
+  assert.equal(isPlayerPath("/order"), true);
+  assert.equal(isPlayerPath("/order/example"), true);
+  assert.equal(isPlayerPath("/membership/apply"), true);
   assert.equal(isPlayerPath("/"), false);
 });

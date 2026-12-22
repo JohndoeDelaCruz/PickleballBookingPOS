@@ -86,12 +86,12 @@
   padding-inline: 13px;
   margin-top: 3px;
   border-radius: 999px;
-  background: #d9ed9a;
-  color: #19382a;
+  background: #dce9fb;
+  color: #174e8d;
   font-size: .83rem;
   font-weight: 750;
 }
-.emptyAction:hover { background: #ebf7c7; }
+.emptyAction:hover { background: #f0f6ff; }
 .pages { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 9px; }
 .pages span, .note { color: var(--muted); font-size: .83rem; }
 .note { display: flex; align-items: flex-start; gap: 7px; margin: 0; }

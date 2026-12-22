@@ -6,7 +6,8 @@
   gap: 14px clamp(14px, 2vw, 28px);
   padding: clamp(12px, 1.5vw, 22px);
   border: 1px solid var(--line);
-  background: #fffefa;
+  border-radius: var(--panel-radius);
+  background: var(--surface);
 }
 
 .photo {
@@ -17,6 +18,7 @@
   aspect-ratio: 1;
   overflow: hidden;
   border: 1px solid var(--line);
+  border-radius: var(--control-radius);
   background: var(--white);
   color: var(--muted);
 }
@@ -90,11 +92,12 @@
   height: 44px;
   padding: 0;
   border: 1px solid var(--line);
-  background: var(--cream);
+  border-radius: 50%;
+  background: var(--surface);
 }
 
 .controls button:hover {
-  border-color: var(--green);
+  border-color: var(--accent);
 }
 
 @media (max-width: 650px) {
