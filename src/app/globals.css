@@ -1529,33 +1529,6 @@ img {
   color: var(--muted);
   line-height: 1.9;
 }
-.membership-home {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 24px;
-  padding: clamp(24px, 4vw, 48px);
-  margin-top: clamp(36px, 6vw, 80px);
-  background: var(--green);
-  color: var(--cream);
-  overflow-wrap: anywhere;
-}
-.membership-home h2 {
-  font-size: clamp(24px, 3vw, 36px);
-  line-height: 1.2;
-  margin: 0 0 16px;
-}
-.membership-home-plans {
-  display: grid;
-  gap: 12px;
-  list-style: none;
-  padding: 0;
-  margin: 0;
-}
-.membership-home-plans p {
-  margin: 4px 0 0;
-}
 .membership-page,
 .rules-page {
   padding-bottom: 72px;

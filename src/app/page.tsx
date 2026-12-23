@@ -21,6 +21,13 @@ export default async function Home() {
     getVenue(), getMembershipPlans(), getCounterProducts(), isResortDayReserved(localDate()),
   ]);
   const publishedPlans = membershipPlans.filter(isPublishedMembershipPlan);
+  const homepageSummary = publishedPlans[0]?.details.home_summary;
+  const sharedMembershipSummary = publishedPlans.every(({ details }) => details.home_summary === homepageSummary)
+    ? homepageSummary
+    : undefined;
+  const annualPrice = publishedPlans.find(({ id }) => id === "annual")?.details.price_cents ?? 0;
+  const sixMonthPrice = publishedPlans.find(({ id }) => id === "six-month")?.details.price_cents ?? 0;
+  const annualSavings = annualPrice > 0 && sixMonthPrice > 0 ? 2 * sixMonthPrice - annualPrice : 0;
   return (
     <LandingMotion>
       <section className="editorial-opening" aria-labelledby="editorial-title">
@@ -128,21 +135,35 @@ export default async function Home() {
         scheduleConfigured={Boolean(venue.schedule_config)}
       />
       {publishedPlans.length > 0 && (
-        <section className="container membership-home" aria-labelledby="membership-home-title" data-slide="up">
-          <div>
-            <h2 id="membership-home-title">Membership plans</h2>
-            <ul className="membership-home-plans">
+        <section className="membership-home" aria-labelledby="membership-home-title" data-slide="up">
+          <div className="membership-home-layout">
+            <div className="membership-home-intro">
+              <span className="membership-home-category">Pickleball</span>
+              <h2 id="membership-home-title">Membership <em>plans</em></h2>
+              {sharedMembershipSummary && <p>{sharedMembershipSummary}</p>}
+              <Link href="/membership" className="button button-lime">
+                View membership benefits <ArrowUpRight size={19} aria-hidden="true" />
+              </Link>
+            </div>
+            <ul className="membership-home-plans" role="list">
               {publishedPlans.map(({ id, details }) => (
-                <li key={id}>
-                  <strong>{details.plan_name} · {money(details.price_cents / 100)} / {details.price_period}</strong>
-                  <p>{details.home_summary}</p>
+                <li key={id} className="membership-home-plan" data-annual={id === "annual" || undefined}>
+                  <div className="membership-home-plan-heading">
+                    <h3>{details.plan_name}</h3>
+                    {id === "annual" && annualSavings > 0 && (
+                      <p className="membership-home-savings">
+                        <strong>Save {money(annualSavings / 100)}</strong>
+                        <small>vs. two six-month plans</small>
+                      </p>
+                    )}
+                  </div>
+                  <p className="membership-home-price">{money(details.price_cents / 100)}</p>
+                  <p className="membership-home-period">{details.price_period}</p>
+                  {!sharedMembershipSummary && <p className="membership-home-summary">{details.home_summary}</p>}
                 </li>
               ))}
             </ul>
           </div>
-          <Link href="/membership" className="button button-lime">
-            View membership benefits <ArrowUpRight size={18} />
-          </Link>
         </section>
       )}
       {products.length > 0 && (
