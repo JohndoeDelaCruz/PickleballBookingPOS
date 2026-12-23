@@ -1169,11 +1169,8 @@
 .club-app .panel-heading { padding: 18px 22px; min-height: 62px; border-color: #e9eeea; gap: 16px; }
 .club-app .panel-heading h2 { font-size: 16px; font-weight: 600; letter-spacing: -.3px; }
 .club-app .panel-heading > button { font-size: 13px; }
-.club-app .overview-grid { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 20px; }
 .overview-content { container: staff-overview / inline-size; display: grid; gap: 14px; min-width: 0; }
-.overview-register, .overview-operations { display: grid; grid-template-columns: minmax(0, 1fr); }
-.overview-register > :nth-child(2) { border-block-start: 1px solid var(--line); }
-.overview-operations { gap: 14px; }
+.overview-operations { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
 .club-app .overview-content .panel-heading { min-height: 46px; padding: 10px 14px; gap: 8px; }
 .overview-content .overview-panel-link {
   display: inline-flex;
@@ -1240,10 +1237,6 @@
 .overview-transaction-amount { text-align: end; }
 .overview-transactions small { display: block; color: var(--console-muted); font-size: 12px; }
 .overview-transactions .row-actions { flex: none; }
-@container staff-overview (min-width: 550px) {
-  .overview-register { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .overview-register > :nth-child(2) { border-block-start: 0; border-inline-start: 1px solid var(--line); }
-}
 @container staff-overview (min-width: 740px) {
   .overview-operations { grid-template-columns: minmax(0, 3fr) minmax(0, 5fr); }
   .club-app .overview-content .overview-metrics { grid-template-columns: repeat(4, minmax(0, 1fr)); }
@@ -1314,6 +1307,11 @@
 .club-app .workspace-disclosure[open] > summary::before { transform: rotate(45deg); }
 .club-app .workspace-disclosure > summary .status-pill { margin-left: auto; }
 .club-app .workspace-disclosure > p { margin: 12px 0 0; line-height: 1.7; }
+.club-app .pos-register { margin-block-end: 12px; }
+.club-app .pos-register > summary { width: fit-content; }
+.club-app .pos-register > .console-panel { width: min(100%, 440px); }
+.club-app .pos-register > .console-panel > div + div { border-block-start: 1px solid var(--line); }
+.club-app .collection-methods { margin-block-end: 18px; }
 .club-app .settings-readiness > summary { padding: 18px 24px; }
 .club-app .finance-report-note { margin: 0 0 24px; }
 .club-app .finance-toolbar { gap: 16px; margin-bottom: 22px; }
@@ -1339,7 +1337,6 @@
 }
 @media (max-width: 1100px) {
   .club-app .metrics-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .club-app .overview-grid { grid-template-columns: minmax(0, 1fr); }
   .club-app .workspace-account-grid { grid-template-columns: minmax(0, 1fr); max-width: 720px; }
 }
 @media (max-width: 650px) {

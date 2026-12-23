@@ -5,12 +5,10 @@ import { useRouter } from "next/navigation";
 import { ArrowUpRight, CalendarDays, ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import { addDays, courtScheduleLabel, formatDate, formatHour, isPastSlot, localDate, money } from "@/lib/booking";
 import { activeCourts, calendarCourts, defaultCourts } from "@/lib/courts";
-import type { RegisterDay as RegisterData } from "@/lib/register";
 import { resolveSchedule, scheduleHours, type ScheduleBlock } from "@/lib/schedule";
 import { bookingStatusLabel, type CalendarBooking, type VenueSettings } from "@/lib/types";
 import { reservationsForDateHref } from "@/lib/workspace";
 import { CreateBookingModal } from "./create-booking-modal";
-import { RegisterControl } from "./register-day";
 import { StaffCancelBookingModal } from "./staff-cancel-booking-modal";
 import { TablePagination, useTablePage } from "./table-pagination";
 import { useAnimatedModal } from "./use-animated-modal";
@@ -20,15 +18,13 @@ import styles from "./admin-calendar.module.css";
 
 type CalendarRow = { hour: number; session?: ScheduleBlock };
 
-export function AdminCalendar({ bookings, date, venue, manager, register, operator, resortReserved = false, openBooking = false }: {
+export function AdminCalendar({ bookings, date, venue, manager, resortReserved = false, openBooking = false }: {
   bookings: CalendarBooking[];
   resortReserved?: boolean;
   openBooking?: boolean;
   date: string;
   venue: VenueSettings;
   manager: boolean;
-  register: RegisterData | null;
-  operator: string;
 }) {
   const router = useRouter();
   const [createOpen, setCreateOpen, createClosing] = useAnimatedModal<true>(openBooking && !resortReserved ? true : null);
@@ -83,7 +79,6 @@ export function AdminCalendar({ bookings, date, venue, manager, register, operat
         <button type="button" className="icon-button" disabled={date >= lastDate} aria-label="Next day"
           onClick={() => router.push(`/admin?date=${addDays(date, 1)}`, { scroll: false })}><ChevronRight size={18} aria-hidden="true" /></button>
       </div>
-      {register && <RegisterControl compact data={register} shift={register.active?.own_shift ?? undefined} operator={operator} ready />}
     </div>
     {resortReserved && <p className="notice">Private resort reserved. Public court play is closed; guest court reservations can be managed from the resort booking.</p>}
     {schedule.override && <p className={styles.override}>

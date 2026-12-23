@@ -342,12 +342,6 @@
   margin: 13px 0 0;
   line-height: 1.6;
 }
-.overview-grid {
-  display: grid;
-  grid-template-columns: 1.45fr 1fr;
-  gap: 22px;
-  margin-bottom: 24px;
-}
 .console-panel {
   border: 1px solid #e2e7dc;
   border-radius: 8px;
@@ -1080,15 +1074,6 @@
   padding: 14px 16px;
   font-size: 14px !important;
 }
-.cart-secure {
-  font-size: 12px;
-  color: #596951;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 5px;
-  margin-top: 13px;
-}
 .open-shift-link {
   font-size: 12px !important;
   text-align: center;
@@ -1228,39 +1213,6 @@
   padding: 0 24px 20px;
   color: #596951;
   margin: 0;
-}
-.shift-report {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 20px 22px;
-  border-bottom: 1px solid #edf1e5;
-}
-.shift-report strong {
-  font-size: 14px;
-  display: block;
-  font-weight: 500;
-}
-.shift-report small {
-  font-size: 12px;
-  display: block;
-  margin-top: 6px;
-  color: #596951;
-}
-.shift-report > div:not(:first-child) {
-  text-align: right;
-}
-.shift-report span {
-  font-size: 12px;
-  color: #596951;
-  display: block;
-}
-.shift-report b {
-  font-size: 14px;
-  font-weight: 500;
-  display: block;
-  margin-top: 5px;
 }
 .console-empty {
   text-align: center;
@@ -1635,9 +1587,6 @@
   .console-page-heading h1 {
     font-size: 32px;
   }
-  .overview-grid {
-    grid-template-columns: 1.5fr 1fr;
-  }
   .console-table td {
     padding-top: 20px;
     padding-bottom: 20px;
@@ -1670,9 +1619,6 @@
   }
   .heading-actions {
     justify-content: flex-end;
-  }
-  .overview-grid {
-    grid-template-columns: 1fr;
   }
   .metrics-grid {
     gap: 10px;
@@ -1905,10 +1851,6 @@
     margin-top: 10px;
     min-height: 20px;
   }
-  .overview-grid {
-    gap: 18px;
-    margin-bottom: 18px;
-  }
   .panel-heading {
     padding: 17px;
     min-height: 57px;
@@ -2023,9 +1965,6 @@
   .checkout-button {
     font-size: 14px !important;
   }
-  .cart-secure {
-    font-size: 12px;
-  }
   .console-panel {
     border-radius: 7px;
   }
@@ -2092,13 +2031,6 @@
   .console-footnote {
     font-size: 12px;
     line-height: 1.7;
-  }
-  .shift-report {
-    gap: 10px;
-    padding: 17px;
-  }
-  .shift-report strong {
-    font-size: 14px;
   }
   .movement-row {
     padding: 15px 17px;

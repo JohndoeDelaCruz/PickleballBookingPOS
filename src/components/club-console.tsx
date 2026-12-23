@@ -719,10 +719,6 @@ export function ClubConsole({
                   <ShoppingBasket size={18} aria-hidden="true" /> New sale
                 </button>
               </div>
-              {!demo && <div className="console-panel overview-register">
-                <RegisterControl data={register} shift={shift} operator={operator} ready={data.ready} />
-                <OnDutyControl key={initialDate} data={register} date={initialDate} manager={canAssign} followToday={followToday} />
-              </div>}
               <div className="overview-operations">
                 <section className="console-panel overview-attention">
                   <div className="panel-heading">
@@ -878,7 +874,23 @@ export function ClubConsole({
               </section>
             </div>
           )}
-          {tab === "pos" && (
+          {tab === "pos" && <>
+            <details className="workspace-disclosure pos-register">
+              <summary>Cash register</summary>
+              <div className="console-panel">
+                {demo ? (
+                  <div className="panel-heading">
+                    <span>{shift ? "Register open" : "Register closed"}</span>
+                    <button type="button" onClick={() => open(shift ? "close" : "open")}>{shift ? "Close register" : "Open register"}</button>
+                  </div>
+                ) : (
+                  <RegisterControl data={register} shift={shift} operator={operator} ready={data.ready} />
+                )}
+                {!demo && canAssign && (
+                  <OnDutyControl key={initialDate} data={register} date={initialDate} manager={canAssign} followToday={followToday} />
+                )}
+              </div>
+            </details>
             <div className="pos-layout">
               <section className="pos-catalog">
                 <div className="catalog-search">
@@ -1043,17 +1055,15 @@ export function ClubConsole({
                   >
                     Charge {peso(total)} <ArrowUpRight size={19} />
                   </button>
-                  {!shift ? (
+                  {!shift && (
                     <button
+                      type="button"
                       className="open-shift-link"
+                      disabled={!data.ready || Boolean(register?.active)}
                       onClick={() => open("open")}
                     >
-                      Open a register shift to accept payments
+                      {register?.active ? "Register in use" : "Open register to accept payments"}
                     </button>
-                  ) : (
-                    <span className="cart-secure">
-                      <CheckCircle2 size={13} /> Your register shift is active
-                    </span>
                   )}
                 </div>
               </aside>
@@ -1064,7 +1074,7 @@ export function ClubConsole({
                 <ArrowUpRight size={18} aria-hidden="true" />
               </a>}
             </div>
-          )}
+          </>}
           {tab === "bookings" && (
             <section className="console-panel">
               <div className="panel-heading">
@@ -1399,87 +1409,42 @@ export function ClubConsole({
                   tone="peach"
                 />
               </div>
-              <div className="overview-grid">
-                <section className="console-panel">
-                  <div className="panel-heading">
-                    <h2>Payment methods</h2>
-                    <span className="subtle-pill">Net of refunds</span>
-                  </div>
-                  <div className="payment-breakdown">
-                    {[
-                      ["Cash", metrics.cash, "lime"],
-                      ["GCash", metrics.gcash, "lavender"],
-                      ["Other methods", metrics.other, "lime"],
-                    ].filter(([label, value]) => label !== "Other methods" || value !== 0).map(([label, n, tone]) => (
-                      <div key={String(label)}>
-                        <div>
-                          <strong>{String(label)}</strong>
-                          <b>{peso(Number(n))}</b>
-                        </div>
-                        <div className="report-bar">
-                          <i
-                            className={String(tone)}
-                            style={{
-                              width: `${Math.max(0, Math.min(100, (Number(n) / Math.max(metrics.collected, 1)) * 100))}%`,
-                            }}
-                          />
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                  <details className="workspace-disclosure report-note">
-                    <summary>How collections are counted</summary>
-                    <p>
-                    Collections follow the payment date. A reservation fee and
-                    its later balance are separate receipts of money. Collections
-                    before the POS launch are available in Booking finance.
-                    </p>
-                  </details>
-                </section>
-                <section className="console-panel">
-                  <div className="panel-heading">
-                    <h2>Register shifts</h2>
-                    <button
-                      disabled={!data.ready || Boolean(register?.active && !shift)}
-                      onClick={() => open(shift ? "close" : "open")}
-                    >
-                      {shift ? "Close shift" : "Open shift"}
-                      <ArrowUpRight size={15} />
-                    </button>
-                  </div>
-                  {data.shifts.slice(0, 5).map((s) => (
-                    <div className="shift-report" key={s.id}>
+              <section className="console-panel collection-methods">
+                <div className="panel-heading">
+                  <h2>Payment methods</h2>
+                  <span className="subtle-pill">Net of refunds</span>
+                </div>
+                <div className="payment-breakdown">
+                  {[
+                    ["Cash", metrics.cash, "lime"],
+                    ["GCash", metrics.gcash, "lavender"],
+                    ["Other methods", metrics.other, "lime"],
+                  ].filter(([label, value]) => label !== "Other methods" || value !== 0).map(([label, n, tone]) => (
+                    <div key={String(label)}>
                       <div>
-                        <strong>
-                          {s.closed_at ? "Closed shift" : "Active shift"}
-                        </strong>
-                        <small>{dateLabel(s.opened_at)}</small>
+                        <strong>{String(label)}</strong>
+                        <b>{peso(Number(n))}</b>
                       </div>
-                      <div>
-                        <span>Expected cash</span>
-                        <b>{peso(s.expected_cents)}</b>
-                      </div>
-                      <div>
-                        <span>
-                          {s.closed_at ? "Cash variance" : "Opening float"}
-                        </span>
-                        <b>
-                          {peso(
-                            s.closed_at
-                              ? (s.counted_cents ?? 0) - s.expected_cents
-                              : s.opening_cents,
-                          )}
-                        </b>
+                      <div className="report-bar">
+                        <i
+                          className={String(tone)}
+                          style={{
+                            width: `${Math.max(0, Math.min(100, (Number(n) / Math.max(metrics.collected, 1)) * 100))}%`,
+                          }}
+                        />
                       </div>
                     </div>
                   ))}
-                  {!data.shifts.length && (
-                    <p className="panel-empty-note">
-                      Open a shift to start cash reconciliation.
-                    </p>
-                  )}
-                </section>
-              </div>
+                </div>
+                <details className="workspace-disclosure report-note">
+                  <summary>How collections are counted</summary>
+                  <p>
+                  Collections follow the payment date. A reservation fee and
+                  its later balance are separate receipts of money. Collections
+                  before the POS launch are available in Booking finance.
+                  </p>
+                </details>
+              </section>
               <section className="console-panel">
                 <div className="panel-heading">
                   <h2>Sales on {formatDate(date)}</h2>

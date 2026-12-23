@@ -110,23 +110,22 @@ function AssignmentDialog({ data, date, closing, onClose, onSaved }: {
   </Modal>;
 }
 
-export function RegisterControl({ data, shift, operator, ready, compact = false }: {
-  data: RegisterData | null; shift?: Shift; operator: string; ready: boolean; compact?: boolean;
+export function RegisterControl({ data, shift, operator, ready }: {
+  data: RegisterData | null; shift?: Shift; operator: string; ready: boolean;
 }) {
   const [dialog, setDialog, closing] = useAnimatedModal<true>();
   const showToast = useToast();
   const someoneElse = shift ? null : data?.active;
-  return <div className={compact ? styles.compact : styles.row} role="group" aria-label="Front desk register">
-    {!compact && <span className={styles.rowIcon}><Banknote size={16} aria-hidden="true" /></span>}
+  return <div className={styles.row} role="group" aria-label="Front desk register">
+    <span className={styles.rowIcon}><Banknote size={16} aria-hidden="true" /></span>
     <div className={styles.identity}>
-      {!compact && <h2>Front desk register</h2>}
+      <h2>Front desk register</h2>
       <p><span className={`${styles.dot} ${shift || someoneElse ? styles.active : ""}`} />
-        {shift ? (compact ? "Register open" : "Shift open")
-          : someoneElse ? `Open · ${someoneElse.label}` : compact ? "Register closed" : "Shift closed"}</p>
+        {shift ? "Register open" : someoneElse ? `Open · ${someoneElse.label}` : "Register closed"}</p>
     </div>
     {!someoneElse && <button type="button" className="console-button small" disabled={!ready} aria-haspopup="dialog"
       onClick={() => setDialog(true)}>
-      {shift ? "Close shift" : "Open shift"}
+      {shift ? "Close register" : "Open register"}
     </button>}
     {dialog && <RegisterShiftDialog shift={shift} operator={operator} closing={closing} onClose={() => setDialog(null)}
       onSaved={(message) => { showToast(message); setDialog(null); }} />}

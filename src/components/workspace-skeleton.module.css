@@ -17,10 +17,7 @@
 .overview .metric { min-height: 90px; }
 .overview .value { height: 23px; margin-block: 6px; }
 .overview .panelBody { padding: 12px 14px; gap: 12px; }
-.registerRow { display: flex; align-items: center; gap: 10px; padding: 10px 14px; }
-.registerAction { width: 76px; height: 32px; flex: none; margin-inline-start: auto; }
 .timeline { display: flex; align-items: center; gap: 10px; }
-.square { width: 32px; height: 32px; flex: none; }
 .session { flex: 2 0 30%; height: 36px; }
 .tableScroll { overflow-x: auto; margin-bottom: 24px; }
 .tableRow { display: grid; grid-template-columns: repeat(var(--skeleton-columns), minmax(90px, 1fr)); gap: 24px; min-width: calc(var(--skeleton-columns) * 114px + 44px); padding: 22px; border-bottom: 1px solid #eaeaee; }
@@ -48,12 +45,7 @@
 .courtAdd > .courtButton { flex: none; }
 .checklist { display: flex; align-items: center; gap: 12px; }
 .dot { width: 22px; height: 22px; border-radius: 50%; flex: none; }
-.notice { min-height: 90px; }
 .summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; padding: 22px; background: #f3f3f6; border-radius: 7px; margin-bottom: 24px; }
-.chart { display: flex; align-items: end; gap: 16px; height: 210px; padding-top: 20px; }
-.bar { height: 60%; border-radius: 5px 5px 0 0; }
-.bar:nth-child(2n) { height: 80%; }
-.bar:nth-child(3n) { height: 45%; }
 @keyframes breathe { 50% { opacity: .45; } }
 @media (max-width: 650px) {
   .action { width: 120px; }
@@ -66,6 +58,5 @@
   .courtAdd { flex-wrap: wrap; }
   .courtAdd > .input { min-width: 100%; }
   .metric { min-height: 125px; }
-  .chart { gap: 10px; height: 160px; }
 }
 @media (prefers-reduced-motion: reduce) { .block { animation: none; } }

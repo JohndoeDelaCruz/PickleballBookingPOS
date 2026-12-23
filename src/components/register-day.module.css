@@ -2,9 +2,6 @@
 .row { min-width: 0; flex-wrap: wrap; padding: 10px 14px; }
 .row > button { flex: none; }
 .rowIcon { display: grid; place-items: center; width: 32px; height: 32px; flex: none; color: var(--green); background: #edf3e8; border-radius: 6px; }
-.compact { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
-.compact .identity { flex: 0 1 auto; }
-.compact .identity p { color: var(--console-muted); font-size: 13px; }
 .icon { display: grid; place-items: center; width: 42px; height: 42px; flex: none; color: var(--green); background: #e9f0df; border: 1px solid #dce6d4; border-radius: 10px; }
 .identity { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .identity h2 { font: 600 15px/1.35 var(--font-body), sans-serif; margin: 0 0 3px; }

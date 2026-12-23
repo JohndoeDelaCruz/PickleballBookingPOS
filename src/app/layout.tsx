@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import type { Metadata, Viewport } from "next";
-import { Archivo_Black, Manrope, DM_Serif_Display } from "next/font/google";
+import { Archivo_Black, DM_Sans, DM_Serif_Display, Manrope } from "next/font/google";
 import { Header } from "@/components/header";
 import { Footer } from "@/components/footer";
 import { PlayerNavigation } from "@/components/player-navigation";
@@ -33,6 +33,12 @@ const serif = DM_Serif_Display({
   variable: "--font-serif",
   display: "swap",
 });
+const admin = DM_Sans({
+  subsets: ["latin"],
+  variable: "--font-admin",
+  display: "swap",
+  preload: false,
+});
 export async function generateMetadata(): Promise<Metadata> {
   const venueName = await getVenueName();
   return {
@@ -52,7 +58,7 @@ export default async function RootLayout({
   return (
     <html lang="en" data-scroll-behavior="smooth">
       <body
-        className={`${body.variable} ${display.variable} ${serif.variable}`}
+        className={`${body.variable} ${display.variable} ${serif.variable} ${admin.variable}`}
       >
         <a href="#main" className="skip-link">
           Skip to content

@@ -1,5 +1,10 @@
-body:has(.club-app, .player-dashboard, .player-dashboard-header, .player-dashboard-footer, [data-player-nav]) {
+body:has(.player-dashboard, .player-dashboard-header, .player-dashboard-footer, [data-player-nav]) {
   --font-body: system-ui, sans-serif;
+  --font-display: var(--font-body);
+}
+
+body:has(.club-app) {
+  --font-body: var(--font-admin, system-ui);
   --font-display: var(--font-body);
 }
 
