@@ -31,6 +31,7 @@ export function OpenPlayBooking({
   venue,
   date,
   ready,
+  resortReserved,
   signedIn,
   userName,
   selectedStart,
@@ -43,6 +44,7 @@ export function OpenPlayBooking({
   venue: VenueSettings;
   date: string;
   ready: boolean;
+  resortReserved: boolean;
   signedIn: boolean;
   userName: string;
   selectedStart: number | null;
@@ -91,8 +93,8 @@ export function OpenPlayBooking({
       remaining: b.capacity,
       conflict: false,
     }));
-  const sessions =
-    loadedDate === date && availability ? availability : previewSessions;
+  const sessions = resortReserved ? []
+    : loadedDate === date && availability ? availability : previewSessions;
   const chosen = sessions.find((session) => session.start_hour === selectedStart) ??
     (reviewing ? undefined : (sessions.find((session) => !isPastSlot(date, session.end_hour, now)) ?? sessions[0]));
   const activeSession = chosen ?? {
@@ -164,6 +166,7 @@ export function OpenPlayBooking({
   const ended = isPastSlot(date, activeSession.end_hour, now);
   const canReserve =
     ready &&
+    !resortReserved &&
     scheduled &&
     canBook(venue) &&
     activeSession.enabled &&
@@ -192,9 +195,16 @@ export function OpenPlayBooking({
 
   useLayoutEffect(() => {
     onBookingBarChange(sessionSelected
-      ? { total: displayedTotal, selection: selectionText, disabled: continueDisabled }
+      ? {
+        total: displayedTotal, selection: selectionText, disabled: continueDisabled,
+        rows: [
+          { label: "Date", value: formatDate(date, { month: "short", day: "numeric", year: "numeric" }) },
+          { label: "Time", value: time },
+          { label: "Players", value: String(people) },
+        ],
+      }
       : null);
-  }, [onBookingBarChange, sessionSelected, displayedTotal, selectionText, continueDisabled]);
+  }, [onBookingBarChange, sessionSelected, displayedTotal, selectionText, continueDisabled, date, time, people]);
 
   useEffect(() => {
     if (!quoteKey) return;
@@ -284,7 +294,7 @@ export function OpenPlayBooking({
               </div>
             ))}
           </div>
-        ) : !loadError && (
+        ) : !loadError && !resortReserved && (
           <div className={styles.sessionCard}>
             <p>{loading ? "Checking sessions…" : "No open-play sessions are scheduled for this date. Choose another date or book a private court."}</p>
           </div>
@@ -317,7 +327,9 @@ export function OpenPlayBooking({
       <div className={`panel ${styles.reviewPanel}`}>
         {availabilityError}
         {priceError}
-        {!scheduled ? (
+        {resortReserved ? (
+          <p className="notice" role="status">Public court bookings are closed for a private resort reservation on this date.</p>
+        ) : !scheduled ? (
           !loadError && <p role="status">{loading ? "Checking sessions…" : "This session is no longer available. Go back to choose another session."}</p>
         ) : (
           <>

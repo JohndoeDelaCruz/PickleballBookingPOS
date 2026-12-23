@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { getSession, getVenue } from "@/lib/data";
 import { BookingCalendar } from "@/components/booking-calendar";
+import styles from "@/components/booking-calendar.module.css";
 
 export const metadata: Metadata = { title: "Reserve a court" };
 
@@ -20,6 +21,8 @@ export default async function BookPage({
     start?: string;
     duration?: string;
     players?: string;
+    equipment?: string;
+    payment?: string;
     review?: string;
   }>;
 }) {
@@ -27,7 +30,7 @@ export default async function BookPage({
     [getVenue(), getSession(), searchParams],
   );
   return (
-    <main id="main" className="reservation-page">
+    <main id="main" className={`reservation-page ${styles.page}`} data-court-booking>
       {!ready && (
         <div className="reservation-preview-note">
           <span>
@@ -52,6 +55,8 @@ export default async function BookPage({
           initialHour={readInteger(params.start)}
           initialDuration={readInteger(params.duration)}
           initialPlayers={readInteger(params.players)}
+          initialEquipment={readInteger(params.equipment)}
+          initialPayment={params.payment === "reservation_fee" ? "reservation_fee" : "full"}
           initialReview={Boolean(user) && params.review === "1"}
         />
       </div>

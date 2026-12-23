@@ -145,8 +145,8 @@ export function Header({
             <LogOut size={16} />
           </button>
         )}
-        <Link className="club-reserve-link club-reserve-desktop" href="/book">
-          Reserve a court <ArrowUpRight size={16} />
+        <Link className="club-reserve-link club-reserve-desktop" href={pathname === "/book" ? "/resort" : "/book"}>
+          {pathname === "/book" ? "Book the resort" : "Reserve a court"} <ArrowUpRight size={16} />
         </Link>
         <Link className="club-reserve-link club-mobile-account-link" href={account}>
           {staff ? "Workspace" : signedIn ? "My bookings" : "Login"}

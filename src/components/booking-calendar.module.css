@@ -1,32 +1,174 @@
-.layout {
-  padding-block: clamp(18px, 3vw, 40px) 16px;
+:global(.reservation-page).page {
+  --ink: var(--casa-ink);
+  --muted: #655e50;
+  --line: #ded8ca;
+  --booking-paper: #fffefa;
+  --booking-tint: #f8f2e3;
+  --booking-selected: #fdf4de;
+  --booking-border: #ab791c;
+  container: court-booking / inline-size;
+  max-width: 1256px;
+  padding-inline: clamp(14px, 3.1vw, 28px);
+  color: var(--ink);
 }
 
-.pageTitle,
-.reviewTitle {
-  font-size: clamp(39px, 7vw, 60px);
-  line-height: 1;
-  margin: 0 0 14px;
-  text-transform: uppercase;
-}
+.page :focus-visible { outline-color: var(--casa-gold-ink); }
 
-.pageTitle {
+.layout { padding-block: 18px 16px; }
+
+.hero {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  align-items: end;
+  min-height: clamp(168px, 20vw, 250px);
+  overflow: hidden;
+  margin-bottom: 16px;
+  border-radius: 18px;
+  background: #16271f;
+  color: #fffefa;
+}
+.hero > img { object-fit: cover; object-position: center 64%; z-index: -2; }
+.hero::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(90deg, #101a14db, #101a1433 75%),
+    linear-gradient(0deg, #101a1477, transparent 62%);
+}
+.heroContent {
   display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 10px 16px;
+  padding: clamp(16px, 3vw, 32px);
+}
+.heroContent h1 {
+  margin: 0 0 6px;
+  font: 800 clamp(28px, 4.2vw, 53px)/1.08 var(--font-body), sans-serif;
+  letter-spacing: -.045em;
+}
+.heroContent p { margin: 0; color: #fffdf3; font-size: clamp(14px, 1.55vw, 18px); line-height: 1.4; }
+.resortLink {
+  display: inline-flex;
   align-items: center;
-  min-height: clamp(104px, 13vw, 154px);
-  padding: clamp(16px, 2.8vw, 32px);
-  border-radius: 12px;
-  color: #fffdf5;
-  background: linear-gradient(90deg, #10241c 10%, #10241cdd 55%, #10241c33 100%),
-    #10241c url("/images/casa-court-overhead.webp") right 46% / min(66%, 600px) auto no-repeat;
+  gap: 7px;
+  min-height: 44px;
+  padding: 6px 12px;
+  border: 1px solid #ffffff80;
+  border-radius: 9px;
+  background: #111b1699;
+  color: #fffefa;
+  font-size: 14px;
+  font-weight: 700;
+}
+.resortLink:hover { background: #101a14; }
+.hero .resortLink:focus-visible { outline-color: var(--casa-gold); }
+@media (min-width: 721px) {
+  .resortLink:not([data-player]) { display: none; }
 }
 
-.picker :global(.booking-mode-switch) {
+.bookingLayout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+.calendarPanel { min-width: 0; }
+.bookingLayout:not([data-review]) .calendarPanel,
+.bookingSummary {
+  padding: clamp(15px, 2vw, 24px);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--booking-paper);
+}
+
+.bookingSummary { display: none; }
+.bookingSummary h2 {
+  margin: 0;
+  font: 800 clamp(20px, 2vw, 25px)/1.16 var(--font-body), sans-serif;
+  letter-spacing: -.025em;
+}
+.emptySummary { margin: 0; color: var(--muted); font-size: 14px; line-height: 1.5; }
+.summaryRows { margin: 0; border-block: 1px solid var(--line); }
+.summaryRows > div, .summaryTotal {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+.summaryRows > div { padding-block: 12px; font-size: 14px; }
+.summaryRows > div + div { border-top: 1px solid var(--line); }
+.summaryRows dt { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); }
+.summaryRows dt svg { flex: none; }
+.summaryRows dd { margin: 0; text-align: end; font-weight: 750; overflow-wrap: anywhere; }
+.summaryTotal { margin: 0; align-items: baseline; font-size: 18px; font-weight: 750; }
+.summaryTotal strong { font-size: clamp(20px, 2.6vw, 31px); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.page .layout .reviewAction, .page .layout .reviewPanel :global(.button-dark) {
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: var(--casa-gold);
+  color: var(--casa-ink);
+  gap: 8px;
+}
+.page .layout .reviewAction:enabled:hover,
+.page .layout .reviewPanel :global(.button-dark:enabled:hover),
+.page .layout .reviewPanel :global(a.button-dark:hover) { background: var(--casa-gold-hover); transform: none; }
+
+@container court-booking (min-width: 820px) {
+  .bookingLayout:not([data-review]) { grid-template-columns: minmax(0, 1.52fr) minmax(0, 1fr); }
+  .bookingSummary {
+    position: sticky;
+    top: calc(var(--header-height) + 12px);
+    display: grid;
+    gap: 14px;
+  }
+  :global(body:has([data-player-nav])) .bookingSummary { top: 16px; }
+  .layout .bookingBarDock { display: none; }
+}
+
+.reviewTitle {
+  font: 800 clamp(28px, 4vw, 42px)/1.12 var(--font-body), sans-serif;
+  letter-spacing: -.04em;
+  margin: 0 0 14px;
+}
+
+.page .picker :global(.booking-mode-switch) {
   width: min(100%, 400px);
   margin-top: 0;
+  background: var(--booking-tint);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+}
+.page .picker :global(.booking-mode-switch button) {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 7px;
+  min-height: 42px;
+  border-radius: 999px;
+}
+.page .picker :global(.booking-mode-switch button.active) {
+  background: var(--casa-ink);
+  color: #fffdf3;
+}
+.page .picker :global(.date-button.active) {
+  background: var(--casa-gold);
+  color: var(--casa-ink);
+  border-color: var(--booking-border);
+}
+.page .picker :global(.date-button.active > span) { color: var(--casa-ink); }
+.page .picker :global(.date-slider-arrow) {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
 }
 
-.picker :global(.date-slider) {
+.page .picker :global(.date-slider) {
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
+  gap: 6px;
   margin: 8px 0;
 }
 
@@ -38,6 +180,12 @@
 
 .picker :global(.date-button > span) {
   font-size: 12px;
+}
+.page .layout :global(.notice) {
+  border-color: var(--line);
+  border-radius: 9px;
+  background: var(--booking-tint);
+  color: var(--ink);
 }
 
 .dateToolbar,
@@ -124,7 +272,9 @@
 .availability {
   display: grid;
   gap: 10px;
-  margin-top: 20px;
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
 }
 
 .durationToolbar > :global(.field),
@@ -139,6 +289,7 @@
   min-height: 44px;
   padding: 5px 9px;
   font-size: 16px;
+  border-radius: 8px;
 }
 
 .durationToolbar button {
@@ -146,7 +297,8 @@
   height: 44px;
 }
 
-.courtCards,
+.courtCards { display: grid; gap: 12px; }
+
 .openSessions {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
@@ -176,6 +328,7 @@
 .sessionCard h3 {
   margin: 0 0 9px;
   font-size: 16px;
+  font-weight: 750;
 }
 
 .sessionCard p {
@@ -186,26 +339,37 @@
 
 .timeChoices {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 72px), 1fr));
-  gap: 6px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 116px), 1fr));
+  gap: 7px;
 }
 
-.timeChoices button {
-  display: grid;
-  align-content: center;
-  gap: 2px;
-  min-height: 44px;
-  padding: 5px 2px;
+.page .layout .timeChoices :global(.slot-button) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 7px;
+  min-height: 48px;
+  padding: 7px 8px;
+  border-radius: 8px;
+  border-color: var(--line);
+  background: var(--booking-paper);
+  color: var(--ink);
   font-size: 13px;
   line-height: 1.2;
-  text-align: center;
+  text-align: start;
 }
 
-.timeChoices button[aria-pressed="true"]:enabled {
-  background: var(--ink);
-  color: var(--cream);
-  border-color: var(--ink);
+.page .layout .timeChoices :global(.slot-button:hover:enabled:not([aria-pressed="true"])) {
+  background: var(--booking-tint);
 }
+.page .layout .timeChoices :global(.slot-button[aria-pressed="true"]) {
+  background: var(--booking-selected);
+  border-color: var(--booking-border);
+  box-shadow: inset 0 0 0 1px var(--booking-border);
+}
+.slotPrice { display: inline-flex; align-items: center; gap: 4px; font-weight: 750; }
+.slotPrice svg { flex: none; color: var(--casa-gold-ink); }
 
 .timeChoices small,
 .openSessions small {
@@ -213,8 +377,17 @@
 }
 
 .openAlternative {
-  background: #f8ede5;
+  display: grid;
+  grid-template-columns: minmax(72px, 23%) minmax(0, 1fr);
+  align-items: stretch;
+  gap: 10px;
+  padding: 10px;
+  background: var(--booking-tint);
 }
+.alternativePhoto { position: relative; min-height: 90px; border-radius: 7px; overflow: hidden; background: #16271f; }
+.alternativePhoto img { object-fit: cover; object-position: center 63%; }
+.alternativeContent { min-width: 0; }
+.alternativeContent h3 { margin-bottom: 4px; }
 
 .sessionAlternativeRow {
   display: flex;
@@ -222,13 +395,14 @@
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 6px 10px;
-  padding-top: 9px;
-  border-top: 1px solid var(--line);
+  padding-top: 5px;
   font-size: 14px;
 }
 
 .sessionAlternativeRow + .sessionAlternativeRow {
   margin-top: 9px;
+  padding-top: 9px;
+  border-top: 1px solid var(--line);
 }
 
 .sessionAlternativeRow button,
@@ -244,8 +418,8 @@
 }
 
 .sessionControls button[aria-pressed="true"] {
-  border-color: var(--green);
-  background: #f8ede5;
+  border-color: var(--booking-border);
+  background: var(--booking-selected);
 }
 
 .openSessions button {
@@ -258,8 +432,8 @@
 }
 
 .openSessions button[aria-pressed="true"] {
-  border-color: var(--green);
-  background: #f8ede5;
+  border-color: var(--booking-border);
+  background: var(--booking-selected);
 }
 
 .openSessions small {
@@ -291,7 +465,7 @@
   padding: 9px 12px;
   border: 1px solid var(--line);
   border-radius: 10px;
-  background: #fffefa;
+  background: var(--booking-paper);
   box-shadow: 0 -5px 24px #2525201f;
   opacity: 0;
   visibility: hidden;
@@ -339,6 +513,15 @@
 .reviewPanel > :global(.button) {
   width: 100%;
 }
+.page .layout .reviewPanel {
+  border-radius: 16px;
+  background: var(--booking-paper);
+}
+.page .layout .reviewPanel :global(.payment-option.is-selected) {
+  border-color: var(--booking-border);
+  color: var(--ink);
+  background: var(--booking-selected);
+}
 
 .back {
   display: inline-flex;
@@ -375,20 +558,6 @@
 }
 
 @media (max-width: 650px) {
-  .pageTitle,
-  .reviewTitle {
-    font-size: clamp(38px, 10vw, 52px);
-  }
-
-  .pageTitle {
-    font-size: clamp(26px, 6vw, 38px);
-    line-height: 1.1;
-  }
-
-  .availability {
-    margin-top: 14px;
-  }
-
   .availabilityToolbar .sectionHeading {
     width: 100%;
   }
@@ -397,14 +566,8 @@
     width: 100%;
   }
 
-  .picker :global(.date-slider) {
-    gap: 6px;
-  }
-
-  .review .reviewPanel {
-    padding: 0;
-    border: 0;
-    background: transparent;
+  .page .layout .reviewPanel {
+    padding: 14px;
   }
 
   .reviewPanel :global(.field input) {

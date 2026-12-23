@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, ArrowRight } from "lucide-react";
+import { ArrowLeft, ArrowRight, CalendarDays, CircleDot, Clock3, Timer, Users } from "lucide-react";
 import type { VenueSettings } from "@/lib/types";
 import styles from "./booking-calendar.module.css";
 
@@ -10,7 +10,46 @@ export type BookingBarDetails = {
   total: string;
   selection: string;
   disabled: boolean;
+  rows: { label: keyof typeof summaryIcons; value: string }[];
 };
+
+const summaryIcons = {
+  Court: CircleDot,
+  Date: CalendarDays,
+  Time: Clock3,
+  Duration: Timer,
+  Players: Users,
+};
+
+export function BookingSummary({ details, openPlay, onContinue }: {
+  details: BookingBarDetails | null;
+  openPlay: boolean;
+  onContinue: () => void;
+}) {
+  return (
+    <aside className={styles.bookingSummary} aria-label="Booking summary">
+      <h2>Booking summary</h2>
+      {details ? (
+        <>
+          <dl className={styles.summaryRows}>
+            {details.rows.map(({ label, value }) => {
+              const Icon = summaryIcons[label];
+              return <div key={label}><dt><Icon size={18} aria-hidden="true" /> {label}</dt><dd>{value}</dd></div>;
+            })}
+          </dl>
+          <p className={styles.summaryTotal} aria-live="polite"><span>Total</span><strong>{details.total}</strong></p>
+          <button type="button" className={`button button-lime ${styles.reviewAction}`} disabled={details.disabled} onClick={onContinue}>
+            Review booking <ArrowRight size={17} aria-hidden="true" />
+          </button>
+        </>
+      ) : (
+        <p className={styles.emptySummary}>{openPlay
+          ? "Select a session and enter the number of players to see your total."
+          : "Choose a date and court time to see your total."}</p>
+      )}
+    </aside>
+  );
+}
 
 export function BookingBar({ details, onContinue }: {
   details: BookingBarDetails | null;
@@ -27,8 +66,8 @@ export function BookingBar({ details, onContinue }: {
         <strong>{display?.total}</strong>
         <small>{display?.selection}</small>
       </div>
-      <button type="button" className="button button-lime" disabled={!details || details.disabled} onClick={onContinue}>
-        Continue <ArrowRight size={16} aria-hidden="true" />
+      <button type="button" className={`button button-lime ${styles.reviewAction}`} disabled={!details || details.disabled} onClick={onContinue}>
+        Review booking <ArrowRight size={16} aria-hidden="true" />
       </button>
     </div>
   </div>;
@@ -39,7 +78,7 @@ export function BookingReviewHeading({ onBack, disabled }: { onBack: () => void;
     <button type="button" className={styles.back} onClick={onBack} disabled={disabled}>
       <ArrowLeft size={16} aria-hidden="true" /> Back to availability
     </button>
-    <h1 className={styles.reviewTitle} data-booking-review-heading tabIndex={-1}>Review booking.</h1>
+    <h1 className={styles.reviewTitle} data-booking-review-heading tabIndex={-1}>Review booking</h1>
   </div>;
 }
 

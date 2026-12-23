@@ -14,7 +14,7 @@
   --casa-ivory: #f8f4ea;
 }
 
-body:has(.club-editorial, [data-resort-booking]) {
+body:has(.club-editorial, [data-resort-booking], [data-court-booking]) {
   --accent: var(--casa-gold);
   --accent-hover: var(--casa-gold-hover);
 }
