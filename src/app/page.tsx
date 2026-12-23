@@ -56,9 +56,9 @@ export default async function Home() {
             <div className="hero-deck">
               <div className="hero-actions">
                 <Link href="/resort" className="hero-reserve-link">
-                  Book the resort <ArrowUpRight size={20} />
+                  Book the resort
                 </Link>
-                <a href="#reserve" className="hero-explore-link">
+                <a href="https://casa-anastacia.vercel.app/book" className="hero-explore-link">
                   Reserve a court <ArrowDown size={18} />
                 </a>
               </div>
