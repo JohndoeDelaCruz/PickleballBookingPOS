@@ -7,18 +7,25 @@
   --line: #d8d6ce;
   --accent: #ff693d;
   --header-height: 88px;
+  --casa-gold: #e9b62a;
+  --casa-gold-hover: #f3ca62;
+  --casa-gold-ink: #73501a;
+  --casa-ink: #281f14;
+  --casa-ivory: #f8f4ea;
+}
+
+body:has(.club-editorial, [data-resort-booking]) {
+  --accent: var(--casa-gold);
+  --accent-hover: var(--casa-gold-hover);
 }
 
 body:has(.club-editorial) {
-  --cream: #f8f4ea;
-  --ink: #281f14;
+  --cream: var(--casa-ivory);
+  --ink: var(--casa-ink);
   --green: var(--ink);
   --muted: #625848;
   --line: #ded4bf;
-  --accent: #e9b62a;
-  --accent-hover: #f3ca62;
   --lime: var(--accent);
-  --casa-gold-ink: #73501a;
   --casa-gold-soft: #efdbab;
   --casa-panel: #f2ead9;
   --casa-footer: #201a12;

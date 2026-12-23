@@ -1,17 +1,41 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import Link from "next/link";
+import { ArrowUpRight, CalendarDays, Users } from "lucide-react";
 import { getResortPackages, getResortSettings } from "@/lib/resort-data";
 import { getSession, getVenueName } from "@/lib/data";
-import { ResortReservation } from "@/components/resort-reservation";
-import styles from "@/components/resort.module.css";
+import { ResortReservation, type ResortBookingSelection } from "@/components/resort-reservation";
+import { ResortPhotos } from "@/components/resort-photos";
+import styles from "@/components/resort-booking.module.css";
 
 export const metadata: Metadata = { title: "Reserve the resort" };
 
-export default async function ResortPage({ searchParams }: { searchParams: Promise<{ package?: string; date?: string; guests?: string; hours?: string; gas?: string }> }) {
-  const [packages, settings, { user }, name, initial] = await Promise.all([getResortPackages(), getResortSettings(), getSession(), getVenueName(), searchParams]);
-  return <main id="main" className={styles.page}>
-    <header className={styles.heading}><h1>Reserve the resort</h1><p>Day tours and overnight stays at {name}. Choose the package, date and guest count for your private getaway.</p></header>
-    <div className={styles.actions} style={{ marginBottom: 18 }}><Link href="/book" className="button button-outline">Book pickleball</Link>{user && <Link href="/resort/reservations" className="button button-outline">My resort reservations</Link>}</div>
-    {packages === null || settings === null ? <div className={styles.card}>Resort reservations are being prepared. Please check again soon.</div> : <ResortReservation packages={packages} enabled={settings.booking_enabled} signedIn={Boolean(user)} userName={user?.user_metadata?.full_name ?? ""} initial={initial} />}
-  </main>;
+export default async function ResortPage({ searchParams }: { searchParams: Promise<ResortBookingSelection> }) {
+  const [packages, settings, { user }, name, initial] = await Promise.all([
+    getResortPackages(), getResortSettings(), getSession(), getVenueName(), searchParams,
+  ]);
+  const capacity = Math.max(0, ...(packages ?? []).map((item) => item.max_guests));
+
+  return (
+    <main id="main" className={styles.page} data-resort-booking>
+      <nav className={styles.pageActions} data-guest={!user || undefined} aria-label="Resort booking links">
+        <Link href="/book">Book pickleball <ArrowUpRight size={16} aria-hidden="true" /></Link>
+        {user && <Link href="/resort/reservations"><CalendarDays size={17} aria-hidden="true" /> My resort reservations</Link>}
+      </nav>
+      <header className={styles.hero}>
+        <Image src="/images/casa-poolside.webp" alt="" fill sizes="(max-width: 1200px) 100vw, 1200px" preload />
+        <div className={styles.heroContent}>
+          <div>
+            <h1>Reserve the resort</h1>
+            <p>Private day tours and overnight stays at {name}.</p>
+            {capacity > 0 && <p className={styles.capacity}><Users size={17} aria-hidden="true" /> Up to {capacity} guests</p>}
+          </div>
+          <ResortPhotos venueName={name} />
+        </div>
+      </header>
+      {packages === null || settings === null
+        ? <p className={styles.unavailable}>Resort reservations are being prepared. Please check again soon.</p>
+        : <ResortReservation packages={packages} enabled={settings.booking_enabled} signedIn={Boolean(user)} userName={user?.user_metadata?.full_name ?? ""} initial={initial} />}
+    </main>
+  );
 }
