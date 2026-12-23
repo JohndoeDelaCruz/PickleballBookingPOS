@@ -8,6 +8,30 @@
   --accent: #ff693d;
   --header-height: 88px;
 }
+
+body:has(.club-editorial) {
+  --cream: #f8f4ea;
+  --ink: #281f14;
+  --green: var(--ink);
+  --muted: #625848;
+  --line: #ded4bf;
+  --accent: #e9b62a;
+  --accent-hover: #f3ca62;
+  --lime: var(--accent);
+  --casa-gold-ink: #73501a;
+  --casa-gold-soft: #efdbab;
+  --casa-panel: #f2ead9;
+  --casa-footer: #201a12;
+}
+
+body:has(.club-editorial) :focus-visible {
+  outline-color: var(--casa-gold-ink);
+}
+
+body:has(.club-editorial) :is(.club-hero, .club-manifesto, .club-footer, .club-header[data-surface="transparent-light"]) :focus-visible {
+  outline-color: var(--accent);
+}
+
 .editorial-counter {
   display: grid;
   grid-template-columns: minmax(180px, 1fr) minmax(0, 2.4fr);
@@ -58,7 +82,7 @@ textarea::placeholder {
   background: var(--accent);
 }
 .button-lime:hover {
-  background: #ff845d;
+  background: var(--accent-hover, #ff845d);
 }
 .brand.venue-brand {
   display: flex;
@@ -363,7 +387,7 @@ textarea::placeholder {
   transition: background 0.2s;
 }
 .hero-reserve-link:hover {
-  background: #ff916f;
+  background: var(--accent-hover);
 }
 .hero-explore-link {
   color: #fffdf5;
@@ -625,7 +649,7 @@ textarea::placeholder {
   align-items: center;
   min-width: 0;
   padding-block: 24px;
-  background: var(--accent);
+  background: var(--casa-gold-soft);
   color: var(--ink);
   border-block: 1px solid #25252035;
 }
@@ -761,7 +785,7 @@ textarea::placeholder {
   font-weight: 300;
 }
 .play-tabs > button[aria-selected="true"] strong {
-  color: #c04b27;
+  color: var(--casa-gold-ink);
   font-weight: 700;
 }
 .play-tabs > button[aria-selected="true"] .play-tab-mark {
@@ -769,7 +793,7 @@ textarea::placeholder {
 }
 .play-option-detail {
   padding: 32px 30px 24px;
-  background: #e8e6dd;
+  background: var(--casa-panel);
   margin-top: 24px;
   animation: play-panel-in 0.5s cubic-bezier(0.2, 0.7, 0.3, 1);
 }
@@ -842,8 +866,8 @@ textarea::placeholder {
   border-bottom: 1px solid #86867a;
 }
 .editorial-text-link:hover {
-  color: #bc4c2b;
-  border-color: #bc4c2b;
+  color: var(--casa-gold-ink);
+  border-color: var(--casa-gold-ink);
 }
 .play-policy {
   display: flex;
@@ -1076,7 +1100,7 @@ textarea::placeholder {
 }
 .club-finish {
   padding: 42px 3.4% 45px;
-  background: var(--accent);
+  background: var(--casa-gold-soft);
   scroll-margin-top: 0;
 }
 .finish-topline {
@@ -1176,11 +1200,11 @@ textarea::placeholder {
 .finish-information small {
   display: block;
   font-size: 14px;
-  color: #5b3626;
+  color: var(--casa-gold-ink);
   margin-top: 7px;
 }
 .club-footer {
-  background: #24241f;
+  background: var(--casa-footer, #24241f);
   color: var(--cream);
   padding: 48px 3.4% 0;
   overflow: hidden;
