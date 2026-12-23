@@ -133,7 +133,7 @@ export function Header({
       {wordmark}
       <div className="club-header-actions">
         <Link className="club-account-link" href={account}>
-          {staff ? "Workspace" : signedIn ? "Player home" : "Player login"}
+          {staff ? "Workspace" : signedIn ? "Player home" : "Login"}
         </Link>
         {signedIn && (
           <button
