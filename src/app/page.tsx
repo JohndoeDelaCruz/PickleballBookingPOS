@@ -40,10 +40,10 @@ export default async function Home() {
             <p className="hero-kicker">PRIVATE RESORT · EVENTS PLACE · PICKLEBALL</p>
             <h1 className="hero-title" id="editorial-title">
               <span className="title-mask">
-                <span data-title-word="">Same time</span>
+                <span data-title-word="">stay a little</span>
               </span>{" "}
               <span className="title-mask">
-                <em data-title-word="">tomorrow?</em>
+                <em data-title-word="">longer</em>
               </span>
             </h1>
             <div className="hero-deck">

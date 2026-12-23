@@ -131,13 +131,6 @@ export function Header({
       }
     >
       {wordmark}
-      <nav className="club-desktop-links" aria-label="Main navigation">
-        {links.map((l) => (
-          <Link key={l.href} href={l.href}>
-            {l.label}
-          </Link>
-        ))}
-      </nav>
       <div className="club-header-actions">
         <Link className="club-account-link" href={account}>
           {staff ? "Workspace" : signedIn ? "Player home" : "Player login"}
