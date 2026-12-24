@@ -10,6 +10,7 @@ import {
   ChevronDown,
 } from "lucide-react";
 import { money } from "@/lib/booking";
+import { isStoredResortPhoto, type ResortPhoto } from "@/lib/resort-gallery";
 import { Starburst } from "./starburst";
 
 export function ClubMarquee({ venueName }: { venueName: string }) {
@@ -199,61 +200,12 @@ export function PlaySelector({
   );
 }
 
-const frames = [
-  {
-    src: "/images/casa-poolside.webp",
-    alt: "Swimming pool and shaded outdoor table at Casa Anastacia",
-    n: "01",
-    title: "A day by the pool.",
-    category: "THE POOL",
-  },
-  {
-    src: "/images/casa-master-bedroom.webp",
-    alt: "Private bedroom with a large bed and windows overlooking the pool",
-    n: "02",
-    title: "Rest with a poolside view.",
-    category: "THE MASTER ROOM",
-  },
-  {
-    src: "/images/casa-recreation.webp",
-    alt: "Covered recreation area with a billiards table, bar, and group seating",
-    n: "03",
-    title: "Space to celebrate together.",
-    category: "THE RECREATION AREA",
-  },
-  {
-    src: "/images/casa-court-evening.webp",
-    alt: "Floodlit green pickleball court with white lines and tropical greenery",
-    n: "04",
-    title: "Good games after sunset.",
-    category: "THE COURT",
-  },
-  {
-    src: "/images/casa-barkada-room.webp",
-    alt: "Group bedroom with bunk beds and space for an overnight stay",
-    n: "05",
-    title: "Stay over with the whole crew.",
-    category: "THE BARKADA ROOM",
-  },
-  {
-    src: "/images/casa-dining-kitchen.webp",
-    alt: "Indoor dining table beside the resort's fully furnished kitchen",
-    n: "06",
-    title: "Share a meal and a good story.",
-    category: "THE KITCHEN & DINING",
-  },
-  {
-    src: "/images/casa-court-building.webp",
-    alt: "The warmly illuminated resort building behind the pickleball court",
-    n: "07",
-    title: "More time together.",
-    category: "THE RESORT",
-  },
-];
-export function CourtsideJournal({ venueName }: { venueName: string }) {
+export function CourtsideJournal({ venueName, photos }: { venueName: string; photos: ResortPhoto[] }) {
+  const count = photos.length;
+  const loop = count > 1;
   const section = useRef<HTMLElement>(null);
   const track = useRef<HTMLDivElement>(null);
-  const position = useRef(frames.length);
+  const position = useRef(count);
   const step = useRef(0);
   const pointerDown = useRef(false);
   const entered = useRef(false);
@@ -268,14 +220,14 @@ export function CourtsideJournal({ venueName }: { venueName: string }) {
   useEffect(() => {
     const el = track.current;
     const root = section.current;
-    if (!el || !root) return;
+    if (!loop || !el || !root) return;
     let settleTimer: ReturnType<typeof setTimeout>;
     const settle = () => {
       if (!step.current || pointerDown.current) return;
       const nearest = Math.round(el.scrollLeft / step.current);
-      const real = ((nearest % frames.length) + frames.length) % frames.length;
-      position.current = frames.length + real;
-      if (nearest < frames.length || nearest >= frames.length * 2) {
+      const real = ((nearest % count) + count) % count;
+      position.current = count + real;
+      if (nearest < count || nearest >= count * 2) {
         el.scrollTo({ left: position.current * step.current, behavior: "instant" });
       }
     };
@@ -288,7 +240,7 @@ export function CourtsideJournal({ venueName }: { venueName: string }) {
       if (!card) return;
       const gap = parseFloat(getComputedStyle(el).columnGap) || 0;
       step.current = card.getBoundingClientRect().width + gap;
-      position.current = frames.length + ((position.current % frames.length) + frames.length) % frames.length;
+      position.current = count + ((position.current % count) + count) % count;
       el.scrollTo({ left: position.current * step.current, behavior: "instant" });
     };
     const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -311,7 +263,7 @@ export function CourtsideJournal({ venueName }: { venueName: string }) {
       motion.removeEventListener("change", updateMotion);
       el.removeEventListener("scroll", onScroll);
     };
-  }, []);
+  }, [count, loop]);
 
   function move(direction: number) {
     const el = track.current;
@@ -328,7 +280,7 @@ export function CourtsideJournal({ venueName }: { venueName: string }) {
       entered.current = false;
       return;
     }
-    if (focused || dragging || reducedMotion) return;
+    if (!loop || focused || dragging || reducedMotion) return;
     // Begin as the photos approach the screen, rather than waiting a full
     // interval after they appear. Keep the usual interval after interactions.
     if (!entered.current) {
@@ -339,11 +291,13 @@ export function CourtsideJournal({ venueName }: { venueName: string }) {
       if (document.visibilityState === "visible") move(1);
     }, 2500);
     return () => clearInterval(timer);
-  }, [inView, focused, dragging, reducedMotion]);
+  }, [inView, focused, dragging, reducedMotion, loop]);
 
   return (
     <section className="courtside-journal" id="journal" ref={section}
-      aria-roledescription="carousel" aria-labelledby={`${id}-heading`}
+      data-single={count === 1 || undefined}
+      data-pair={count === 2 || undefined}
+      aria-roledescription={loop ? "carousel" : undefined} aria-labelledby={`${id}-heading`}
       onFocusCapture={(event) => setFocused(event.target.matches(":focus-visible"))}
       onBlurCapture={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setFocused(false);
@@ -354,7 +308,7 @@ export function CourtsideJournal({ venueName }: { venueName: string }) {
             Around the resort.
           </h2>
         </div>
-        <div className="journal-controls">
+        {loop && <div className="journal-controls">
           <button
             type="button"
             aria-label="Previous resort photo"
@@ -371,9 +325,9 @@ export function CourtsideJournal({ venueName }: { venueName: string }) {
           >
             <ArrowRight size={19} />
           </button>
-        </div>
+        </div>}
       </div>
-      <div
+      {count > 0 ? <div
         ref={track}
         id={`${id}-track`}
         className="journal-track"
@@ -383,35 +337,36 @@ export function CourtsideJournal({ venueName }: { venueName: string }) {
         onPointerUp={() => { pointerDown.current = false; setDragging(false); }}
         onPointerCancel={() => { pointerDown.current = false; setDragging(false); }}
         onKeyDown={(event) => {
-          if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+          if (!loop || (event.key !== "ArrowLeft" && event.key !== "ArrowRight")) return;
           event.preventDefault();
           move(event.key === "ArrowLeft" ? -1 : 1);
         }}
-        tabIndex={0}
+        tabIndex={loop ? 0 : undefined}
         role="group"
         aria-label="Resort photo gallery"
       >
-        {[0, 1, 2].flatMap((copy) => frames.map((frame) => (
-          <article className="journal-frame" key={`${copy}-${frame.n}`}
-            aria-hidden={copy !== 1 ? true : undefined} role="group" aria-roledescription="slide"
-            aria-label={frame.category}>
+        {(loop ? [0, 1, 2] : [1]).flatMap((copy) => photos.map((photo, index) => (
+          <article className="journal-frame" key={`${copy}-${photo.path}`}
+            aria-hidden={copy !== 1 ? true : undefined} role="group" aria-roledescription={loop ? "slide" : undefined}
+            aria-label={photo.category || photo.caption || `Photo ${index + 1}`}>
             <div className="journal-image">
               <Image
-                src={frame.src}
-                alt={copy === 1 ? frame.alt : ""}
+                src={photo.src}
+                alt={copy === 1 && photo.alt !== photo.caption ? photo.alt : ""}
+                unoptimized={isStoredResortPhoto(photo.path)}
                 fill
-                sizes="(max-width: 600px) 83vw, (max-width: 850px) 49vw, 30vw"
+                sizes={loop ? `(max-width: 600px) 83vw, (max-width: 850px) 49vw, ${count === 2 ? "36vw" : "30vw"}` : "(max-width: 720px) 94vw, 720px"}
               />
-              <span>{frame.n} / {venueName}</span>
+              <span>{String(index + 1).padStart(2, "0")} / {venueName}</span>
             </div>
-            <div className="journal-caption">
-              <span>{frame.category}</span>
-              <h3>{frame.title}</h3>
+            {(photo.category || photo.caption) && <div className="journal-caption">
+              {photo.category && <span>{photo.category}</span>}
+              {photo.caption && <h3>{photo.caption}</h3>}
               <ArrowUpRight size={20} />
-            </div>
+            </div>}
           </article>
         )))}
-      </div>
+      </div> : <p className="journal-empty">Resort photos coming soon.</p>}
     </section>
   );
 }

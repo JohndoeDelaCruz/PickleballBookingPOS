@@ -12,15 +12,18 @@ import { TypedSettingField } from "./typed-setting-field";
 import { ScheduleEditor } from "./schedule-editor";
 import { CourtManager } from "./court-manager";
 import { MembershipEditor } from "./membership-editor";
+import { ResortGalleryEditor } from "./resort-gallery-editor";
 import { defaultCourts } from "@/lib/courts";
 import { isEditableVenueSection, venueSectionFields, type EditableVenueSection, type IndividualSettingKey, type VenueSectionField } from "@/lib/venue-setting";
 import { membershipPlanLabels, type MembershipPlan, type MembershipPlanId } from "@/lib/membership";
+import type { ResortGallery } from "@/lib/resort-gallery";
 import { WorkspacePageHeading } from "./workspace-page-heading";
 import { WorkspaceTabs } from "./workspace-tabs";
 import { useToast } from "./toast";
 
 const sections = [
   { id: "details", label: "Venue details" },
+  { id: "photos", label: "Resort photos" },
   { id: "courts", label: "Courts" },
   { id: "schedule", label: "Court hours & prices" },
   { id: "payments", label: "Payment details" },
@@ -36,13 +39,14 @@ type SettingFieldOptions = Pick<
 >;
 type SaveFeedback = { error?: string; message?: string };
 
-export function SettingsForm({ initial, courtsReady = false, membership }: {
+export function SettingsForm({ initial, courtsReady = false, membership, gallery = null }: {
   initial: VenueSettings;
   courtsReady?: boolean;
   membership: MembershipPlan[] | null;
+  gallery?: ResortGallery | null;
 }) {
   const canEditMembership = membership !== null;
-  const availableSections = canEditMembership ? sections : sections.filter((item) => item.id !== "membership");
+  const availableSections = canEditMembership ? sections : sections.filter((item) => item.id !== "membership" && item.id !== "photos");
   const [venue, setVenue] = useState(initial);
   const [saved, setSaved] = useState(initial);
   const [section, setSection] = useState<SettingsSection>("details");
@@ -64,7 +68,8 @@ export function SettingsForm({ initial, courtsReady = false, membership }: {
 
   useEffect(() => {
     const syncSection = () => {
-      const next = sections.find((item) => `#venue-${item.id}` === window.location.hash && (item.id !== "membership" || canEditMembership));
+      const next = sections.find((item) => `#venue-${item.id}` === window.location.hash
+        && (canEditMembership || (item.id !== "membership" && item.id !== "photos")));
       setSection(next?.id ?? "details");
     };
     syncSection();
@@ -255,7 +260,10 @@ export function SettingsForm({ initial, courtsReady = false, membership }: {
             <MembershipEditor initial={plan} />
           </div>)}
         </section>}
-        <form id="venue-settings-form" className="venue-settings-form" onSubmit={submit} noValidate hidden={section === "membership" || section === "courts" || section === "schedule"}>
+        {canEditMembership && <section id="settings-panel-photos" role="tabpanel" aria-labelledby="settings-tab-photos" hidden={section !== "photos"} tabIndex={0}>
+          {gallery ? <ResortGalleryEditor initial={gallery} /> : <p className="notice">Resort photo settings couldn’t load. Refresh and try again.</p>}
+        </section>}
+        <form id="venue-settings-form" className="venue-settings-form" onSubmit={submit} noValidate hidden={!editableSection}>
           <section id="settings-panel-details" data-settings-section="details" role="tabpanel" aria-labelledby="settings-tab-details" hidden={section !== "details"} tabIndex={0} className="console-panel settings-card">
             <header className="settings-card-heading"><span className="settings-card-icon"><Building2 size={20} /></span><div><h2>Venue details</h2></div></header>
           <div className="settings-card-body">
@@ -458,7 +466,7 @@ export function SettingsForm({ initial, courtsReady = false, membership }: {
           <ScheduleEditor initial={initial} />
         </section>
         </div>
-        <details className="console-panel settings-readiness workspace-disclosure" hidden={section === "membership"}>
+        <details className="console-panel settings-readiness workspace-disclosure" hidden={section === "membership" || section === "photos"}>
           <summary>Booking setup <span className={`status-pill ${canBook(publishedVenue) ? "status-ok" : "status-pending"}`}>{canBook(publishedVenue) ? "Ready" : "Needs attention"}</span></summary>
           <ul style={{ listStyle: "none", padding: 0 }}>
             {[

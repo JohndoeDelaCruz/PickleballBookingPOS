@@ -6,16 +6,19 @@ import { PGlite } from "@electric-sql/pglite";
 import { btree_gist } from "@electric-sql/pglite/contrib/btree_gist";
 import { resortQuote, type ResortPackage } from "../src/lib/resort";
 
-test("resort stays exclusively reserve their dates and guest courts retain independent pricing and payment", async () => {
+test("resort stays exclusively reserve their dates and guest courts retain independent pricing and payment", async (t) => {
   const db = new PGlite({ extensions: { btree_gist } });
   const customer = randomUUID(), other = randomUUID(), staff = randomUUID();
-  async function call<T>(user: string, name: string, args: unknown[] = []) {
+  async function as<T>(user: string, query: () => Promise<T>) {
     await db.query("select set_config('request.jwt.claim.sub', $1, false)", [user]);
     await db.exec(user ? "set role authenticated" : "set role anon");
-    try {
+    try { return await query(); } finally { await db.exec("reset role"); }
+  }
+  async function call<T>(user: string, name: string, args: unknown[] = []) {
+    return as(user, async () => {
       const params = args.map((_, index) => `$${index+1}`).join(", ");
       return (await db.query<{ result: T }>(`select public.${name}(${params}) as result`, args)).rows[0].result;
-    } finally { await db.exec("reset role"); }
+    });
   }
   try {
     await db.exec(`
@@ -30,6 +33,7 @@ test("resort stays exclusively reserve their dates and guest courts retain indep
       create table storage.objects(id uuid primary key default gen_random_uuid(), bucket_id text, name text);
       alter table storage.objects enable row level security;
       grant select, insert, update on storage.objects to anon, authenticated;
+      grant delete on storage.objects to authenticated;
       alter default privileges grant execute on functions to anon, authenticated;
       alter default privileges grant all on tables to anon, authenticated;
     `);
@@ -122,6 +126,38 @@ test("resort stays exclusively reserve their dates and guest courts retain indep
     await call(staff,"staff_mark_booking_no_show",[past]);
     const noShow = (await db.query<{status:string;marked:boolean}>("select status,no_show_at is not null as marked from public.bookings where id=$1",[past])).rows[0];
     assert.deepEqual(noShow,{status:"cancelled",marked:true});
+
+    await t.test("only owners and managers can publish ordered photos or clean up unused uploads", async () => {
+      const manager = randomUUID();
+      const cashier = randomUUID();
+      await db.query("insert into auth.users(id,email,email_confirmed_at) values ($1,'manager@example.test',now()),($2,'cashier@example.test',now())", [manager, cashier]);
+      await db.query("insert into public.staff_members(user_id,role) values ($1,'manager'),($2,'cashier')", [manager, cashier]);
+      const path = `${randomUUID()}.webp`;
+      const photos = [{ path, caption: "Pool at sunset" }, { path: "/images/casa-recreation.webp", caption: "" }];
+      const upload = (actor: string) => as(actor, () => db.query("insert into storage.objects(bucket_id,name) values ('resort-gallery',$1)", [path]));
+      const save = (actor: string, items: unknown, revision: number) =>
+        call<number>(actor, "save_resort_gallery", [JSON.stringify(items), revision]);
+      const read = () => as("", async () => (await db.query("select photos,revision from public.resort_gallery")).rows[0]);
+      const remove = () => as(staff, () => db.query("delete from storage.objects where bucket_id='resort-gallery' and name=$1 returning name", [path]));
+
+      assert.deepEqual(await read(), { photos: null, revision: 0 });
+      await assert.rejects(() => save("", photos, 0), /permission denied/);
+      await assert.rejects(() => save(customer, photos, 0), /Only owners and managers/);
+      await assert.rejects(() => save(cashier, photos, 0), /Only owners and managers/);
+      await assert.rejects(() => upload(cashier), /row-level security/);
+      await assert.rejects(() => save(staff, photos, 0), /not uploaded/);
+      await assert.rejects(() => save(staff, [{ path: "https://example.test/wrong.jpg", caption: "" }], 0), /Check the gallery photos/);
+      await upload(manager);
+      assert.equal(await save(manager, photos, 0), 1);
+      assert.deepEqual(await read(), { photos, revision: 1 });
+      assert.equal((await remove()).rows.length, 0);
+      await assert.rejects(() => save(staff, [...photos].reverse(), 0), /gallery has changed/);
+      assert.equal(await save(staff, [...photos].reverse(), 1), 2);
+      assert.deepEqual(await read(), { photos: [...photos].reverse(), revision: 2 });
+      assert.equal(await save(staff, [], 2), 3);
+      assert.deepEqual(await read(), { photos: [], revision: 3 });
+      assert.equal((await remove()).rows.length, 1);
+    });
 
   } finally { await db.close(); }
 });

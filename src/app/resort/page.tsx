@@ -3,6 +3,8 @@ import Image from "next/image";
 import Link from "next/link";
 import { ArrowUpRight, CalendarDays, Users } from "lucide-react";
 import { getResortPackages, getResortSettings } from "@/lib/resort-data";
+import { getResortGallery } from "@/lib/resort-gallery-data";
+import { defaultResortPhotos } from "@/lib/resort-gallery";
 import { getSession, getVenueName } from "@/lib/data";
 import { ResortReservation, type ResortBookingSelection } from "@/components/resort-reservation";
 import { ResortPhotos } from "@/components/resort-photos";
@@ -11,8 +13,8 @@ import styles from "@/components/resort-booking.module.css";
 export const metadata: Metadata = { title: "Reserve the resort" };
 
 export default async function ResortPage({ searchParams }: { searchParams: Promise<ResortBookingSelection> }) {
-  const [packages, settings, { user }, name, initial] = await Promise.all([
-    getResortPackages(), getResortSettings(), getSession(), getVenueName(), searchParams,
+  const [packages, settings, { user }, name, initial, gallery] = await Promise.all([
+    getResortPackages(), getResortSettings(), getSession(), getVenueName(), searchParams, getResortGallery(),
   ]);
   const capacity = Math.max(0, ...(packages ?? []).map((item) => item.max_guests));
 
@@ -30,7 +32,7 @@ export default async function ResortPage({ searchParams }: { searchParams: Promi
             <p>Private day tours and overnight stays at {name}.</p>
             {capacity > 0 && <p className={styles.capacity}><Users size={17} aria-hidden="true" /> Up to {capacity} guests</p>}
           </div>
-          <ResortPhotos venueName={name} />
+          <ResortPhotos venueName={name} photos={gallery?.photos ?? defaultResortPhotos} />
         </div>
       </header>
       {packages === null || settings === null

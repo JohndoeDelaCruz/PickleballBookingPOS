@@ -1139,6 +1139,11 @@ textarea::placeholder {
   padding: 90px 0 75px 3.4%;
   scroll-margin-top: 30px;
 }
+.courtside-journal[data-single] .journal-frame { flex-basis: min(100%, 720px); }
+@media (min-width: 851px) {
+  .courtside-journal[data-pair] .journal-frame { flex-basis: 36vw; }
+}
+.journal-empty { margin: 0; padding-inline-end: 3.4%; color: var(--muted); }
 .journal-heading {
   display: flex;
   align-items: flex-end;

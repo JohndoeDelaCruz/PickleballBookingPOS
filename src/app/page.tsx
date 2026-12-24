@@ -3,6 +3,8 @@ import Image from "next/image";
 import { ArrowDown, ArrowUpRight } from "lucide-react";
 import { getMembershipPlans, getVenue } from "@/lib/data";
 import { isResortDayReserved } from "@/lib/resort-data";
+import { getResortGallery } from "@/lib/resort-gallery-data";
+import { defaultResortPhotos } from "@/lib/resort-gallery";
 import { formatHour, localDate, money } from "@/lib/booking";
 import { activeCourts } from "@/lib/courts";
 import { isPublishedMembershipPlan } from "@/lib/membership";
@@ -17,8 +19,8 @@ import {
 } from "@/components/editorial-interactions";
 
 export default async function Home() {
-  const [{ venue, ready }, membershipPlans, products, resortReserved] = await Promise.all([
-    getVenue(), getMembershipPlans(), getCounterProducts(), isResortDayReserved(localDate()),
+  const [{ venue, ready }, membershipPlans, products, resortReserved, gallery] = await Promise.all([
+    getVenue(), getMembershipPlans(), getCounterProducts(), isResortDayReserved(localDate()), getResortGallery(),
   ]);
   const publishedPlans = membershipPlans.filter(isPublishedMembershipPlan);
   const homepageSummary = publishedPlans[0]?.details.home_summary;
@@ -175,7 +177,7 @@ export default async function Home() {
           <CounterProductCard products={products} />
         </section>
       )}
-      <CourtsideJournal venueName={venue.name} />
+      <CourtsideJournal key={gallery?.revision ?? "default"} venueName={venue.name} photos={gallery?.photos ?? defaultResortPhotos} />
       <section className="club-finish" id="visit">
         <div className="finish-topline">
           <span className="editorial-label">
