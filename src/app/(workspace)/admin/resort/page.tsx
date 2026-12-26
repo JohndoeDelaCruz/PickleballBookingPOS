@@ -1,20 +1,21 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import Form from "next/form";
-import { ChevronLeft, Plus, Search } from "lucide-react";
+import { ArrowUpRight, ChevronLeft, Plus, Search } from "lucide-react";
 import { Suspense } from "react";
 import { getSession } from "@/lib/data";
 import { getResortPackages, getResortSettings } from "@/lib/resort-data";
 import { createClient } from "@/lib/supabase/server";
 import { ResortReservation } from "@/components/resort-reservation";
-import { ResortAdminBooking, ResortPackageEditor, ResortSettingsEditor } from "@/components/resort-admin";
+import { ResortAdminBooking } from "@/components/resort-admin";
+import { ResortPackages } from "@/components/resort-packages";
 import { WorkspacePageHeading } from "@/components/workspace-page-heading";
 import { DashboardLink } from "@/components/dashboard-link";
 import { WorkspaceSkeleton } from "@/components/workspace-skeleton";
 import { TablePagination } from "@/components/table-pagination";
 import { DashboardRetry } from "@/components/dashboard-retry";
-import { resortPackageTime, resortStatusLabels, type ResortBooking } from "@/lib/resort";
-import { addDays, isValidDate, localDate, money } from "@/lib/booking";
+import { resortStatusLabels, type ResortBooking } from "@/lib/resort";
+import { addDays, isValidDate, localDate } from "@/lib/booking";
 import styles from "@/components/resort.module.css";
 
 export const metadata: Metadata = { title: "Resort management" };
@@ -42,9 +43,14 @@ export default async function AdminResortPage({ searchParams }: { searchParams: 
   const search = typeof params.q === "string" ? params.q.trim().slice(0, 100) : "";
   const rawPage = Number(params.page);
   const page = Number.isSafeInteger(rawPage) && rawPage > 0 && rawPage <= 100000 ? rawPage : 1;
-  return <div className={styles.stack}>
+  return <div className={settingsView ? styles.packagePage : styles.stack}>
     <WorkspacePageHeading title={settingsView ? "Resort packages" : newView ? "New resort booking" : "Resort reservations"}
-      actions={newView || settingsView ? <DashboardLink href="/admin/resort" className="console-button" prefetchOnIntent={false}><ChevronLeft size={16} aria-hidden="true" /> Reservations</DashboardLink>
+      actions={newView || settingsView ? <>
+        <DashboardLink href="/admin/resort" className="console-button" prefetchOnIntent={false}><ChevronLeft size={16} aria-hidden="true" /> Reservations</DashboardLink>
+        {settingsView && <Link className="console-button" href="/resort" target="_blank" rel="noopener noreferrer">
+          Guest view <ArrowUpRight size={16} aria-hidden="true" />
+        </Link>}
+      </>
         : <Link className="console-button primary" href="/admin/resort?view=new"><Plus size={17} aria-hidden="true" /> New resort booking</Link>} />
     <Suspense key={`${settingsView}:${newView}:${status}:${search}:${page}:${date ?? ""}`} fallback={<WorkspaceSkeleton view="resort" heading={false} />}>
       <ResortContent manager={manager} settingsView={settingsView} newView={newView} status={status} date={date} search={search} page={page} />
@@ -73,18 +79,8 @@ async function ResortContent({ manager, settingsView, newView, status, date, sea
   if (settingsView || newView) {
     const [settings, packages] = await Promise.all([getResortSettings(), getResortPackages(manager)]);
     if (!settings || !packages) return <div className="dashboard-feedback"><p>Resort settings couldn’t be loaded.</p><DashboardRetry label="Try again" /></div>;
-    return settingsView ? <div className={styles.stack}>
-      <ResortSettingsEditor key={settings.revision} settings={settings} />
-      <section className={styles.adminPackages} aria-label="Resort packages">
-        <h2>Packages</h2>
-        {packages.map(p => <details key={`${p.id}-${p.revision}`}>
-          <summary><span><strong>{p.name}</strong><small>{resortPackageTime(p)} · Up to {p.max_guests} guests</small></span>
-            <span>{p.active ? money(p.price_cents / 100) : "Inactive"}</span></summary>
-          <ResortPackageEditor pkg={p} />
-        </details>)}
-        <details><summary><strong>Add a package</strong></summary><ResortPackageEditor /></details>
-      </section>
-    </div> : <ResortReservation packages={packages.filter(p => p.active)} enabled signedIn userName="" initial={{ date }} staff />;
+    return settingsView ? <ResortPackages settings={settings} packages={packages} />
+      : <ResortReservation packages={packages.filter(p => p.active)} enabled signedIn userName="" initial={{ date }} staff />;
   }
   const { data, error, count } = await readReservations(status, search, page);
   if (error) return <div className="dashboard-feedback"><p>Resort reservations couldn’t be loaded.</p><DashboardRetry label="Try again" /></div>;
