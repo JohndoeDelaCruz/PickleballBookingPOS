@@ -14,6 +14,36 @@ import {
   hasOpenPlay,
 } from "../src/lib/booking";
 import { defaultVenue } from "../src/lib/types";
+import { dayLabel, schedulePreview } from "../src/lib/schedule-preview";
+
+test("the preview groups identical days, preserves editable blocks and shows closed days", () => {
+  const blocks = introductoryBlocks().slice(0, 3).reverse();
+  const { groups, overlaps } = schedulePreview(blocks);
+  assert.deepEqual(groups.map(group => dayLabel(group.days)), ["Mon – Thu", "Fri – Sun"]);
+  assert.deepEqual(groups[0].blocks.map(block => block.start), [6, 8, 17]);
+  assert.equal(groups[0].blocks[0], blocks[2]);
+  assert.deepEqual(groups[1].blocks, []);
+  assert.equal(overlaps.size, 0);
+  assert.equal(dayLabel([7, 2, 5]), "Tue, Fri, Sun");
+});
+
+test("the preview limits temporary schedules to the actual weekdays of their dates", () => {
+  const blocks = introductoryBlocks();
+  const period = { id: "test", name: "Weekend", start_date: "2026-10-25", end_date: "2026-10-25", blocks };
+  assert.deepEqual(schedulePreview(blocks, period).groups.map(group => group.days), [[7]]);
+  assert.deepEqual(schedulePreview(blocks, { ...period, end_date: "2026-10-26" }).groups.map(group => group.days), [[1], [7]]);
+});
+
+test("the preview flags all nested conflicts without flagging adjacent midnight closing times", () => {
+  const block = introductoryBlocks()[0];
+  const { overlaps } = schedulePreview([
+    { ...block, id: "long", start: 6, end: 20 },
+    { ...block, id: "early", start: 7, end: 9 },
+    { ...block, id: "late", start: 18, end: 20 },
+    { ...block, id: "night", start: 20, end: 24 },
+  ]);
+  assert.deepEqual(overlaps, new Set(["long", "early", "late"]));
+});
 
 test("introductory week includes Friday morning private hours and two separate weekend sessions", () => {
   const config = { weekly: introductoryBlocks(), overrides: [] };

@@ -310,93 +310,6 @@
   width: 100%;
   margin-top: 22px;
 }
-.workspace-app .schedule-editor {
-  margin-bottom: 0;
-  padding: 24px;
-}
-.workspace-app .schedule-editor-heading h2 {
-  font-size: 18px;
-  font-weight: 500;
-}
-.workspace-app .schedule-draft-status {
-  padding: 5px 9px;
-  border-radius: 5px;
-  background: #eef3e7;
-  color: #667e51;
-  font-size: 12px;
-}
-.workspace-app .schedule-table,
-.workspace-app .schedule-table tbody {
-  display: grid;
-  gap: 16px;
-}
-.workspace-app .schedule-table thead {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  clip-path: inset(50%);
-  overflow: hidden;
-}
-.workspace-app .schedule-table tr {
-  position: relative;
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 18px 14px;
-  padding: 18px;
-  border: 1px solid #e2e7dc;
-  border-radius: 7px;
-  background: #fafbf7;
-}
-.workspace-app .schedule-table td {
-  display: block;
-  min-width: 0;
-  padding: 0;
-  border: 0;
-}
-.workspace-app .schedule-table td:first-child {
-  grid-column: 1 / -1;
-  padding-right: 40px;
-}
-.workspace-app .schedule-table td:last-child {
-  position: absolute;
-  top: 14px;
-  right: 14px;
-}
-.workspace-app .schedule-table td::before {
-  content: none;
-}
-.workspace-app .schedule-table .field > span,
-.workspace-app .schedule-table .field > label,
-.workspace-app .schedule-day-picker legend {
-  position: static;
-  width: auto;
-  height: auto;
-  clip-path: none;
-  overflow: visible;
-  font-size: 13px;
-  font-weight: 500;
-  color: #4a5b45;
-}
-.workspace-app .schedule-table small {
-  font-size: 12px;
-}
-.workspace-app .schedule-day-picker > div {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 5px;
-}
-.workspace-app .schedule-day-picker span {
-  width: 32px;
-  min-width: 32px;
-  min-height: 34px;
-  border-radius: 5px;
-  font-size: 12px;
-}
-.workspace-app .schedule-day-picker input:checked + span {
-  background: #e2edcf;
-  color: #355532;
-  border-color: #c9d9b2;
-}
 .workspace-app .admin-stats,
 .workspace-app .finance-stats {
   gap: 16px;
@@ -736,7 +649,6 @@
   .settings-card-heading,
   .settings-card-body,
   .settings-readiness,
-  .workspace-app .schedule-editor,
   .workspace-app .password-form {
     padding: 20px;
   }
@@ -748,17 +660,6 @@
   }
   .workspace-app .field :is(input, select, textarea) {
     font-size: 16px;
-  }
-  .workspace-app .schedule-table tr {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .workspace-app .schedule-table td:first-child {
-    padding-right: 22px;
-  }
-  .workspace-app .schedule-day-picker span {
-    width: 30px;
-    min-width: 30px;
-    min-height: 34px;
   }
   .workspace-save-bar {
     padding: 18px;
@@ -1433,7 +1334,6 @@
   .club-app .panel-heading { padding: 16px; flex-wrap: wrap; }
   .club-app .settings-card-heading,
   .club-app .settings-card-body,
-  .club-app .schedule-editor { padding: 20px 16px; }
   .club-app .workspace-tabs { gap: 20px; margin-bottom: 20px; }
   .club-app .settings-status-bar { align-items: flex-start; font-size: 13px; }
   .club-app .settings-readiness > summary { padding: 16px; }
