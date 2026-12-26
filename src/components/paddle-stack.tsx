@@ -659,7 +659,7 @@ function StaffBoard({ session, canReorderQueue }: { session: string; canReorderQ
         </section>
       )}
       {showRankings && (
-        <Modal title="Session rankings" className={styles.rankingsPanel} placement="right" closing={rankingsClosing}
+        <Modal title="Session rankings" className={styles.rankingsPanel} closing={rankingsClosing}
           headerDetails={
             <div className={styles.rankingsSession}>
               <span>

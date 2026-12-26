@@ -89,13 +89,8 @@
 .photosButton:hover { background: var(--casa-ivory); }
 .hero .photosButton:focus-visible { outline-color: var(--casa-gold); }
 .page .photosDialog {
-  inset: 0;
-  margin: auto;
   width: min(720px, 100% - 28px);
-  height: fit-content;
   max-height: min(90dvh, 100dvh - 28px);
-  overflow-y: auto;
-  overscroll-behavior-y: contain;
   padding: clamp(15px, 3vw, 24px);
   background: var(--resort-paper);
 }

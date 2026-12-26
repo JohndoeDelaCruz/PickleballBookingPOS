@@ -7,7 +7,6 @@ export function Modal({
   children,
   closing = false,
   className,
-  placement,
   headerDetails,
 }: {
   title: string;
@@ -15,7 +14,6 @@ export function Modal({
   children: React.ReactNode;
   closing?: boolean;
   className?: string;
-  placement?: "right";
   headerDetails?: React.ReactNode;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -36,7 +34,6 @@ export function Modal({
     <dialog
       ref={dialog}
       className={className ? `panel modal ${className}` : "panel modal"}
-      data-placement={placement}
       data-closing={closing || undefined}
       inert={closing}
       onCancel={(e) => {
@@ -51,7 +48,6 @@ export function Modal({
         }
       }}
       style={{
-        position: "fixed",
         border: "1px solid var(--line)",
         color: "var(--ink)",
       }}

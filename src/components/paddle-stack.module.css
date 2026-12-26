@@ -169,6 +169,7 @@
 
 dialog.rankingsPanel:global(.modal) {
   --rankings-gutter: clamp(14px, 4vw, 24px);
+  padding: 0;
   overflow: hidden;
   background: #f5f7ef;
 }
@@ -183,13 +184,13 @@ dialog.rankingsPanel:global(.modal) {
   backdrop-filter: blur(1px);
 }
 
-dialog.rankingsPanel:global(.modal)[data-placement="right"] :global(.modal-header) {
+dialog.rankingsPanel:global(.modal) :global(.modal-header) {
   align-items: flex-start;
   flex-shrink: 0;
   gap: 10px;
-  padding-block: max(20px, env(safe-area-inset-top, 0px)) 18px;
-  padding-inline: max(var(--rankings-gutter), env(safe-area-inset-left, 0px)) max(var(--rankings-gutter), env(safe-area-inset-right, 0px));
-  border-color: #314f41;
+  margin: 0;
+  padding: 20px var(--rankings-gutter) 18px;
+  border-bottom: 1px solid #314f41;
   background: #19372c;
   color: #fffef8;
 }
@@ -241,6 +242,8 @@ dialog.rankingsPanel :global(.modal-header) h2 {
 
 .rankingsPanel:global(.modal) :global(.modal-header .icon-button) {
   flex-shrink: 0;
+  width: 44px;
+  height: 44px;
   border-color: #607669;
   border-radius: 50%;
   background: #25473a;
@@ -261,8 +264,8 @@ dialog.rankingsPanel :global(.modal-header) h2 {
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior-y: contain;
-  padding-block-end: max(24px, env(safe-area-inset-bottom, 0px));
-  padding-inline: max(var(--rankings-gutter), env(safe-area-inset-left, 0px)) max(var(--rankings-gutter), env(safe-area-inset-right, 0px));
+  padding-block-end: 24px;
+  padding-inline: var(--rankings-gutter);
 }
 
 .rankingsPanelContent:focus-visible {
