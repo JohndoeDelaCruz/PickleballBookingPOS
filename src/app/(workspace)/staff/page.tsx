@@ -32,5 +32,6 @@ export default async function StaffPage({
     getResortDaySummary(date, manager),
   ]);
   return <ClubConsole initial={data} initialDate={date} initialTab={tab} register={register} resortDay={resortDay} followToday={!reportDate}
+    firstName={typeof user.user_metadata?.full_name === "string" ? user.user_metadata.full_name.trim().split(/\s+/)[0] : undefined}
     operator={user.email ?? "Signed-in staff"} canAssign={manager} />;
 }

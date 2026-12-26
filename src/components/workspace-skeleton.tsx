@@ -22,10 +22,10 @@ function Heading() {
     <Block className={styles.action} />
   </div>;
 }
-function Stats({ count = 4, settings = false, finance = false, overview = false }: {
-  count?: number; settings?: boolean; finance?: boolean; overview?: boolean;
+function Stats({ count = 4, settings = false, finance = false }: {
+  count?: number; settings?: boolean; finance?: boolean;
 }) {
-  return <div className={settings ? "settings-metrics" : finance ? "finance-stats" : count === 3 ? "admin-stats" : overview ? "metrics-grid overview-metrics" : "metrics-grid"}>
+  return <div className={settings ? "settings-metrics" : finance ? "finance-stats" : count === 3 ? "admin-stats" : "metrics-grid"}>
     {Array.from({ length: count }, (_, index) => <div className={`metric-card ${tones[settings ? (index + 3) % 4 : finance ? index % 3 : index % 4]} ${styles.metric}`} key={index}>
       <Block className={styles.label} /><Block className={styles.value} /><Block className={styles.hint} />
     </div>)}
@@ -50,12 +50,14 @@ function Fields({ count = 4 }: { count?: number }) {
 }
 function Overview({ courtCount = 2 }: { courtCount?: number }) {
   return <div className={`overview-content ${styles.overview}`}>
-    <div className="overview-shortcuts"><Block className={styles.action} /><Block className={styles.action} /><Block className={styles.action} /></div>
-    <div className="overview-operations">
-      <Panel className="overview-attention"><Block className={styles.line} /><Block className={styles.line} /></Panel>
-      <Panel className="overview-schedule">{Array.from({ length: Math.min(4, courtCount) }, (_, index) => <div className={styles.timeline} key={index}><Block className={styles.label} /><Block className={styles.session} /></div>)}</Panel>
-      <section className="console-panel overview-summary"><div className="panel-heading"><Block className={styles.label} /></div><Stats overview /></section>
+    <div className={styles.shortcuts}><Block /><Block /><Block /></div>
+    <div className={styles.cards}>
+      {tones.map(tone => <section key={tone} className={`console-panel ${styles.metric}`}>
+        <Block className={styles.label} /><Block className={styles.value} /><Block className={styles.hint} />
+      </section>)}
     </div>
+    <Panel><div className={styles.charts}><Block /><Block /></div></Panel>
+    <Panel>{Array.from({ length: Math.min(4, courtCount) }, (_, index) => <div className={styles.timeline} key={index}><Block className={styles.label} /><Block className={styles.session} /></div>)}</Panel>
     <Table rows={3} />
   </div>;
 }

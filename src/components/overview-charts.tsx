@@ -37,7 +37,9 @@ function CollectionLine({ values, active }: { values: number[]; active: number }
   const gradient = useId();
   const { ticks, y } = collectionScale(values);
   const flat = values.every(value => value === 0);
-  const path = values.map((value, i) => `${i ? "L" : "M"}${x(i)},${y(value)}`).join(" ");
+  // Horizontal handles keep each curve within its two measured values.
+  const path = values.map((value, i) => i === 0 ? `M${x(i)},${y(value)}` :
+    `C${x(i) - 60},${y(values[i - 1])} ${x(i) - 40},${y(value)} ${x(i)},${y(value)}`).join(" ");
   return <div className={styles.line} aria-hidden="true">
     {ticks.filter(tick => !flat || tick === 0).map(tick =>
       <div key={tick} className={styles.grid} style={{ top: y(tick) + "%" }} data-zero={tick === 0}>
@@ -47,7 +49,7 @@ function CollectionLine({ values, active }: { values: number[]; active: number }
     <svg viewBox={`0 0 ${values.length * 100} 100`} preserveAspectRatio="none" className={styles.plot}>
       <defs>
         <linearGradient id={gradient} x1="0" x2="0" y1="0" y2="1">
-          <stop offset="0%" stopColor="currentColor" stopOpacity=".24" />
+          <stop offset="0%" stopColor="currentColor" stopOpacity=".3" />
           <stop offset="100%" stopColor="currentColor" stopOpacity=".025" />
         </linearGradient>
       </defs>
@@ -84,7 +86,7 @@ export function OverviewCharts(props: ChartProps) {
   return <section className={`console-panel ${styles.charts}`} aria-label={`${periods[period]} trends, ${range}`}
     data-period={period}>
     <div className={styles.toolbar}>
-      <strong>{range}</strong>
+      <div className={styles.period}><strong>Performance</strong><span>{range}</span></div>
       <div className={styles.switcher} role="group" aria-label="Chart period">
         {(Object.keys(periods) as TrendPeriod[]).map(key =>
           <button key={key} type="button" aria-pressed={period === key} onClick={() => setPeriod(key)}>
@@ -141,7 +143,6 @@ function TrendPlots({ data, date, demo, period, metric, setMetric }: ChartProps 
       setRetry(value => value + 1);
     }}>Try again</button>}
   </div>;
-  const label = active === null ? totals[period] : labels[active].detail;
   const highlight = active ?? series.findLastIndex(point => point.day <= date);
   const moneyLabel = metric === "net" ? "Net collections" : "Retail sales";
   return <div className={styles.plots}
@@ -150,7 +151,7 @@ function TrendPlots({ data, date, demo, period, metric, setMetric }: ChartProps 
     {([metric, "reservations"] as const).map(key => {
       const currency = key !== "reservations";
       const values = series.map(entry => entry[key]);
-      const value = active === null ? sum(values) : values[active];
+      const value = sum(values);
       const title = currency ? moneyLabel : "Confirmed reservations";
       return <div key={currency ? "sales" : "bookings"} className={styles.chart}>
         <div className={styles.heading}>
@@ -164,10 +165,16 @@ function TrendPlots({ data, date, demo, period, metric, setMetric }: ChartProps 
         </div>
         <div className={styles.total}>
           <strong>{currency ? peso(value) : value.toLocaleString("en-PH")}</strong>
-          <span>{label}</span>
+          <span>{totals[period]}</span>
         </div>
         <div className={styles.area} data-currency={currency}>
           {currency ? <CollectionLine values={values} active={highlight} /> : <ReservationBars values={values} active={highlight} />}
+          {active !== null && <div className={styles.tooltip} key={active} aria-hidden="true"
+            style={active < values.length / 2
+              ? { left: `min(${x(active) / values.length}% + 18px, 100% - 112px)` }
+              : { right: `min(${100 - x(active) / values.length}% + 18px, 100% - 112px)` }}>
+            {labels[active].detail}<b>{currency ? peso(values[active]) : values[active]}</b>
+          </div>}
           <div className={styles.days} onPointerLeave={() => setHover(null)}>
             {series.map(({ day }, i) => <button type="button" key={day}
               aria-label={`${labels[i].detail}, ${title}, ${currency ? peso(values[i]) : values[i]}`}

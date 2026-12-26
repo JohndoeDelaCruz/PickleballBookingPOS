@@ -22,7 +22,6 @@ import {
   Check,
   Download,
   Printer,
-  Clock3,
   CheckCircle2,
   AlertTriangle,
 } from "lucide-react";
@@ -35,19 +34,17 @@ import { WorkspacePageHeading } from "./workspace-page-heading";
 import { useWorkspace } from "./workspace-context";
 import { VenueLogo } from "./brand";
 import { defaultVenueName } from "@/lib/venue-brand";
-import { reservationsForDateHref, workspaceTab, workspaceTabLocation, workspaceTabs, type WorkspaceTab as Tab } from "@/lib/workspace";
+import { workspaceTab, workspaceTabLocation, workspaceTabs, type WorkspaceTab as Tab } from "@/lib/workspace";
 import { DashboardRetry } from "@/components/dashboard-retry";
-import { activeCourts, calendarCourts, courtName, defaultCourts } from "@/lib/courts";
-import { formatDate, formatHour, localDate, addDays, isValidDate } from "@/lib/booking";
+import { activeCourts, courtName } from "@/lib/courts";
+import { formatDate, localDate, addDays, isValidDate } from "@/lib/booking";
 import type { ResortDaySummary } from "@/lib/resort-data";
-import { resortStatusLabels, resortStayTime } from "@/lib/resort";
 import {
   cartTotal,
   centavos,
   collectionsCsv,
   dayKey,
   peso,
-  reportFor,
   type PosData,
   type Product,
   type Sale,
@@ -58,7 +55,9 @@ import { posCommand, type PosCommand } from "@/app/(workspace)/staff/actions";
 import { useAnimatedModal } from "./use-animated-modal";
 import { TablePagination, useTablePage } from "./table-pagination";
 import { OnDutyControl, RegisterControl, RegisterShiftDialog } from "./register-day";
-import { OverviewMetricValue } from "./overview-metric-value";
+import { DailyCards } from "./overview-metric-value";
+import { OverviewSchedule, RecentSales } from "./overview-activity";
+import overview from "./overview.module.css";
 import { OverviewCharts } from "./overview-charts";
 import { ProductPhoto, ProductPhotoField } from "./product-photo";
 import { prepareProductPhoto, previewProductPhoto, productPhotoUrl } from "@/lib/product-photo";
@@ -105,6 +104,7 @@ export function ClubConsole({
   resortDay,
   followToday = false,
   operator = "Demo operator",
+  firstName,
   canAssign = false,
 }: {
   demo?: boolean;
@@ -115,6 +115,7 @@ export function ClubConsole({
   resortDay?: ResortDaySummary;
   followToday?: boolean;
   operator?: string;
+  firstName?: string;
   canAssign?: boolean;
 }) {
   const router = useRouter();
@@ -198,7 +199,6 @@ export function ClubConsole({
   const editedProduct = modal === "product" ? selected as Product | null : null;
   const dialogBusy = busy || preparingPhoto;
   const shift = register ? register.active?.own_shift ?? undefined : data.shifts.find((s) => !s.closed_at);
-  const metrics = reportFor(data, date);
   const pending = data.paymentReviews ?? data.bookings.filter(
     (b) => b.status === "awaiting_verification",
   );
@@ -229,7 +229,6 @@ export function ClubConsole({
   const reservations = useTablePage(reservationRows.length, `${initialDate}:${tab}:${reviewOnly}:${dayOnly}:${search}`);
   const inventory = useTablePage(inventoryProducts.length, `${tab}:${search}:${lowStockOnly}`);
   const transactions = useTablePage(transactionRows.length, `${initialDate}:${tab}:${search}`);
-  const recentTransactions = useTablePage(data.sales.length, `${initialDate}:${tab}`, 5);
   const paymentReviews = new Map(data.paymentReviews?.map((b) => [b.id, b]));
   useEffect(() => {
     if (demo || (tab !== "overview" && tab !== "bookings") || modal || reservationAction || isNavigating || !data.ready) return;
@@ -243,11 +242,6 @@ export function ClubConsole({
     setPendingCount?.(pending.length);
     return () => setPendingCount?.(0);
   }, [pending.length, setPendingCount]);
-  const todayBookings = data.bookings.filter((b) => b.booking_date === date);
-  const courtBookings = todayBookings.filter((b) =>
-    b.booking_type === "court" && b.status !== "cancelled" && b.status !== "expired",
-  );
-  const scheduledCourts = calendarCourts(data.courts ?? defaultCourts, courtBookings);
   const lowStock = data.products.filter(
     (p) => p.active && p.stock <= p.reorder_level,
   );
@@ -629,7 +623,7 @@ export function ClubConsole({
           </div>
         )}
         <div
-          className={`console-content ${tab === "pos" ? "pos-content" : ""}`}
+          className={`console-content ${tab === "pos" ? "pos-content" : tab === "overview" ? overview.page : ""}`}
         >
           {!data.ready && tab !== "reports" && (
             <div className="console-setup">
@@ -647,7 +641,9 @@ export function ClubConsole({
               </div>
             </div>
           )}
-          <WorkspacePageHeading title={tab === "overview" && date === today ? "Today" : workspaceTabs.find((item) => item.id === tab)!.label}
+          <WorkspacePageHeading title={tab === "overview"
+            ? date === today ? firstName ? `Welcome back, ${firstName}` : "Welcome back" : "Daily overview"
+            : workspaceTabs.find((item) => item.id === tab)!.label}
             description={tab === "overview" ? formatDate(date, { weekday: "long", month: "long", day: "numeric", year: "numeric" }) : undefined} actions={<>
               {tab === "reports" && <div className="money-period" role="group" aria-label="Reporting period">
                 {["Daily", "Monthly"].map(label => <button type="button" key={label}
@@ -715,31 +711,36 @@ export function ClubConsole({
             courtCount={activeCourts(data.courts).length} />}
           <div hidden={isNavigating}>
           {tab === "overview" && (
-            <div className="overview-content">
-              <div className="overview-shortcuts" aria-label="Quick actions">
-                {!demo && <>
-                  <Link href={validResortDate ? `/admin/resort?view=new&date=${date}` : "/admin/resort"} className="console-button">
-                    <BedDouble size={18} aria-hidden="true" /> {validResortDate ? "Book resort" : "Resort reservations"}
-                  </Link>
-                  <Link href={resortReserved ? "/admin/resort" : bookCourtHref} className="console-button">
-                    <CalendarDays size={18} aria-hidden="true" /> {resortReserved ? "Guest court bookings" : bookCourtHref === calendarHref ? "Court calendar" : "Book court"}
-                  </Link>
-                </>}
-                <button className="console-button primary" type="button" onClick={() => go("pos")}>
-                  <ShoppingBasket size={18} aria-hidden="true" /> New sale
+            <div className={overview.content}>
+              <div className={overview.tools}>
+                <div className={overview.shortcuts} aria-label="Quick actions">
+                  <button className="console-button primary" type="button" onClick={() => go("pos")}>
+                    <ShoppingBasket size={18} aria-hidden="true" /> New sale
+                  </button>
+                  {!demo && <>
+                    <Link href={validResortDate ? `/admin/resort?view=new&date=${date}` : "/admin/resort"} className="console-button">
+                      <BedDouble size={18} aria-hidden="true" /> {validResortDate ? "Book resort" : "Resort reservations"}
+                    </Link>
+                    <Link href={resortReserved ? "/admin/resort" : bookCourtHref} className="console-button">
+                      <CalendarDays size={18} aria-hidden="true" /> {resortReserved ? "Guest court bookings" : bookCourtHref === calendarHref ? "Court calendar" : "Book court"}
+                    </Link>
+                  </>}
+                </div>
+                {data.ready && !needsAttention && !reviewUnavailable &&
+                  <span className={overview.clear} title="No payments to review or low-stock items">
+                    <CheckCircle2 size={16} aria-hidden="true" />All clear
+                  </span>}
+                <button type="button" className={overview.link} onClick={() => go("reports")}>
+                  Financial overview <ArrowUpRight size={15} aria-hidden="true" />
                 </button>
               </div>
-              <div className="overview-operations">
-                <section className="console-panel overview-attention">
-                  <div className="panel-heading">
-                    <h2>Needs attention</h2>
-                    {needsAttention > 0 && data.ready && !reviewUnavailable && <span className="attention-count">{needsAttention}</span>}
-                  </div>
-                  {!data.ready || (needsAttention === 0 && reviewUnavailable) ? <p className="overview-schedule-note" role="status">Some checks are unavailable. Refresh to check again.</p>
-                    : needsAttention === 0 ? <p className="overview-clear"><CheckCircle2 size={18} aria-hidden="true" /> No payments to review or low-stock items.</p> : null}
-                  <div className="attention-list">
-                  {(pending.length > 0 || (!demo && !data.paymentReviews)) && <button type="button" className="attention-row" data-urgent={overdue > 0 || undefined} onClick={() => go("bookings", true)}>
-                    <span className="attention-icon peach"><QrCode size={17} aria-hidden="true" /></span>
+              {(needsAttention > 0 || reviewUnavailable || !data.ready) && (
+                <section className={overview.attention} aria-label="Needs attention">
+                  <strong>Needs attention</strong>
+                  {(!data.ready || (needsAttention === 0 && reviewUnavailable)) &&
+                    <span role="status">Some checks are unavailable. Refresh to check again.</span>}
+                  {(pending.length > 0 || (!demo && !data.paymentReviews)) && <button type="button" className={overview.attentionItem} data-urgent={overdue > 0 || undefined} onClick={() => go("bookings", true)}>
+                    <QrCode size={17} aria-hidden="true" />
                     <span>
                       <strong>Review court payments</strong>
                       {overdue > 0 && <small className="review-overdue">{overdue} overdue</small>}
@@ -747,142 +748,26 @@ export function ClubConsole({
                     <b>{!demo && !data.paymentReviews ? "—" : pending.length}</b>
                     <ChevronRight size={15} aria-hidden="true" />
                   </button>}
-                  {!demo && canAssign && resortDay?.pendingPayments !== 0 && <Link className="attention-row" href="/admin/resort?status=awaiting_verification">
-                    <span className="attention-icon peach"><QrCode size={17} aria-hidden="true" /></span>
+                  {!demo && canAssign && resortDay?.pendingPayments !== 0 && <Link className={overview.attentionItem} href="/admin/resort?status=awaiting_verification">
+                    <QrCode size={17} aria-hidden="true" />
                     <span><strong>Review resort payments</strong>{resortDay?.pendingPayments == null && <small>Check queue</small>}</span>
                     <b>{resortDay?.pendingPayments ?? "—"}</b>
                     <ChevronRight size={15} aria-hidden="true" />
                   </Link>}
-                  {lowStock.length > 0 && <button type="button" className="attention-row" onClick={() => filterInventory(true)}>
-                    <span className="attention-icon lime"><Package size={17} aria-hidden="true" /></span>
+                  {lowStock.length > 0 && <button type="button" className={overview.attentionItem} onClick={() => filterInventory(true)}>
+                    <Package size={17} aria-hidden="true" />
                     <span><strong>Restock items</strong></span>
                     <b>{lowStock.length}</b>
                     <ChevronRight size={15} aria-hidden="true" />
                   </button>}
-                  </div>
                 </section>
-                <OverviewCharts data={data} date={date} demo={demo} />
-                <section className="console-panel overview-schedule">
-                  <div className="panel-heading">
-                    <h2>{date === today ? "Today's schedule" : "Schedule for this date"}</h2>
-                    <Link href={demo ? "/demo?tab=bookings" : calendarHref} className="overview-panel-link"
-                      onClick={demo ? (event) => { event.preventDefault(); go("bookings"); } : undefined}>
-                      Court calendar <ArrowUpRight size={15} aria-hidden="true" />
-                    </Link>
-                  </div>
-                  {!demo && <div className="overview-resort">
-                    <div className="overview-resort-heading"><h3>Resort stays</h3><Link href="/admin/resort?status=all" className="overview-panel-link">All stays <ArrowUpRight size={14} aria-hidden="true" /></Link></div>
-                    {resortDay?.stays == null ? <p className="overview-schedule-note">Couldn’t load resort availability.</p>
-                      : resortDay.stays.length === 0 ? <p className="overview-schedule-note">No resort stays on this date.</p>
-                      : resortDay.stays.map(stay => <Link key={stay.id} href={`/admin/resort/${stay.id}`} className="overview-stay">
-                        <span><strong>{stay.customer_name}</strong><small>{resortStayTime(stay)} · {stay.guest_count} guests</small></span>
-                        <span>{resortStatusLabels[stay.status]} <ChevronRight size={15} aria-hidden="true" /></span>
-                      </Link>)}
-                    {resortReserved && <p className="overview-private-day">Public court bookings are closed for this resort stay.</p>}
-                  </div>}
-                  <div className="court-timeline">
-                    {scheduledCourts.map(({ id, name }) => {
-                      const bookings = courtBookings.filter((b) => b.court_id === id).sort((a, b) => a.start_hour - b.start_hour);
-                      return <div className="timeline-row" key={id}>
-                        <div className="timeline-court"><strong>{name}</strong></div>
-                        <div className="timeline-blocks">
-                          {bookings.map((b) => (
-                            <Link key={b.id}
-                              className={b.status === "confirmed" ? "block-confirmed" : b.status === "blocked" ? "block-closed" : "block-pending"}
-                              href={demo ? "/demo?tab=bookings" : b.status === "blocked" ? `/admin?date=${date}` : reservationsForDateHref(date, b.reference)}
-                              onClick={demo ? (event) => { event.preventDefault(); go("bookings"); } : undefined}>
-                              <span className="timeline-guest"><strong>{b.customer_name}</strong><small>{formatHour(b.start_hour)}–{formatHour(b.start_hour + b.duration)}</small></span>
-                              <span className={`status-pill ${b.status === "confirmed" ? "status-ok" : b.status === "blocked" ? "status-muted" : "status-pending"}`}>
-                                {b.no_show_at ? "No-show" : statusName(b.status)}
-                              </span>
-                            </Link>
-                          ))}
-                          {!bookings.length && <span className="timeline-empty">{resortReserved ? "Resort guests only" : "No bookings"}</span>}
-                        </div>
-                      </div>;
-                    })}
-                    {(demo || resortDay?.stays?.length === 0) && data.openPlaySessions?.map(({ start, end, players, capacity }) => (
-                      <div className="timeline-row" key={`${start}:${end}`}>
-                        <div className="timeline-court">
-                          <strong>Open play</strong>
-                          <small>{formatHour(start)}–{formatHour(end)}</small>
-                        </div>
-                        <span className="overview-player-count">
-                          {capacity === null ? `${players} reserved` : `${players} / ${capacity} players`}
-                        </span>
-                      </div>
-                    ))}
-                    {!data.openPlaySessions && data.ready && <p className="overview-schedule-note">Open-play schedule unavailable.</p>}
-                    {scheduledCourts.length === 0 && data.openPlaySessions?.length === 0 &&
-                      <p className="overview-schedule-note">No courts scheduled for this date.</p>}
-                  </div>
-                </section>
-                <section className="console-panel overview-summary">
-                <div className="panel-heading"><h2>Daily summary</h2><button type="button" className="overview-panel-link" onClick={() => go("reports")}>Financial overview <ArrowUpRight size={15} aria-hidden="true" /></button></div>
-                <div className="metrics-grid overview-metrics">
-                <Metric
-                  label="NET COLLECTIONS"
-                  value={data.ready ? <OverviewMetricValue value={metrics.net} currency
-                    trend={data.overviewTrends && { values: data.overviewTrends.net, label: "Daily net collections over the seven days ending on the selected date" }} /> : "—"}
-                  hint="Payments received less refunds"
-                  icon={<Banknote size={19} />}
-                  tone="lime"
-                />
-                <Metric
-                  label="COURT RESERVATIONS"
-                  value={data.ready ? <OverviewMetricValue value={todayBookings.filter((b) => b.status === "confirmed").length}
-                    trend={data.overviewTrends && { values: data.overviewTrends.reservations, label: "Daily confirmed reservations over the seven days ending on the selected date" }} /> : "—"}
-                  hint="Confirmed for the selected play date"
-                  icon={<CalendarDays size={19} />}
-                  tone="lavender"
-                />
-                <Metric
-                  label="RETAIL SALES"
-                  value={data.ready ? <OverviewMetricValue value={metrics.retail} currency
-                    trend={data.overviewTrends && { values: data.overviewTrends.retail, label: "Daily retail sales over the seven days ending on the selected date" }} /> : "—"}
-                  hint="Counter sales created on this date"
-                  icon={<ShoppingBasket size={19} />}
-                  tone="peach"
-                />
-                <Metric
-                  label="COURT BALANCES"
-                  value={data.ready ? <OverviewMetricValue value={metrics.due} currency
-                    trend={data.overviewTrends && { values: data.overviewTrends.balances, label: "Outstanding balances by play date from the selected date through 30 days ahead" }} /> : "—"}
-                  hint="Confirmed court bookings in the next 30 days"
-                  icon={<Clock3 size={19} />}
-                  tone="blue"
-                />
-                </div>
-                </section>
-              </div>
-              <section className="console-panel">
-                <div className="panel-heading">
-                  <h2>Recent transactions</h2>
-                  <button type="button" className="overview-panel-link" onClick={() => go("transactions")}>
-                    View all <ArrowUpRight size={15} aria-hidden="true" />
-                  </button>
-                </div>
-                <div id="recent-transactions" tabIndex={-1} role="region" aria-label="Recent transactions">
-                  {data.sales.length ? (
-                    <ul className="overview-transactions">
-                      {data.sales.slice(recentTransactions.start, recentTransactions.end).map((s) => (
-                        <li key={s.id}>
-                          <div>
-                            <strong>{s.kind === "retail" ? "Counter sale" : s.kind === "membership" ? "Membership" : s.kind === "resort" ? "Resort reservation" : "Court booking"}</strong>
-                            <small>{s.customer_name} · {s.number}</small>
-                          </div>
-                          <div className="overview-transaction-amount">
-                            <strong>{peso(s.total_cents)}</strong>
-                            <small>{saleStatus(s)}{s.paid_cents < s.total_cents && ` · ${peso(s.total_cents - s.paid_cents)} outstanding`}</small>
-                          </div>
-                          {saleActions(s)}
-                        </li>
-                      ))}
-                    </ul>
-                  ) : <p className="overview-schedule-note">No transactions for this date.</p>}
-                </div>
-                <TablePagination {...recentTransactions} label="Recent transaction pages" anchorId="recent-transactions" />
-              </section>
+              )}
+              <DailyCards data={data} date={date} demo={demo} />
+              <OverviewCharts data={data} date={date} demo={demo} />
+              <OverviewSchedule data={data} date={date} today={today} demo={demo} resortDay={resortDay}
+                calendarHref={calendarHref} onBookings={() => go("bookings")} />
+              <RecentSales data={data} date={date} actions={saleActions} status={saleStatus}
+                onViewAll={() => go("transactions")} />
             </div>
           )}
           {tab === "pos" && <>
@@ -1963,30 +1848,6 @@ export function ClubConsole({
         </div>
       )}
     </ConsoleFrame>
-  );
-}
-function Metric({
-  label,
-  value,
-  hint,
-  icon,
-  tone,
-}: {
-  label: string;
-  value: string | React.ReactElement;
-  hint: string;
-  icon: React.ReactNode;
-  tone: string;
-}) {
-  return (
-    <article className={`metric-card ${tone}`}>
-      <div>
-        <span>{label.charAt(0) + label.slice(1).toLowerCase()}</span>
-        {icon}
-      </div>
-      {typeof value === "string" ? <strong>{value}</strong> : value}
-      <p>{hint}</p>
-    </article>
   );
 }
 function Empty({ title, text }: { title: string; text: string }) {
