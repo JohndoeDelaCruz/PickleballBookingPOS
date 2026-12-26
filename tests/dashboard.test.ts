@@ -3,6 +3,84 @@ import assert from "node:assert/strict";
 import { playerBookingActions, type BookingSummary } from "../src/lib/player-bookings";
 import { workspaceTabLocation, workspaceView } from "../src/lib/workspace";
 import { isPlayerPath } from "../src/lib/player";
+import { calendarRange, calendarTrends, chartDates, collectionScale, overviewWeek } from "../src/lib/overview-trends";
+import { demoData } from "../src/lib/demo";
+import { dayKey, reportFor } from "../src/lib/pos";
+
+test("overview aligns the Manila reporting week and keeps missing trends distinct from zero", () => {
+  const data = demoData();
+  const date = "2027-01-02";
+  assert.equal(overviewWeek(data, date, false), null);
+  data.overviewTrends = {
+    net: [-12000, 0, 30000, 0, 0, 0, 500], retail: Array(7).fill(0),
+    reservations: [2, 4, 1, 0, 0, 2, 3], balances: Array(31).fill(0),
+  };
+  const week = overviewWeek(data, date, false)!;
+  assert.equal(week.length, 7);
+  assert.deepEqual(week[0], { day: "2026-12-27", net: -12000, retail: 0, reservations: 2 });
+  assert.deepEqual(week[6], { day: date, net: 500, retail: 0, reservations: 3 });
+  data.overviewTrends.net.pop();
+  assert.equal(overviewWeek(data, date, false), null);
+});
+
+test("monthly charts split calendar weeks on Mondays and handle leap days and partial weeks", () => {
+  assert.deepEqual(chartDates("2024-02-29", "monthly"), [
+    "2024-02-01", "2024-02-05", "2024-02-12", "2024-02-19", "2024-02-26",
+  ]);
+  assert.deepEqual(chartDates("2026-02-18", "monthly"), [
+    "2026-02-01", "2026-02-02", "2026-02-09", "2026-02-16", "2026-02-23",
+  ]);
+  assert.equal(chartDates("2021-02-01", "monthly").length, 4);
+  assert.equal(chartDates("2026-03-31", "monthly").length, 6);
+  assert.deepEqual(calendarRange("2026-12-27", "monthly"), { start: "2026-12-01", end: "2027-01-01" });
+});
+
+test("monthly and yearly graphs use Manila receipt dates, refund dates and reservation play dates", () => {
+  const records = {
+    payments: [
+      { created_at: "2023-12-31T16:00:00Z", amount_cents: 125 },
+      { created_at: "2024-02-04T15:59:59Z", amount_cents: 300 },
+      { created_at: "2024-12-31T16:00:00Z", amount_cents: 999 },
+    ],
+    refunds: [{ created_at: "2024-02-04T16:00:00Z", amount_cents: 150 }],
+    sales: [{ created_at: "2024-02-29T15:59:59Z", total_cents: 210 }],
+    bookings: ["2024-01-31", "2024-02-29", "2024-03-01", "2024-12-31"].map(booking_date => ({ booking_date })),
+  };
+  const month = calendarTrends("2024-02-12", "monthly", records);
+  assert.deepEqual(month.map(d => d.net), [300, -150, 0, 0, 0]);
+  assert.deepEqual(month[4], { day: "2024-02-26", net: 0, retail: 210, reservations: 1 });
+  const year = calendarTrends("2024-12-31", "yearly", records);
+  assert.equal(year.length, 12);
+  assert.equal(year[0].net, 125);
+  assert.deepEqual(year[1], { day: "2024-02-01", net: 150, retail: 210, reservations: 1 });
+  assert.deepEqual(year[11], { day: "2024-12-01", net: 0, retail: 0, reservations: 1 });
+});
+
+test("collection scale includes zero and keeps refunds below it", () => {
+  for (const series of [[0, 0], [-250, -10], [-300, 600], [2, 2], [0, 11999999]]) {
+    const scale = collectionScale(series);
+    assert.ok(scale.ticks.includes(0));
+    for (const value of series) {
+      assert.ok(scale.y(value) >= 0 && scale.y(value) <= 100);
+      if (value < 0) assert.ok(scale.y(value) > scale.y(0));
+    }
+  }
+});
+
+test("the demo's chart totals follow the sample transactions and confirmed bookings", () => {
+  const data = demoData();
+  const day = dayKey(data.shifts[0].opened_at);
+  const week = overviewWeek(data, day, true)!;
+  assert.equal(new Set(week.map(d => d.reservations)).size, 6);
+  for (const entry of week) {
+    const report = reportFor(data, entry.day);
+    assert.equal(entry.net, report.net);
+    assert.equal(entry.retail, report.retail);
+    assert.equal(entry.reservations, data.bookings.filter(b => b.booking_date === entry.day && b.status === "confirmed").length);
+  }
+  data.payments[0].amount_cents += 100;
+  assert.equal(overviewWeek(data, day, true)![6].net, week[6].net + 100);
+});
 
 const now = Date.parse("2026-12-05T04:00:00Z");
 const confirmed: BookingSummary = {

@@ -59,6 +59,7 @@ import { useAnimatedModal } from "./use-animated-modal";
 import { TablePagination, useTablePage } from "./table-pagination";
 import { OnDutyControl, RegisterControl, RegisterShiftDialog } from "./register-day";
 import { OverviewMetricValue } from "./overview-metric-value";
+import { OverviewCharts } from "./overview-charts";
 import { ProductPhoto, ProductPhotoField } from "./product-photo";
 import { prepareProductPhoto, previewProductPhoto, productPhotoUrl } from "@/lib/product-photo";
 import type { RegisterDay as RegisterData } from "@/lib/register";
@@ -760,6 +761,7 @@ export function ClubConsole({
                   </button>}
                   </div>
                 </section>
+                <OverviewCharts data={data} date={date} demo={demo} />
                 <section className="console-panel overview-schedule">
                   <div className="panel-heading">
                     <h2>{date === today ? "Today's schedule" : "Schedule for this date"}</h2>

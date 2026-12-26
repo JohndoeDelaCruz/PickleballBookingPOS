@@ -1,6 +1,7 @@
 import type { PosData, Product, PosBooking } from "./pos";
 import { dayKey } from "./pos";
 import { defaultCourts } from "./courts";
+import { addDays } from "./booking";
 const id = (n: number) =>
   `00000000-0000-4000-a000-${String(n).padStart(12, "0")}`;
 export function demoData(): PosData {
@@ -157,7 +158,7 @@ export function demoData(): PosData {
       ],
       method: b.payment_reference ? "gcash" : "cash",
     }));
-  return {
+  const data: PosData = {
     courts: structuredClone(defaultCourts),
     products,
     sales: [retail, ...bookingSales],
@@ -188,4 +189,38 @@ export function demoData(): PosData {
     role: "owner",
     ready: true,
   };
+  // Give the client preview a full week of activity. Keep all sample receipts,
+  // bookings and payments in sync so changes in the demo also update its charts.
+  const priorDays = [
+    { games: 6, drinks: 3 }, { games: 3, drinks: 5 }, { games: 5, drinks: 2 },
+    { games: 2, drinks: 1 }, { games: 4, drinks: 3 }, { games: 1, drinks: 2 },
+  ];
+  priorDays.forEach(({ games, drinks }, index) => {
+    const date = addDays(today, -index - 1);
+    for (let slot = games; slot >= 0; slot--) {
+      const n = 100 + index * 10 + slot;
+      const reference = `DEMO-GC${n}`;
+      const hour = 9 + slot;
+      const amount = slot ? 20000 : retail.total_cents * drinks;
+      const created_at = `${date}T${String(hour).padStart(2, "0")}:00:00+08:00`;
+      const booking = slot ? {
+        ...bookings[2], id: id(n), reference: `RC-DEMO${n}`, booking_date: date,
+        customer_name: bookings[slot % 4].customer_name, court_id: 1 + slot % 2,
+        start_hour: hour, duration: 2, payment_reference: reference,
+      } : null;
+      if (booking) data.bookings.push(booking);
+      data.sales.push({
+        ...retail, id: id(n + 100), number: `RC-${String(data.sales.length + 1).padStart(6, "0")}`,
+        kind: booking ? "booking" : "retail", booking_id: booking?.id ?? null,
+        customer_name: booking?.customer_name ?? retail.customer_name,
+        total_cents: amount, paid_cents: amount, created_at, method: "gcash",
+        items: booking
+          ? [{ product_id: null, name: `Court ${booking.court_id} · 2 hours`, quantity: 1, price_cents: amount, cost_cents: 0 }]
+          : retail.items.map(item => ({ ...item, quantity: item.quantity * drinks })),
+      });
+      data.payments.push({ id: id(n + 200), sale_id: id(n + 100), amount_cents: amount,
+        method: "gcash", reference, created_at, shift_id: null });
+    }
+  });
+  return data;
 }
