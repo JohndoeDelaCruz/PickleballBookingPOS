@@ -4,12 +4,12 @@ import styles from "./workspace-skeleton.module.css";
 
 const labels: Record<WorkspaceView, string> = {
   overview: "venue overview", pos: "point of sale", bookings: "reservations",
-  inventory: "inventory", transactions: "transactions", reports: "sales reports",
+  inventory: "inventory", transactions: "transactions", reports: "financial overview",
   expenses: "expenses",
   access: "account access",
   memberships: "membership applications",
   resort: "resort reservations", "paddle-stack": "Paddle Stack", "pickup-orders": "pickup orders",
-  calendar: "court calendar", finance: "booking finance", settings: "venue settings", account: "account settings",
+  calendar: "court calendar", finance: "reports", settings: "venue settings", account: "account settings",
 };
 const tones = ["lime", "lavender", "peach", "blue"];
 
@@ -76,9 +76,11 @@ function Calendar({ courtCount = 2 }: { courtCount?: number }) {
     </div>)}
   </div></>;
 }
-function Finance({ courtCount = 2, daily = false }: { courtCount?: number; daily?: boolean }) {
-  return <><div className="workspace-tabs"><Block className={styles.tab} /><Block className={styles.tab} /></div><Toolbar />
-    {daily ? <><div className="finance-day-totals">{Array.from({ length: Math.min(8, courtCount + 2) }, (_, index) => <div key={index}><Block className={styles.label} /><Block className={styles.value} /><Block className={styles.hint} /></div>)}</div><Panel><Fields count={2} /></Panel><Table columns={8} rows={4} /></>
+type FinanceView = "revenue" | "month" | "daily";
+function Finance({ courtCount = 2, view }: { courtCount?: number; view: FinanceView }) {
+  return <><div className="workspace-tabs"><Block className={styles.tab} /><Block className={styles.tab} /><Block className={styles.tab} /></div><Toolbar />
+    {view === "revenue" ? <Table columns={4} rows={5} />
+      : view === "daily" ? <><div className="finance-day-totals">{Array.from({ length: Math.min(8, courtCount + 3) }, (_, index) => <div key={index}><Block className={styles.label} /><Block className={styles.value} /><Block className={styles.hint} /></div>)}</div><Panel><Fields count={2} /></Panel><Table columns={8} rows={4} /></>
       : <><Stats count={6} finance /><Block className={styles.reportNote} /><Table columns={Math.min(12, courtCount * 2 + 6)} rows={6} /></>}
   </>;
 }
@@ -94,12 +96,12 @@ function Account() {
   return <div className="workspace-account-grid"><Panel><Block className={styles.line} /><div className={styles.stack}>{Array.from({ length: 3 }, (_, index) => <div className={styles.field} key={index}><Block className={styles.label} /><Block className={styles.input} /></div>)}</div><Block className={styles.button} /></Panel>
     <Panel><Block className={styles.label} /><Block className={styles.line} /><Block className={styles.description} /></Panel></div>;
 }
-function Reports() {
-  return <><Stats /><Panel className="collection-methods"><Block className={styles.line} /><Block className={styles.line} /></Panel><Table rows={3} /></>;
+function FinancialOverview() {
+  return <><Stats /><Panel><Block className={styles.line} /><Block className={styles.line} /></Panel></>;
 }
 
-export function WorkspaceSkeleton({ view, heading = true, courtCount, financeView = "month" }: {
-  view: WorkspaceView; heading?: boolean; courtCount?: number; totalCourtCount?: number; financeView?: "daily" | "month";
+export function WorkspaceSkeleton({ view, heading = true, courtCount, financeView = "revenue" }: {
+  view: WorkspaceView; heading?: boolean; courtCount?: number; totalCourtCount?: number; financeView?: FinanceView;
 }) {
   return <>
     <p className="sr-only" role="status">Loading {labels[view]}…</p>
@@ -110,10 +112,10 @@ export function WorkspaceSkeleton({ view, heading = true, courtCount, financeVie
         : view === "pos" ? <PointOfSale />
         : view === "access" ? <><Toolbar /><Table columns={3} /></>
         : view === "calendar" ? <Calendar courtCount={courtCount} />
-        : view === "finance" ? <Finance courtCount={courtCount} daily={financeView === "daily"} />
+        : view === "finance" ? <Finance courtCount={courtCount} view={financeView} />
         : view === "settings" ? <Settings />
         : view === "account" ? <Account />
-        : view === "reports" ? <Reports />
+        : view === "reports" ? <FinancialOverview />
         : view === "expenses" ? <><div className={styles.toolbar}><Block className={styles.action} /></div><Table /></>
         : <>{view === "inventory" && <div className={styles.summary}><Block /><Block /><Block /></div>}<Toolbar /><Table columns={view === "inventory" ? 6 : 5} /></>}
     </div>

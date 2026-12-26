@@ -10,7 +10,7 @@ export const workspaceTabs = [
   { id: "bookings", label: "Court reservations" },
   { id: "inventory", label: "Inventory" },
   { id: "transactions", label: "Transactions" },
-  { id: "reports", label: "Collections report" },
+  { id: "reports", label: "Financial overview" },
 ] as const;
 
 export type WorkspaceTab = (typeof workspaceTabs)[number]["id"];
@@ -30,6 +30,7 @@ export function workspaceTabLocation(current: string, tab: WorkspaceTab, review 
   const previous = workspaceTab(params.get("tab"));
   if (previous === tab && (params.get("review") === "1") === review) return current;
   params.set("tab", tab);
+  if (tab !== "reports") params.delete("period");
   if (previous !== "bookings" || tab !== "bookings") {
     params.delete("scope");
     params.delete("q");

@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { courtBalance, moneyPeriod, summarizeRevenue } from "../src/lib/money";
 import {
   financeDaySchema,
   isReportMonth,
@@ -12,6 +13,36 @@ import {
   dayCsv,
   type FinanceBooking,
 } from "../src/lib/finance";
+
+test("financial overview periods exclude the next day or month", () => {
+  assert.deepEqual(moneyPeriod("2028-02-29"), { start: "2028-02-29", end: "2028-03-01" });
+  assert.deepEqual(moneyPeriod("2028-12"), { start: "2028-12-01", end: "2029-01-01" });
+});
+
+test("payment methods and revenue sources reconcile, including refunds of earlier sales", () => {
+  const totals = summarizeRevenue([
+    { method: "gcash", amount_cents: 12501, sale: { kind: "booking" } },
+    { method: "card", amount_cents: 5000, sale: { kind: "booking" } },
+    { method: "gcash", amount_cents: 10000, sale: { kind: "resort" } },
+    { method: "card", amount_cents: 4000, sale: { kind: "membership" } },
+  ], [{ method: "cash", amount_cents: 203, sale: { kind: "retail" } }]);
+  assert.deepEqual([totals.received, totals.refunded, totals.net], [31501, 203, 31298]);
+  assert.deepEqual(totals.sources.map(row => [row.kind, row.net]), [
+    ["booking", 17501], ["resort", 10000], ["membership", 4000], ["retail", -203],
+  ]);
+  assert.deepEqual(totals.methods.map(row => [row.method, row.net]), [
+    ["cash", -203], ["gcash", 22501], ["card", 9000],
+  ]);
+  assert.deepEqual(summarizeRevenue([], []).methods, []);
+});
+
+test("court balances only include confirmed bookings and preserve centavos", () => {
+  assert.equal(courtBalance([
+    { status: "confirmed", total_amount: 500.01, paid_amount: 200.09 },
+    { status: "pending", total_amount: 360, paid_amount: 0 },
+    { status: "cancelled", total_amount: 100, paid_amount: 50 },
+  ]), 29992);
+});
 
 test("finance periods handle leap months, year boundaries, invalid dates, and selected play dates", () => {
   assert.deepEqual(reportPeriod("2028-02", "2028-02-29"), {

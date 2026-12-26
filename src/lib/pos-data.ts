@@ -6,7 +6,7 @@ import { resolveSchedule } from "./schedule";
 import type { CalendarBooking } from "./types";
 import type { WorkspaceRole } from "./session-access";
 
-async function readPosRows<Row>(read: (start: number, end: number) => PromiseLike<{
+export async function readPosRows<Row>(read: (start: number, end: number) => PromiseLike<{
   data: Row[] | null;
   error: PostgrestError | null;
 }>) {

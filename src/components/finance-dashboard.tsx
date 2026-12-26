@@ -24,6 +24,8 @@ import {
   type PaymentMethod,
 } from "@/lib/finance";
 import { financePageSize } from "@/lib/finance";
+import { saleKinds, type Revenue } from "@/lib/money";
+import { peso } from "@/lib/pos";
 import { statusLabels } from "@/lib/types";
 import { saveBookingFinance, saveFinanceDay } from "@/app/actions";
 import { Modal } from "./modal";
@@ -40,6 +42,7 @@ import { TablePagination, useTablePage } from "./table-pagination";
 type Period = { month: string; date: string; start: string; end: string };
 export function FinanceDashboard({
   period,
+  revenue,
   days,
   notes,
   bookings,
@@ -48,6 +51,7 @@ export function FinanceDashboard({
   courts = defaultCourts,
 }: {
   period: Period;
+  revenue: Revenue | null;
   days: FinanceDay[];
   notes: FinanceDayNotes;
   bookings: FinanceBooking[];
@@ -57,7 +61,8 @@ export function FinanceDashboard({
 }) {
   const router = useRouter();
   const params = useSearchParams();
-  const view = params.get("view") === "daily" ? "daily" : "month";
+  const selected = params.get("view");
+  const view = selected === "daily" || selected === "month" ? selected : "revenue";
   const totals = sumFinance(days);
   const monthlyRows = useTablePage(days.length, period.month);
   const daily = days.find((d) => d.report_date === period.date)!;
@@ -91,7 +96,7 @@ export function FinanceDashboard({
   }
   return (
     <>
-      <WorkspacePageHeading title="Booking finance" actions={
+      <WorkspacePageHeading title="Reports" actions={
         <div className="finance-actions">
           <button
             className="icon-button"
@@ -110,18 +115,20 @@ export function FinanceDashboard({
           </a>
         </div>
       } />
-      {!refreshing && <WorkspaceTabs id="finance" label="Booking finance views" value={view}
-        items={[{ id: "month", label: "Monthly summary" }, { id: "daily", label: "Daily records" }]} onChange={(next) => {
+      {!refreshing && <WorkspaceTabs id="finance" label="Reports" value={view}
+        items={[{ id: "revenue", label: "Revenue by source" }, { id: "month", label: "Court performance" }, { id: "daily", label: "Daily court records" }]} onChange={(next) => {
           const url = new URL(window.location.href);
           url.searchParams.set("view", next);
           window.history.replaceState(null, "", url);
         }} />}
       {refreshing && <WorkspaceSkeleton view="finance" financeView={view} heading={false} courtCount={courts.length} />}
       <div hidden={refreshing}>
-      <div id="finance-panel-month" role="tabpanel" aria-labelledby="finance-tab-month" hidden={view !== "month"} tabIndex={0}>
-      <div className="finance-toolbar">
+      {view !== "daily" && <div className="finance-toolbar">
         <div>
           <h3>{monthLabel(period.month)}</h3>
+          <p className="small-print">{view === "revenue"
+            ? "Payments and refunds by the date recorded (Philippine time)."
+            : "Court, open-play and equipment totals by play date in the Philippines."}</p>
         </div>
         <label className="field">
           <span>Report month</span>
@@ -132,14 +139,39 @@ export function FinanceDashboard({
             max="2100-12"
             onChange={(e) =>
               e.target.value &&
-              router.push(`/admin/finance?month=${e.target.value}&view=month`)
+              router.push(`/admin/finance?month=${e.target.value}&view=${view}`)
             }
           />
         </label>
-      </div>
+      </div>}
+      <section id="finance-panel-revenue" role="tabpanel" aria-labelledby="finance-tab-revenue" hidden={view !== "revenue"} tabIndex={0}>
+        {revenue ? <div className="panel finance-month-panel">
+          <div className="table-scroll" tabIndex={0} role="region" aria-label="Revenue by source">
+            <table className="admin-table finance-month-table finance-revenue-table">
+              <caption className="sr-only">Revenue by payment date for {monthLabel(period.month)}</caption>
+              <thead><tr>
+                <th scope="col">Source</th>
+                <th scope="col">Received</th>
+                <th scope="col">Refunded</th>
+                <th scope="col">Net collections</th>
+              </tr></thead>
+              <tbody>{revenue.sources.map(row => <tr key={row.kind}>
+                <th scope="row">{saleKinds[row.kind]}</th>
+                <td>{peso(row.received)}</td><td>{peso(row.refunded)}</td><td>{peso(row.net)}</td>
+              </tr>)}</tbody>
+              <tfoot><tr>
+                <th scope="row">Month total</th>
+                <td>{peso(revenue.received)}</td><td>{peso(revenue.refunded)}</td><td>{peso(revenue.net)}</td>
+              </tr></tfoot>
+            </table>
+          </div>
+          <p className="panel-empty-note">Court bookings include open play and equipment rentals. Court performance shows the breakdown by play date, including bookings from before the POS launched.</p>
+        </div> : <p role="alert" className="error-message">Revenue couldn’t be loaded. Refresh to try again.</p>}
+      </section>
+      <div id="finance-panel-month" role="tabpanel" aria-labelledby="finance-tab-month" hidden={view !== "month"} tabIndex={0}>
       <div className="finance-stats">
         <div className="panel stat-card">
-          <span>Collected payments</span>
+          <span>Court collections</span>
           <strong>{money(totals.total_sales)}</strong>
           <small>
             {totals.confirmed_bookings} confirmed{" "}
@@ -169,9 +201,9 @@ export function FinanceDashboard({
           </small>
         </div>
         <div className="panel stat-card">
-          <span>Open-play sales</span>
-          <strong>{money(totals.open_play_sales)}</strong>
-          <small>{totals.open_play_players} players</small>
+          <span>Equipment rentals</span>
+          <strong>{money(totals.equipment_sales)}</strong>
+          <small>Included in court collections</small>
         </div>
       </div>
       <details className="workspace-disclosure finance-report-note">
@@ -285,16 +317,16 @@ export function FinanceDashboard({
             <small>{daily.open_play_players} players</small>
           </div>
           <div>
-            <span>Day’s collections</span>
+            <span>Equipment rentals</span>
+            <strong>{money(daily.equipment_sales)}</strong>
+            <small>Included in court collections</small>
+          </div>
+          <div>
+            <span>Day’s court collections</span>
             <strong>{money(daily.total_sales)}</strong>
             <small>{daily.confirmed_bookings} reservations</small>
           </div>
         </div>
-        {Number(daily.equipment_sales) !== 0 && <p className="small-print">
-          Equipment rental sales:{" "}
-          <strong>{money(daily.equipment_sales)}</strong>. Included in the day’s
-          collections; court and open-play amounts above exclude rental.
-        </p>}
         {paidMethods.length > 0 ? <div className="finance-payment-totals">
           {paidMethods.map((method) => (
             <div key={method}>

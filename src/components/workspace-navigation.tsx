@@ -4,7 +4,7 @@ import { DashboardLink } from "./dashboard-link";
 import { usePathname, useSearchParams } from "next/navigation";
 import {
   LayoutDashboard, ShoppingBasket, CalendarDays, Package, ReceiptText,
-  ChartNoAxesCombined, Settings2, ListOrdered, Wallet, ShieldCheck, IdCard, ShoppingBag, BedDouble,
+  ChartNoAxesCombined, FileChartColumn, Settings2, ListOrdered, Wallet, ShieldCheck, IdCard, ShoppingBag, BedDouble,
   type LucideIcon,
 } from "lucide-react";
 import { workspaceTabs, type WorkspaceTab } from "@/lib/workspace";
@@ -39,7 +39,7 @@ const groups: NavigationGroup[] = [
     { tab: "reports" },
     { tab: "transactions" },
     { href: expensesPath, label: "Expenses", icon: Wallet },
-    { href: "/admin/finance", label: "Booking finance", icon: ChartNoAxesCombined, requires: "manager" },
+    { href: "/admin/finance", label: "Reports", icon: FileChartColumn, requires: "manager" },
   ] },
   { label: "Settings", items: [
     { href: "/admin/settings", label: "Venue settings", icon: Settings2, requires: "manager" },

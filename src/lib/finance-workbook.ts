@@ -1,5 +1,6 @@
 import writeExcelFile, { type CellObject, type Row } from "write-excel-file/node";
 import type { Court } from "./courts";
+import { saleKinds, type Revenue } from "./money";
 import {
   courtFinance,
   monthFinanceRows,
@@ -106,8 +107,29 @@ function columns(widths: number[]) {
   return widths.map((width) => ({ width }));
 }
 
+function revenueSheet(revenue: Revenue, period: string) {
+  return {
+    ...sheetStyle,
+    sheet: "Revenue by source",
+    columns: columns([30, 20, 20, 22]),
+    data: [
+      title("Revenue by payment date"),
+      [summaryLabel("Period (PHT)"), period],
+      [],
+      headerRow(["Source", "Received", "Refunded", "Net collections"]),
+      ...revenue.sources.map(row => [
+        saleKinds[row.kind], currency(row.received / 100), currency(row.refunded / 100), currency(row.net / 100),
+      ]),
+      [summaryLabel("Total"), currency(revenue.received / 100), currency(revenue.refunded / 100), currency(revenue.net / 100)],
+      [],
+      [{ value: "Payments and refunds count on the date recorded. Court bookings include open play and equipment rentals.",
+        columnSpan: 4, wrap: true, height: 32 }, null, null, null],
+    ],
+  };
+}
+
 export function dailyFinanceWorkbook(
-  bookings: FinanceBooking[], notes: FinanceDayNotes, day: FinanceDay, courts: Court[],
+  bookings: FinanceBooking[], notes: FinanceDayNotes, day: FinanceDay, courts: Court[], revenue: Revenue,
 ) {
   const [headers, ...rows] = reservationFinanceRows(bookings, courts);
   // Keep the booking and payment columns up front, with supporting details to the right.
@@ -119,7 +141,7 @@ export function dailyFinanceWorkbook(
       sheet: "Daily summary",
       columns: columns([28, 19, 3, 25, 18]),
       data: [
-        title("Daily booking finance"),
+        title("Daily court performance"),
         [summaryLabel("Play date (PHT)"), dateCell(day.report_date)],
         noteRow("Worker on duty", notes.worker_on_duty),
         noteRow("Manager notes", notes.manager_notes),
@@ -138,10 +160,11 @@ export function dailyFinanceWorkbook(
       stickyColumnsCount: 2,
       data: detail,
     },
+    revenueSheet(revenue, day.report_date),
   ], workbookStyle).toBuffer();
 }
 
-export function monthlyFinanceWorkbook(days: FinanceDay[], courts: Court[], month: string) {
+export function monthlyFinanceWorkbook(days: FinanceDay[], courts: Court[], month: string, revenue: Revenue) {
   const [headers, ...rows] = monthFinanceRows(days, courts);
   const labels = headers.map(String);
   const detail = tableData(labels, rows, true);
@@ -151,8 +174,8 @@ export function monthlyFinanceWorkbook(days: FinanceDay[], courts: Court[], mont
       sheet: "Monthly summary",
       columns: columns([28, 19, 3, 25, 18]),
       data: [
-        title("Monthly booking finance"),
-        [summaryLabel("Report month (PHT)"), monthLabel(month)],
+        title("Monthly court performance"),
+        [summaryLabel("Play month (PHT)"), monthLabel(month)],
         [],
         ...summaryRows(sumFinance(days), courts),
       ],
@@ -165,5 +188,6 @@ export function monthlyFinanceWorkbook(days: FinanceDay[], courts: Court[], mont
       stickyColumnsCount: 1,
       data: detail,
     },
+    revenueSheet(revenue, monthLabel(month)),
   ], workbookStyle).toBuffer();
 }

@@ -12,7 +12,6 @@ import {
   Shirt,
   Package,
   ReceiptText,
-  ChartNoAxesCombined,
   ArrowUpRight,
   Plus,
   Minus,
@@ -23,12 +22,12 @@ import {
   Check,
   Download,
   Printer,
-  RefreshCw,
   Clock3,
   CheckCircle2,
   AlertTriangle,
 } from "lucide-react";
 import { WorkspaceSkeleton } from "./workspace-skeleton";
+import { FinancialOverview } from "./financial-overview";
 import { ConsoleFrame } from "./console-frame";
 import { demoData } from "@/lib/demo";
 import { applyDemoCommand } from "@/lib/demo-command";
@@ -128,6 +127,8 @@ export function ClubConsole({
   const [isNavigating, startNavigation] = useTransition();
   const [selectedDate, setDate] = useState(initialDate);
   const date = demo || isNavigating ? selectedDate : initialDate;
+  const monthly = tab === "reports" && params.get("period") === "month";
+  const period = monthly ? date.slice(0, 7) : date;
   const [catalogSearch, setSearch] = useState("");
   const search = tab === "bookings" ? reservationQuery : catalogSearch;
   const [category, setCategory] = useState("All items");
@@ -224,12 +225,10 @@ export function ClubConsole({
   const transactionRows = data.sales.filter((s) =>
     `${s.number} ${s.customer_name}`.toLowerCase().includes(search.toLowerCase()),
   );
-  const dailySales = data.sales.filter((s) => dayKey(s.created_at) === date);
   const reservations = useTablePage(reservationRows.length, `${initialDate}:${tab}:${reviewOnly}:${dayOnly}:${search}`);
   const inventory = useTablePage(inventoryProducts.length, `${tab}:${search}:${lowStockOnly}`);
   const transactions = useTablePage(transactionRows.length, `${initialDate}:${tab}:${search}`);
   const recentTransactions = useTablePage(data.sales.length, `${initialDate}:${tab}`, 5);
-  const collections = useTablePage(dailySales.length, `${initialDate}:${tab}`);
   const paymentReviews = new Map(data.paymentReviews?.map((b) => [b.id, b]));
   useEffect(() => {
     if (demo || (tab !== "overview" && tab !== "bookings") || modal || reservationAction || isNavigating || !data.ready) return;
@@ -342,9 +341,8 @@ export function ClubConsole({
       setBusy(false);
     }
   }
-  function exportCsv() {
-    const collections = tab === "reports";
-    const rows = [
+  function exportCsv(collections: boolean) {
+    const csv = collections ? collectionsCsv(data, date) : toCsv([
       [
         "Date",
         "Sale",
@@ -363,8 +361,7 @@ export function ClubConsole({
           (s.paid_cents / 100).toFixed(2),
           (s.refunded_cents / 100).toFixed(2),
         ]),
-    ];
-    const csv = collections ? collectionsCsv(data, date) : toCsv(rows);
+    ]);
     const url = URL.createObjectURL(
       new Blob([csv], { type: "text/csv;charset=utf-8" }),
     );
@@ -373,7 +370,7 @@ export function ClubConsole({
     a.download = `${collections ? "collections" : "transactions"}-${date}.csv`;
     a.click();
     URL.revokeObjectURL(url);
-    showToast(collections ? "Collections export downloaded." : "Transactions export downloaded.");
+    showToast(collections ? "Payments CSV downloaded." : "Sales CSV downloaded.");
   }
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -633,7 +630,7 @@ export function ClubConsole({
         <div
           className={`console-content ${tab === "pos" ? "pos-content" : ""}`}
         >
-          {!data.ready && (
+          {!data.ready && tab !== "reports" && (
             <div className="console-setup">
               <AlertTriangle size={24} />
               <div>
@@ -651,21 +648,31 @@ export function ClubConsole({
           )}
           <WorkspacePageHeading title={tab === "overview" && date === today ? "Today" : workspaceTabs.find((item) => item.id === tab)!.label}
             description={tab === "overview" ? formatDate(date, { weekday: "long", month: "long", day: "numeric", year: "numeric" }) : undefined} actions={<>
+              {tab === "reports" && <div className="money-period" role="group" aria-label="Reporting period">
+                {["Daily", "Monthly"].map(label => <button type="button" key={label}
+                  aria-pressed={monthly === (label === "Monthly")} onClick={() => {
+                    const url = new URL(window.location.href);
+                    if (label === "Monthly") url.searchParams.set("period", "month");
+                    else url.searchParams.delete("period");
+                    if (url.href !== window.location.href) window.history.pushState(null, "", url);
+                  }}>{label}</button>)}
+              </div>}
               {["overview", "transactions", "reports", "bookings"].includes(
                 tab,
               ) && (
                 <label className="console-date">
                   <CalendarDays size={16} />
                   <input
-                    type="date"
-                    aria-label={tab === "overview" || tab === "bookings" ? "View date" : "Report date"}
-                    value={date}
-                    min="2000-01-01"
-                    max="2100-12-31"
+                    key={monthly ? "month" : "date"}
+                    type={monthly ? "month" : "date"}
+                    aria-label={monthly ? "Report month" : tab === "overview" || tab === "bookings" ? "View date" : "Report date"}
+                    value={period}
+                    min={monthly ? "2000-01" : "2000-01-01"}
+                    max={monthly ? "2100-12" : "2100-12-31"}
                     onChange={(e) => {
-                      if (!e.target.validity.valid || !isValidDate(e.target.value)) return;
-                      setDate(e.target.value);
-                      const nextDate = e.target.value;
+                      const nextDate = monthly ? `${e.target.value}-01` : e.target.value;
+                      if (!e.target.validity.valid || !isValidDate(nextDate)) return;
+                      setDate(nextDate);
                       if (!demo) {
                         const url = new URL(window.location.href);
                         url.searchParams.set("date", nextDate);
@@ -694,12 +701,14 @@ export function ClubConsole({
                   {resortReserved ? "Manage guest courts" : bookCourtHref === calendarHref ? "Court calendar" : "New court booking"} <ArrowUpRight size={16} />
                 </Link>
               ))}
-              {["reports", "transactions"].includes(tab) && (
-                <button className="console-button" onClick={exportCsv}>
-                  <Download size={16} />
-                  Export CSV
+              {tab === "transactions" && <>
+                <button type="button" className="console-button" disabled={!data.ready || isNavigating} onClick={() => exportCsv(false)}>
+                  <Download size={15} /> Sales CSV
                 </button>
-              )}
+                <button type="button" className="console-button" disabled={!data.ready || isNavigating} onClick={() => exportCsv(true)}>
+                  <Download size={15} /> Payments CSV
+                </button>
+              </>}
             </>} />
           {isNavigating && <WorkspaceSkeleton view={tab} heading={false}
             courtCount={activeCourts(data.courts).length} />}
@@ -807,7 +816,7 @@ export function ClubConsole({
                   </div>
                 </section>
                 <section className="console-panel overview-summary">
-                <div className="panel-heading"><h2>Daily summary</h2><button type="button" className="overview-panel-link" onClick={() => go("reports")}>View sales report <ArrowUpRight size={15} aria-hidden="true" /></button></div>
+                <div className="panel-heading"><h2>Daily summary</h2><button type="button" className="overview-panel-link" onClick={() => go("reports")}>Financial overview <ArrowUpRight size={15} aria-hidden="true" /></button></div>
                 <div className="metrics-grid overview-metrics">
                 <Metric
                   label="NET COLLECTIONS"
@@ -1377,86 +1386,9 @@ export function ClubConsole({
               <TablePagination {...transactions} label="Transaction pages" anchorId="transaction-table" />
             </section>
           )}
-          {tab === "reports" && (
-            <>
-              <div className="metrics-grid">
-                <Metric
-                  label="NET COLLECTED"
-                  value={data.ready ? peso(metrics.net) : "—"}
-                  hint="Money received minus refunds"
-                  icon={<ChartNoAxesCombined size={19} />}
-                  tone="lavender"
-                />
-                <Metric
-                  label="COURT BALANCE TO COLLECT"
-                  value={data.ready ? peso(metrics.due) : "—"}
-                  hint="Confirmed court bookings in the next 30 days"
-                  icon={<Clock3 size={19} />}
-                  tone="blue"
-                />
-                <Metric
-                  label="MONEY RECEIVED"
-                  value={data.ready ? peso(metrics.collected) : "—"}
-                  hint="Verified payments on the selected date"
-                  icon={<Banknote size={19} />}
-                  tone="lime"
-                />
-                <Metric
-                  label="REFUNDS RETURNED"
-                  value={data.ready ? peso(metrics.refunded) : "—"}
-                  hint="Manual refunds recorded on this date"
-                  icon={<RefreshCw size={19} />}
-                  tone="peach"
-                />
-              </div>
-              <section className="console-panel collection-methods">
-                <div className="panel-heading">
-                  <h2>Payment methods</h2>
-                  <span className="subtle-pill">Net of refunds</span>
-                </div>
-                <div className="payment-breakdown">
-                  {[
-                    ["Cash", metrics.cash, "lime"],
-                    ["GCash", metrics.gcash, "lavender"],
-                    ["Other methods", metrics.other, "lime"],
-                  ].filter(([label, value]) => label !== "Other methods" || value !== 0).map(([label, n, tone]) => (
-                    <div key={String(label)}>
-                      <div>
-                        <strong>{String(label)}</strong>
-                        <b>{peso(Number(n))}</b>
-                      </div>
-                      <div className="report-bar">
-                        <i
-                          className={String(tone)}
-                          style={{
-                            width: `${Math.max(0, Math.min(100, (Number(n) / Math.max(metrics.collected, 1)) * 100))}%`,
-                          }}
-                        />
-                      </div>
-                    </div>
-                  ))}
-                </div>
-                <details className="workspace-disclosure report-note">
-                  <summary>How collections are counted</summary>
-                  <p>
-                  Collections follow the payment date. A reservation fee and
-                  its later balance are separate receipts of money. Collections
-                  before the POS launch are available in Booking finance.
-                  </p>
-                </details>
-              </section>
-              <section className="console-panel">
-                <div className="panel-heading">
-                  <h2>Sales on {formatDate(date)}</h2>
-                  <button onClick={exportCsv}>
-                    <Download size={15} />
-                    Export
-                  </button>
-                </div>
-                {tableSales(dailySales.slice(collections.start, collections.end), "collection-sales-table", "Sales for the selected date")}
-                <TablePagination {...collections} label="Collection sales pages" anchorId="collection-sales-table" />
-              </section>
-            </>
+          {tab === "reports" && !isNavigating && (
+            <FinancialOverview key={period} period={period} sample={demo ? data : undefined}
+              onTransactions={() => go("transactions")} />
           )}
           </div>
         </div>

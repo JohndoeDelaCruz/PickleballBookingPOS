@@ -1311,9 +1311,75 @@
 .club-app .pos-register > summary { width: fit-content; }
 .club-app .pos-register > .console-panel { width: min(100%, 440px); }
 .club-app .pos-register > .console-panel > div + div { border-block-start: 1px solid var(--line); }
-.club-app .collection-methods { margin-block-end: 18px; }
+.club-app .money-period {
+  display: flex;
+  padding: 4px;
+  background: #eaeaee;
+  border-radius: var(--dashboard-control-radius);
+}
+.club-app .money-period button {
+  padding: 8px 12px;
+  min-height: 36px;
+  font-size: 14px;
+  color: var(--muted);
+  background: transparent;
+  border: 0;
+  border-radius: 8px;
+}
+.club-app .money-period button[aria-pressed="true"] {
+  background: white;
+  color: var(--dashboard-selected-ink);
+  font-weight: 650;
+}
+.club-app .console-date input[type="month"] { width: 165px; }
 .club-app .settings-readiness > summary { padding: 18px 24px; }
 .club-app .finance-report-note { margin: 0 0 24px; }
+.club-app .finance-revenue-table { min-width: 100%; }
+@media (max-width: 620px) {
+  .club-app .workspace-tabs:has(#finance-tab-revenue) {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-items: stretch;
+    gap: 2px;
+  }
+  .club-app .workspace-tabs:has(#finance-tab-revenue) > button {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    padding: 8px 3px;
+    font-size: 13px;
+    line-height: 1.35;
+  }
+  #finance-panel-revenue .table-scroll { max-height: none; }
+  #finance-panel-revenue :is(table, thead, tbody, tfoot) { display: block; position: static; }
+  #finance-panel-revenue :is(thead, tfoot) { background: var(--dashboard-subtle); }
+  #finance-panel-revenue tr {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1.2fr;
+    padding: 12px 14px;
+    gap: 6px;
+    border-bottom: 1px solid var(--line);
+  }
+  #finance-panel-revenue :is(td, th) {
+    position: static;
+    background: transparent;
+    padding: 0;
+    border: none;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    font-size: 13px;
+  }
+  #finance-panel-revenue thead th:first-child {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+  #finance-panel-revenue th[scope="row"] {
+    grid-column: 1 / -1;
+    font-weight: 600;
+    color: var(--ink);
+  }
+  #finance-panel-revenue tr > :nth-child(2) { text-align: left; }
+  #finance-panel-revenue tr > :last-child { font-weight: 650; }
+}
 .club-app .finance-toolbar { gap: 16px; margin-bottom: 22px; }
 .club-app .finance-toolbar h3 { font-size: 20px; font-weight: 550; }
 .club-app .finance-daily-section { margin-top: 0; padding-top: 0; border-top: 0; }

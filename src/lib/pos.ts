@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { Court } from "./courts";
 import { toCsv, type PaymentMethod } from "./finance";
+import { courtBalance } from "./money";
 
 export type Product = {
   id: string;
@@ -187,14 +188,7 @@ export function reportFor(data: PosData, day: string) {
     retail: sales
       .filter((p) => p.kind === "retail")
       .reduce((s, p) => s + p.total_cents, 0),
-    due: data.bookings
-      .filter((b) => b.status === "confirmed")
-      .reduce(
-        (s, b) =>
-          s +
-          Math.round((Number(b.total_amount) - Number(b.paid_amount)) * 100),
-        0,
-      ),
+    due: courtBalance(data.bookings),
   };
 }
 export function collectionsCsv(data: PosData, day: string) {
