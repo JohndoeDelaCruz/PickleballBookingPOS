@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
-import { bookingSchema, openPlaySchema } from "@/lib/booking";
+import { bookingSchema, openPlaySchema, upcomingBookingFilters } from "@/lib/booking";
 import { getVenue } from "@/lib/data";
 import { financeBookingSchema, financeDaySchema } from "@/lib/finance";
 import { z } from "zod";
@@ -10,13 +10,53 @@ import { balancePaymentSchema } from "@/lib/payment";
 import { venueSectionPatch, type VenueSectionField, type VenueSectionPatch } from "@/lib/venue-setting";
 import type { VenueSettings } from "@/lib/types";
 import { scheduleConfigSchema } from "@/lib/schedule";
-import { courtSchema, deleteCourtSchema, type Court } from "@/lib/courts";
+import { courtHistorySchema, courtSchema, deleteCourtSchema, historyFilters, historyPageSize,
+  type Court, type CourtHistoryPage } from "@/lib/courts";
 import {
   bookingError,
   requestCustomerBooking,
   type CustomerBookingAction,
   type CustomerBookingResult,
 } from "@/lib/customer-request";
+
+export async function getCourtHistory(input: unknown): Promise<CourtHistoryPage | null> {
+  const parsed = courtHistorySchema.safeParse(input);
+  if (!parsed.success) return null;
+  const { id, filter, page } = parsed.data;
+  try {
+    const db = await staffClient();
+    const now = new Date();
+    const { dateFilter, statusFilter } = upcomingBookingFilters(now);
+    const offset = (page - 1) * historyPageSize;
+    // Match delete_court's full history check. Only load names for the requested page.
+    const results = await Promise.all(historyFilters.map(async category => {
+      const selected = category === filter;
+      const query = db.from("bookings")
+        .select("id,reference,booking_date,start_hour,duration,customer_name,status,payment_rejected_at,no_show_at,hold_expires_at",
+          { count: "exact", head: !selected })
+        .eq("court_id", id);
+      if (category === "upcoming") query.or(dateFilter).or(statusFilter);
+      else if (category === "expired") query.or(`status.eq.expired,and(status.eq.awaiting_payment,hold_expires_at.lte.${now.toISOString()})`);
+      else if (category !== "all") query.eq("status", category);
+      if (selected) query.order("booking_date", { ascending: category === "upcoming" })
+        .order("start_hour", { ascending: category === "upcoming" }).order("id")
+        .range(offset, offset + historyPageSize - 1);
+      const { data, count, error } = await query;
+      if (error || count === null) throw new Error("Court history unavailable");
+      return { category, count, data };
+    }));
+    const counts = Object.fromEntries(results.map(r => [r.category, r.count])) as CourtHistoryPage["counts"];
+    const rows = results.find(r => r.category === filter)?.data ?? [];
+    const entries = rows.map(({ hold_expires_at, ...row }) => ({
+      ...row,
+      status: row.status === "awaiting_payment" && hold_expires_at && Date.parse(hold_expires_at) <= now.getTime()
+        ? "expired" : row.status,
+    }));
+    return { counts, entries };
+  } catch {
+    return null;
+  }
+}
 
 export async function deleteCourt(input: unknown): Promise<{ deletedId?: number; error?: string }> {
   const parsed = deleteCourtSchema.safeParse(input);

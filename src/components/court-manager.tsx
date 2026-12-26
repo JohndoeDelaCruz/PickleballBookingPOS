@@ -2,9 +2,12 @@
 
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { CalendarDays, Plus, Save, Trash2 } from "lucide-react";
-import { deleteCourt, saveCourt } from "@/app/actions";
-import { activeCourts, type Court } from "@/lib/courts";
+import { ArrowLeft, CalendarDays, History, Plus, Save, Trash2 } from "lucide-react";
+import { deleteCourt, getCourtHistory, saveCourt } from "@/app/actions";
+import { activeCourts, historyFilters, historyPageSize, type Court, type CourtHistoryPage, type HistoryFilter } from "@/lib/courts";
+import { formatDate, formatHour } from "@/lib/booking";
+import { bookingStatusLabel } from "@/lib/types";
+import styles from "./court-history.module.css";
 import { Modal } from "./modal";
 import { useToast } from "./toast";
 import { useAnimatedModal } from "./use-animated-modal";
@@ -116,17 +119,95 @@ function CourtRow({ court, ready, onSaved, onDelete }: {
   </form>;
 }
 
+const filterLabels = {
+  all: "All records", upcoming: "Upcoming", cancelled: "Cancelled", expired: "Expired", blocked: "Court blocks",
+};
+
 function DeleteCourtModal({ court, closing, onClose, onDeleted }: {
   court: Court; closing: boolean; onClose: () => void; onDeleted: () => void;
 }) {
   const [error, setError] = useState("");
   const [pending, startTransition] = useTransition();
-  return <Modal title="Delete court?" closing={closing} onClose={() => !pending && onClose()}>
+  const [history, setHistory] = useState<{ filter: HistoryFilter; page: number; data: CourtHistoryPage | null } | null>(null);
+  const [loading, load] = useTransition();
+  const historyButton = useRef<HTMLButtonElement>(null);
+  const backButton = useRef<HTMLButtonElement>(null);
+  const list = useRef<HTMLUListElement>(null);
+  const showingHistory = history !== null;
+  useEffect(() => {
+    if (showingHistory) backButton.current?.focus();
+  }, [showingHistory]);
+  useEffect(() => {
+    if (list.current) list.current.scrollTop = 0;
+  }, [history]);
+  function viewHistory(filter: HistoryFilter = "all", page = 1) {
+    load(async () => {
+      try {
+        const data = await getCourtHistory({ id: court.id, filter, page });
+        setHistory({ filter, page, data });
+      } catch {
+        setHistory({ filter, page, data: null });
+      }
+    });
+  }
+  const counts = history?.data?.counts;
+  const bookings = counts ? counts.all - counts.blocked : 0;
+  const pages = counts && history ? Math.ceil(counts[history.filter] / historyPageSize) : 0;
+  return <Modal title={history ? "Court history" : "Delete court?"} closing={closing} onClose={() => !pending && onClose()}
+    className={history ? styles.dialog : undefined}>
+    {history ? <div className={styles.history} aria-busy={loading}>
+      <div className={styles.heading}>
+        <button className="console-button" type="button" ref={backButton} disabled={loading} onClick={() => {
+          setHistory(null);
+          requestAnimationFrame(() => historyButton.current?.focus());
+        }}><ArrowLeft size={16} aria-hidden="true" />Back</button>
+        <strong>{court.name}</strong>
+      </div>
+      {!counts || !history.data ? <div className={styles.feedback}>
+        <p role="alert">Couldn’t load court history. Check your connection and manager access.</p>
+        <button className="console-button" type="button" disabled={loading}
+          onClick={() => viewHistory(history.filter, history.page)}>Try again</button>
+      </div> : counts.all === 0 ? <p role="status">No bookings or blocks are linked to this court.</p> : <>
+        <div className={styles.summary}>
+          <strong>{bookings} {bookings === 1 ? "booking" : "bookings"} · {counts.blocked} {counts.blocked === 1 ? "block" : "blocks"}</strong>
+          <p>Even cancelled and expired bookings prevent deletion. Deactivate the court to keep its history.</p>
+        </div>
+        <div className={styles.controls}>
+          <select aria-label="Filter court history" value={history.filter} disabled={loading}
+            onChange={e => viewHistory(e.target.value as HistoryFilter)}>
+            {historyFilters.map(filter => <option key={filter} value={filter}>{filterLabels[filter]} ({counts[filter]})</option>)}
+          </select>
+          <span role="status">{loading ? "Loading…" : pages > 0 ? `Page ${history.page} of ${pages}` : "No matches"}</span>
+        </div>
+        {history.data.entries.length ? <ul className={styles.records} ref={list} aria-label="Court records" tabIndex={0}>
+          {history.data.entries.map(row => <li key={row.id}>
+            <div>
+              <strong>{row.customer_name || (row.status === "blocked" ? "Court block" : "Guest")}</strong>
+              <span data-status={row.status}>{bookingStatusLabel(row)}</span>
+            </div>
+            <div>
+              <p>{formatDate(row.booking_date, { month: "short", day: "numeric", year: "numeric" })} · {formatHour(row.start_hour)} – {formatHour(row.start_hour + row.duration)}</p>
+              <small>{row.reference}</small>
+            </div>
+          </li>)}
+        </ul> : <p>No matching records for this court.</p>}
+        {pages > 1 && <nav className={styles.controls} aria-label="Court history pages">
+          <button type="button" className="console-button" disabled={loading || history.page <= 1}
+            onClick={() => viewHistory(history.filter, history.page - 1)}>Previous</button>
+          <button type="button" className="console-button" disabled={loading || history.page >= pages}
+            onClick={() => viewHistory(history.filter, history.page + 1)}>Next</button>
+        </nav>}
+      </>}
+    </div> : <>
       <p>Delete <strong>{court.name}</strong> (Court #{court.id})? This permanently removes the court. Courts with booking or block history must be deactivated instead.</p>
       {error && <div className="error-message" role="alert">{error}</div>}
       <div className="court-delete-actions">
+        <button type="button" className={"console-button " + styles.view} ref={historyButton}
+          disabled={pending || loading} onClick={() => viewHistory()}>
+          <History size={16} aria-hidden="true" />{loading ? "Loading…" : "View history"}
+        </button>
         <button type="button" className="console-button" disabled={pending} onClick={onClose}>Cancel</button>
-        <button type="button" className="console-button court-delete-button" disabled={pending} onClick={() => {
+        <button type="button" className="console-button court-delete-button" disabled={pending || loading} onClick={() => {
           setError("");
           startTransition(async () => {
             const result = await deleteCourt({ id: court.id, revision: court.revision });
@@ -135,5 +216,6 @@ function DeleteCourtModal({ court, closing, onClose, onDeleted }: {
           });
         }}><Trash2 size={15} />{pending ? "Deleting…" : "Delete court"}</button>
       </div>
+    </>}
   </Modal>;
 }

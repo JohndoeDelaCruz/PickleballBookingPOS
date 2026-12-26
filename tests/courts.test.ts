@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFile, readdir } from "node:fs/promises";
 import { PGlite } from "@electric-sql/pglite";
 import { btree_gist } from "@electric-sql/pglite/contrib/btree_gist";
-import { activeCourts, calendarCourts, courtName, courtSchema, deleteCourtSchema, type Court } from "../src/lib/courts";
+import { activeCourts, calendarCourts, courtHistorySchema, courtName, courtSchema, deleteCourtSchema, type Court } from "../src/lib/courts";
 import { bookingSchema, canBook } from "../src/lib/booking";
 import { defaultVenue } from "../src/lib/types";
 import { courtFinance, financeMetrics, monthCsv, sumFinance, type FinanceDay } from "../src/lib/finance";
@@ -22,6 +22,14 @@ test("court lists preserve historical courts, names, and arbitrary valid IDs", (
   assert.equal(bookingSchema.shape.court_id.safeParse(7).success, true);
   assert.equal(bookingSchema.shape.court_id.safeParse(32768).success, false);
   assert.equal(canBook({ ...defaultVenue, booking_enabled: true, gcash_name: "Club", gcash_qr_url: "https://example.com/qr.png", courts: [] }), false);
+});
+
+test("court history requires a valid court, supported filter and positive page number", () => {
+  const request = { id: 2, filter: "all", page: 1 };
+  for (const filter of ["all", "upcoming", "cancelled", "expired", "blocked"])
+    assert.equal(courtHistorySchema.safeParse({ ...request, filter }).success, true);
+  for (const invalid of [{ id: 0 }, { id: 32768 }, { filter: "unknown" }, { page: 0 }, { page: 1.5 }])
+    assert.equal(courtHistorySchema.safeParse({ ...request, ...invalid }).success, false);
 });
 
 test("finance totals and CSV include additional and inactive courts without dropping collections", () => {
