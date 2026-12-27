@@ -3,8 +3,11 @@ import localFont from "next/font/local";
 import Image from "next/image";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { ArrowUpRight } from "lucide-react";
 import { AuthForm } from "@/components/auth-form";
 import { PublicWordmark } from "@/components/brand";
+import layout from "@/components/player-page.module.css";
+import styles from "@/components/auth.module.css";
 import { getSession, getVenueName } from "@/lib/data";
 import { authRedirect } from "@/lib/redirect";
 
@@ -32,25 +35,25 @@ export default async function LoginPage({
   ]);
   if (user && !recovery && !params.error)
     redirect(authRedirect(params.next, staff));
-  const wordmark = <PublicWordmark venueName={venueName} />;
-
   return (
-    <main id="main" className={`player-entry ${googleSans.variable}`}>
-      <div className="auth-visual">
-        <div className="auth-visual-photo">
+    <main id="main" className={`${layout.page} ${styles.entry} ${googleSans.variable}`}>
+      <header className={styles.header}>
+        <PublicWordmark venueName={venueName} />
+        <Link className={styles.browse} href="/book">
+          Browse courts <ArrowUpRight size={16} aria-hidden="true" />
+        </Link>
+      </header>
+      <div className={styles.content}>
+        <div className={styles.visual}>
           <Image
-            src="/images/casa-court-side.webp"
+            src="/images/casa-court-pool.webp"
             alt=""
             fill
-            sizes="(min-width: 850px) 50vw, 100vw"
+            sizes="(min-width: 1240px) 590px, (min-width: 850px) 48vw, (min-width: 580px) 550px, 100vw"
             loading="eager"
           />
+          <p>In good <em>company.</em></p>
         </div>
-        <div className="auth-visual-brand">{wordmark}</div>
-        <p>In good<br />company.</p>
-      </div>
-      <div className="auth-panel">
-        <div className="auth-panel-brand">{wordmark}</div>
         <AuthForm
           next={typeof params.next === "string" ? params.next : undefined}
           recovery={recovery}
@@ -66,15 +69,14 @@ export default async function LoginPage({
                   : undefined
           }
         />
-        <footer className="auth-panel-footer">
-          <span>© {new Date().getFullYear()} {venueName}</span>
-          <div>
-            <Link href="/book">Browse courts</Link>
-            <Link href="/privacy">Privacy policy</Link>
-            <Link href="/terms">Terms</Link>
-          </div>
-        </footer>
       </div>
+      <footer className={styles.footer}>
+        <span>© {new Date().getFullYear()} {venueName}</span>
+        <div>
+          <Link href="/privacy">Privacy policy</Link>
+          <Link href="/terms">Terms</Link>
+        </div>
+      </footer>
     </main>
   );
 }

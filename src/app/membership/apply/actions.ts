@@ -51,6 +51,7 @@ export async function membershipApplicationAction(input: unknown): Promise<{ suc
       if (error) return { error: /^(?:Membership|POS): (.+)$/.exec(error.message)?.[1] ?? updateFailed };
     }
     revalidatePath(membershipApplyPath);
+    revalidatePath("/membership");
     revalidatePath(membershipReviewPath);
     revalidatePath("/account");
     return { success: true };

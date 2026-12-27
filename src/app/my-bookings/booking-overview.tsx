@@ -16,8 +16,9 @@ const localHour = new Intl.DateTimeFormat("en-PH", { timeZone: TIME_ZONE, hour: 
 const deadlineClock = new Intl.DateTimeFormat("en-PH", { timeZone: TIME_ZONE, hour: "numeric", minute: "2-digit" });
 
 export function BookingOverview({
-  bookings, hold, now, courts, bookingsUnavailable, paymentUnavailable, showOpenPlay, children,
+  bookings, hold, now, courts, bookingsUnavailable, paymentUnavailable, showOpenPlay, children, playerHome,
 }: {
+  playerHome: boolean;
   bookings: BookingSummary[];
   hold: BookingSummary | null;
   now: number;
@@ -82,7 +83,7 @@ export function BookingOverview({
           </div>
           <Link href={`/booking/${expired.id}`} className="button button-lime button-small">View booking details</Link>
         </section>
-      ) : next ? (
+      ) : next && !playerHome ? (
         <section className={styles.nextBooking} aria-labelledby="player-next-booking">
           <span className={styles.iconTile}><CalendarDays size={20} aria-hidden="true" /></span>
           <div>
@@ -107,7 +108,7 @@ export function BookingOverview({
           <header className={styles.sectionHeader}>
             <h2 id="customer-upcoming">{upcoming.some(({ booking_date }) => booking_date === today) ? "Today and upcoming" : "Upcoming bookings"}</h2>
             <DashboardLink href="/my-bookings/all?view=all" prefetchOnIntent={false} className={styles.textLink}>
-              All bookings <ArrowUpRight size={15} aria-hidden="true" />
+              {playerHome ? "View all" : "All bookings"} <ArrowUpRight size={15} aria-hidden="true" />
             </DashboardLink>
           </header>
           {bookingsUnavailable ? (
@@ -116,7 +117,7 @@ export function BookingOverview({
               <DashboardRetry label="Retry bookings" />
             </div>
           ) : upcoming.length ? (
-            <ul className={`panel ${styles.bookings}`} role="list">
+            <ul className={playerHome ? styles.tickets : `panel ${styles.bookings}`} role="list">
               {upcoming.map((booking) => {
                 const title = bookingTitle(booking);
                 const date = bookingDate(booking);
@@ -132,12 +133,13 @@ export function BookingOverview({
                       <div className={styles.dateTile} aria-hidden="true">
                         <span>{formatDate(booking.booking_date, { month: "short" })}</span>
                         <strong>{formatDate(booking.booking_date, { day: "numeric" })}</strong>
+                        {playerHome && <span>{formatDate(booking.booking_date, { weekday: "short" })}</span>}
                       </div>
                       <div className={styles.bookingInfo}>
                         <h3>{title}{booking.booking_type === "open_play" && (
                           <span> · {booking.participant_count} {booking.participant_count === 1 ? "pass" : "passes"}</span>
                         )}</h3>
-                        <p>{date} · {time}</p>
+                        <p>{playerHome ? <Clock3 size={14} aria-hidden="true" /> : `${date} · `}{time}</p>
                         <div id={statusId}>
                           <div className={styles.bookingStatuses}>
                             <span className={styles.status} data-tone={booking.status === "confirmed" ? "green" : "amber"}>
@@ -148,6 +150,7 @@ export function BookingOverview({
                           {booking.status === "confirmed" && (
                             <p>{balance > 0 ? `${money(balance)} balance at the venue` : "Fully paid"}</p>
                           )}
+                          {playerHome && booking.status === "awaiting_verification" && <p>Staff are verifying your GCash reference.</p>}
                         </div>
                       </div>
                       <ChevronRight className={styles.bookingAction} size={19} aria-hidden="true" />
@@ -156,6 +159,14 @@ export function BookingOverview({
                 );
               })}
             </ul>
+          ) : playerHome ? (
+            <div className={styles.emptyCourt}>
+              <h3>No upcoming bookings</h3>
+              <p>Pick a time for your next game.</p>
+              <Link href="/book" className={styles.textLink}>
+                Find a court <ArrowRight size={16} aria-hidden="true" />
+              </Link>
+            </div>
           ) : (
             <div className={`panel ${styles.empty}`}>
               <span className={styles.iconTile}><CalendarDays size={20} aria-hidden="true" /></span>

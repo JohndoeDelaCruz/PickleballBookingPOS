@@ -28,6 +28,7 @@ export function DateSlider({
   const instructionsId = useId();
   const stripRef = useRef<HTMLDivElement>(null);
   const currentDate = useRef(date);
+  const settleTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const changeRef = useRef(onChange);
   const mounted = useRef(false);
   const drag = useRef<{
@@ -74,12 +75,15 @@ export function DateSlider({
     const strip = stripRef.current;
     const button = dateButton(date);
     if (!strip || !button) return;
+    // A previous swipe must not override a new calendar selection.
+    clearTimeout(settleTimer.current);
+    const longJump = Math.abs(button.offsetLeft - strip.scrollLeft) > strip.clientWidth;
     const reduceMotion = window.matchMedia(
       "(prefers-reduced-motion: reduce)",
     ).matches;
     strip.scrollTo({
       left: button.offsetLeft,
-      behavior: !mounted.current || reduceMotion ? "instant" : "smooth",
+      behavior: !mounted.current || reduceMotion || longJump ? "instant" : "smooth",
     });
     mounted.current = true;
   }, [date]);
@@ -87,15 +91,14 @@ export function DateSlider({
   useEffect(() => {
     const strip = stripRef.current;
     if (!strip) return;
-    let settleTimer: ReturnType<typeof setTimeout>;
     function settle() {
       if (drag.current?.moved) return;
       const value = nearestDate();
       if (value !== currentDate.current) changeRef.current(value);
     }
     function onScroll() {
-      clearTimeout(settleTimer);
-      settleTimer = setTimeout(settle, 160);
+      clearTimeout(settleTimer.current);
+      settleTimer.current = setTimeout(settle, 160);
     }
     const resizeObserver = new ResizeObserver(() => {
       const button = dateButton(currentDate.current);
@@ -105,7 +108,7 @@ export function DateSlider({
     strip.addEventListener("scroll", onScroll, { passive: true });
     resizeObserver.observe(strip);
     return () => {
-      clearTimeout(settleTimer);
+      clearTimeout(settleTimer.current);
       strip.removeEventListener("scroll", onScroll);
       resizeObserver.disconnect();
     };

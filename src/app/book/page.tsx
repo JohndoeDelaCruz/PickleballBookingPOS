@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { getSession, getVenue } from "@/lib/data";
 import { BookingCalendar } from "@/components/booking-calendar";
+import layout from "@/components/player-page.module.css";
 import styles from "@/components/booking-calendar.module.css";
 
 export const metadata: Metadata = { title: "Reserve a court" };
@@ -30,7 +31,7 @@ export default async function BookPage({
     [getVenue(), getSession(), searchParams],
   );
   return (
-    <main id="main" className={`reservation-page ${styles.page}`} data-court-booking>
+    <main id="main" className={`${layout.page} ${styles.page} player-dashboard`} data-court-booking>
       {!ready && (
         <div className="reservation-preview-note">
           <span>
@@ -40,26 +41,24 @@ export default async function BookPage({
           <Link href="/demo">Explore the interactive client demo ↗</Link>
         </div>
       )}
-      <div className="reservation-workspace">
-        <BookingCalendar
-          venue={venue}
-          ready={ready}
-          openPlayReady={openPlayReady}
-          initialOpenPlay={params.play === "open"}
-          signedIn={Boolean(user)}
-          syncPlayerMode={Boolean(user) && !staff}
-          userName={user?.user_metadata?.full_name || ""}
-          initialDate={params.date}
-          initialSession={readInteger(params.session)}
-          initialCourt={readInteger(params.court)}
-          initialHour={readInteger(params.start)}
-          initialDuration={readInteger(params.duration)}
-          initialPlayers={readInteger(params.players)}
-          initialEquipment={readInteger(params.equipment)}
-          initialPayment={params.payment === "reservation_fee" ? "reservation_fee" : "full"}
-          initialReview={Boolean(user) && params.review === "1"}
-        />
-      </div>
+      <BookingCalendar
+        venue={venue}
+        ready={ready}
+        openPlayReady={openPlayReady}
+        initialOpenPlay={params.play === "open"}
+        signedIn={Boolean(user)}
+        syncPlayerMode={Boolean(user) && !staff}
+        userName={user?.user_metadata?.full_name || ""}
+        initialDate={params.date}
+        initialSession={readInteger(params.session)}
+        initialCourt={readInteger(params.court)}
+        initialHour={readInteger(params.start)}
+        initialDuration={readInteger(params.duration)}
+        initialPlayers={readInteger(params.players)}
+        initialEquipment={readInteger(params.equipment)}
+        initialPayment={params.payment === "reservation_fee" ? "reservation_fee" : "full"}
+        initialReview={Boolean(user) && params.review === "1"}
+      />
     </main>
   );
 }

@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 180" fill="none">
+  <defs>
+    <linearGradient id="sun" x2="0" y2="1">
+      <stop stop-color="#ffdf87"/><stop offset="1" stop-color="#e7a637"/>
+    </linearGradient>
+    <linearGradient id="leaf" x2="0.85" y2="1">
+      <stop stop-color="#448362"/><stop offset="1" stop-color="#12533e"/>
+    </linearGradient>
+  </defs>
+  <circle cx="132" cy="89" r="82" fill="#e8f1e7"/>
+  <circle cx="165" cy="89" r="34" fill="url(#sun)"/>
+  <path d="M34 113h191l-9 13-25 14H65Z" fill="#aed8c5"/>
+  <path d="M133 118h26m11 0h29m-56 6h39m-31 6h17" stroke="#fff9e3" stroke-width="3" stroke-linecap="round"/>
+  <path d="M182 42q7-1 11 6 4-9 12-9m-47-7q5 0 7 5 3-7 8-7" stroke="#39785f" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M110 139q7-41-18-82 35 36 33 82Z" fill="#91613c"/>
+  <path d="m107 80-3 1m8 11-4 1m8 11-4 1m6 11-5 1m6 11-5 1" stroke="#71452a" stroke-width="2.5" stroke-linecap="round"/>
+  <path d="M94 61Q58 42 25 73l20-3 7-9-1 8q27-9 43-8Z" fill="#286248"/>
+  <path d="M94 60Q75 24 39 30l14 9 10-1-5 4q22 5 36 18Z" fill="#41825d"/>
+  <path d="M93 61Q79 19 117 8l-9 14-8 3 5 1q-10 18-12 35Z" fill="url(#leaf)"/>
+  <path d="M93 61q22-51 63-24l-18 1-8-4 3 5q-24 7-40 22Z" fill="#245940"/>
+  <path d="M94 60Q132 39 145 84l-16-11-3-10-2 6q-11-8-30-9Z" fill="url(#leaf)"/>
+  <path d="M94 60Q53 47 52 101l10-12 1-9 3 5q6-16 28-25Z" fill="url(#leaf)"/>
+  <path d="M94 60q-27 10-9 47l3-16-4-8 5 2q-1-11 5-25Z" fill="#185039"/>
+  <path d="M49 143q36-37 117-8l45 8Z" fill="#f7d98a"/>
+  <path d="M42 143h176m-150 9h30m14 0h75" stroke="#48836d" stroke-width="3" stroke-linecap="round"/>
+</svg>

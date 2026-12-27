@@ -1,6 +1,8 @@
 "use client";
 
 import { useState, useTransition, type FormEvent } from "react";
+import { ArrowRight, ArrowUpRight } from "lucide-react";
+import styles from "@/app/membership/membership.module.css";
 import { membershipApplicationAction } from "@/app/membership/apply/actions";
 import { money } from "@/lib/booking";
 import type { MembershipPlanId, MembershipPlan } from "@/lib/membership";
@@ -44,47 +46,71 @@ export function MembershipApplicationForm({ plans, selected, application, paymen
     else if (canStart) run({ action: "start", plan: planId, revision });
   }
 
-  return <section className="panel" aria-labelledby="membership-payment-heading">
-    <h2 id="membership-payment-heading">{application ? "Pay with GCash" : "Choose a plan"}</h2>
-    {application && <>
-      <dl className="membership-payment-details">
-        <div><dt>Plan</dt><dd>{application.plan_name}</dd></div>
-        <div><dt>Term from activation</dt><dd>{membershipTerms[application.plan_id]}</dd></div>
-        <div><dt>Amount due</dt><dd>{money(application.price_cents / 100)}</dd></div>
-        <div><dt>GCash account name</dt><dd>{application.gcash_name}</dd></div>
-        {application.gcash_number && <div><dt>GCash number</dt><dd>{application.gcash_number}</dd></div>}
-      </dl>
-      {application.gcash_qr_url && <a href={application.gcash_qr_url} target="_blank" rel="noreferrer" aria-label="Open GCash QR image">
-        <img className="qr-image" src={application.gcash_qr_url} alt="Venue GCash payment QR" />
-        <span className="text-link membership-open-qr">Open QR image</span>
-      </a>}
-      <p>Send the exact amount in GCash, then enter the reference from your transaction receipt.</p>
-    </>}
-    <form className="form-stack" onSubmit={submit}>
-      {application ? <label className="field">
-        <span>GCash reference number</span>
-        <input required minLength={6} maxLength={40} autoComplete="off" value={reference} disabled={pending}
-          onChange={(event) => setReference(event.target.value)} />
-      </label> : <label className="field">
-        <span>Membership plan</span>
-        <select value={planId} disabled={pending} onChange={(event) => { setPlanId(event.target.value as MembershipPlanId); setError(""); }}>
-          {plans.map(({ id, details }) => <option key={id} value={id}>
-            {details.plan_name} · {money(details.price_cents / 100)} for {membershipTerms[id]}
-          </option>)}
-        </select>
-      </label>}
-      {!application && !canStart && <p className="notice notice-warning">Online payment is unavailable for this plan. Contact the venue to apply.</p>}
-      {error && !confirmCancel && <p className="error-message" role="alert">{error}</p>}
-      <button className="button button-dark" disabled={pending || (!application && !canStart)}>
-        {pending ? "Please wait…" : application ? "Submit payment reference" : "Continue to GCash"}
-      </button>
-      {application && <button type="button" className="button button-outline" disabled={pending}
-        onClick={() => { setError(""); setConfirmCancel(true); }}>Cancel unpaid application</button>}
+  const selection = application ?? plan?.details;
+  const term = membershipTerms[application?.plan_id ?? planId];
+  return <section aria-labelledby="membership-payment-heading">
+    <form className={styles.checkout} onSubmit={submit}>
+      {application ? (
+        <div className={styles.sheet}>
+          <h2 id="membership-payment-heading">Pay with GCash</h2>
+          <dl className={styles.rows}>
+            <div><dt>Account name</dt><dd>{application.gcash_name}</dd></div>
+            {application.gcash_number && <div><dt>GCash number</dt><dd>{application.gcash_number}</dd></div>}
+          </dl>
+          {application.gcash_qr_url && (
+            <a className={styles.qr} href={application.gcash_qr_url} target="_blank" rel="noreferrer" aria-label="Open GCash QR image">
+              <img src={application.gcash_qr_url} alt="Venue GCash payment QR" />
+              <span>Open QR image <ArrowUpRight size={15} aria-hidden="true" /></span>
+            </a>
+          )}
+        </div>
+      ) : (
+        <div className={styles.sheet}>
+          <h2 id="membership-payment-heading">Choose a plan</h2>
+          <div className={styles.choices} role="radiogroup" aria-labelledby="membership-payment-heading">
+            {plans.map(({ id, details }) => (
+              <label key={id}>
+                <input type="radio" name="plan" value={id} checked={planId === id} disabled={pending}
+                  onChange={() => { setPlanId(id); setError(""); }} />
+                <span><strong>{details.plan_name}</strong>{membershipTerms[id]}</span>
+                <strong>{money(details.price_cents / 100)}</strong>
+              </label>
+            ))}
+          </div>
+        </div>
+      )}
+      <div className={styles.sheet}>
+        <h2>{application ? "Confirm payment" : "Plan summary"}</h2>
+        {selection && (
+          <dl className={styles.rows} aria-live="polite" aria-atomic="true">
+            <div><dt>Plan</dt><dd>{selection.plan_name}</dd></div>
+            <div><dt>Term from activation</dt><dd>{term}</dd></div>
+            <div className={styles.total}><dt>Amount due</dt><dd>{money(selection.price_cents / 100)}</dd></div>
+          </dl>
+        )}
+        {application ? <>
+          <p>Send the exact amount in GCash, then enter the reference from your transaction receipt.</p>
+          <label className={styles.reference}>
+            GCash reference number
+            <input required minLength={6} maxLength={40} autoComplete="off" value={reference} disabled={pending}
+              onChange={(event) => setReference(event.target.value)} />
+          </label>
+        </> : canStart ? (
+          <p>Staff will activate your membership after verifying your GCash payment.</p>
+        ) : <p className="notice notice-warning">Online payment is unavailable for this plan. Contact the venue to apply.</p>}
+        {error && !confirmCancel && <p className="error-message" role="alert">{error}</p>}
+        <button className={styles.apply} disabled={pending || (!application && !canStart)}>
+          {pending ? "Please wait…" : application ? "Submit payment reference" : "Continue to GCash"}
+          {!pending && <ArrowRight size={17} aria-hidden="true" />}
+        </button>
+        {application && <button type="button" className={styles.cancel} disabled={pending}
+          onClick={() => { setError(""); setConfirmCancel(true); }}>Cancel unpaid application</button>}
+      </div>
     </form>
     {confirmCancel && application && <Modal title="Cancel this application?" onClose={() => !pending && setConfirmCancel(false)}>
       <p>Cancel only if you haven’t sent the GCash payment.</p>
       {error && <p className="error-message" role="alert">{error}</p>}
-      <div className="membership-plan-actions">
+      <div className={styles.confirmActions}>
         <button type="button" className="button button-dark" disabled={pending}
           onClick={() => run({ action: "cancel", id: application.id }, "Membership application cancelled.")}>Cancel application</button>
         <button type="button" className="button button-outline" disabled={pending} onClick={() => setConfirmCancel(false)}>Keep application</button>

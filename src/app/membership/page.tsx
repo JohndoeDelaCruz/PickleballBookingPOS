@@ -1,11 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowUpRight, ChevronDown } from "lucide-react";
+import { ArrowRight, ArrowUpRight, BadgeCheck, ChevronDown, MessageCircle } from "lucide-react";
 import { benefitIcons } from "@/components/membership-benefit-icons";
-import { getMembershipPlans, getSession, getVenueSettings } from "@/lib/data";
+import { getCurrentMembership, getMembershipPlans, getSession, getVenueSettings } from "@/lib/data";
 import { money } from "@/lib/booking";
-import { membershipApplyPath } from "@/lib/membership-applications";
+import { membershipApplyPath, membershipStatus } from "@/lib/membership-applications";
 import { isPublishedMembershipPlan, publishedMembershipDetails } from "@/lib/membership";
+import layout from "@/components/player-page.module.css";
+import booking from "@/components/booking-layout.module.css";
 import styles from "./membership.module.css";
 
 export const metadata: Metadata = {
@@ -14,30 +16,53 @@ export const metadata: Metadata = {
 };
 
 export default async function MembershipPage() {
-  const [plans, venue, { role }] = await Promise.all([getMembershipPlans(), getVenueSettings(), getSession()]);
+  const { user, role } = await getSession();
+  const [plans, venue, application] = await Promise.all([
+    getMembershipPlans(), getVenueSettings(), user ? getCurrentMembership(user.id) : null,
+  ]);
+  const status = application && membershipStatus(application);
+  const inProgress = status === "Active" || status === "Pending verification" || status === "Awaiting payment";
   const facebook = venue?.facebook_url;
   const publishedPlans = plans.filter(isPublishedMembershipPlan)
     .map((plan) => ({ id: plan.id, details: publishedMembershipDetails(plan) }));
   return (
-    <main id="main" className={styles.page}>
-      <header className={styles.heading}>
-        <h1>Membership plans</h1>
-        {(role === "owner" || role === "manager") && (
-          <Link href="/admin/settings#venue-membership" className="text-link">
-            Edit membership details <ArrowUpRight size={16} aria-hidden="true" />
-          </Link>
-        )}
+    <main id="main" className={`${layout.page} ${styles.page} player-dashboard`}>
+      <header className={`${booking.banner} ${styles.banner}`}>
+        <h1>Membership <em>plans</em></h1>
+        <div className={booking.actions}>
+          <a href={facebook || "/#visit"} target={facebook ? "_blank" : undefined} rel={facebook ? "noreferrer" : undefined}>
+            <MessageCircle size={16} aria-hidden="true" /> Contact venue
+          </a>
+          <Link href="/court-rules">Court rules <ArrowUpRight size={16} aria-hidden="true" /></Link>
+        </div>
       </header>
+      {(role === "owner" || role === "manager") && (
+        <Link href="/admin/settings#venue-membership" className="text-link">
+          Edit membership details <ArrowUpRight size={16} aria-hidden="true" />
+        </Link>
+      )}
+      {inProgress && application && (
+        <div className={styles.current}>
+          <strong><BadgeCheck size={20} aria-hidden="true" />{application.plan_name} · {status}</strong>
+          <Link href={membershipApplyPath}>
+            {status === "Awaiting payment" ? "Continue payment" : "View membership"}
+            <ArrowRight size={16} aria-hidden="true" />
+          </Link>
+        </div>
+      )}
       {!publishedPlans.length && <p className="notice">Membership plans are currently unavailable.</p>}
       <div className={styles.plans}>
         {publishedPlans.map(({ id, details }) => (
           <section key={id} className={styles.plan} data-annual={id === "annual" || undefined} aria-labelledby={`${id}-membership-price`}>
-            <h2 id={`${id}-membership-price`}>{details.plan_name}</h2>
-            <p className={styles.price}><strong>{money(details.price_cents / 100)}</strong><span>/ {details.price_period}</span></p>
-            {details.price_cents > 0 && <Link href={`${membershipApplyPath}?plan=${id}`} className={`${styles.apply} button button-small button-dark`}
-              aria-label={`Apply now for ${details.plan_name}`}>
-              Apply now <ArrowUpRight size={16} aria-hidden="true" />
-            </Link>}
+            <div className={styles.pass}>
+              <h2 id={`${id}-membership-price`}>{details.plan_name}</h2>
+              <p className={styles.price}><strong>{money(details.price_cents / 100)}</strong><span>/ {details.price_period}</span></p>
+              {!inProgress && details.price_cents > 0 && (
+                <Link href={`${membershipApplyPath}?plan=${id}`} className={styles.apply} aria-label={`Apply now for ${details.plan_name}`}>
+                  Apply now <ArrowRight size={17} aria-hidden="true" />
+                </Link>
+              )}
+            </div>
             <div className={styles.benefits} id={`${id}-membership-benefits`}>
               {details.benefits.length > 0 && <>
                 <h3>What’s included</h3>
@@ -63,14 +88,6 @@ export default async function MembershipPage() {
             </details>
           </section>
         ))}
-      </div>
-      <div className={styles.help}>
-        <p>Questions about enrollment?{" "}
-          <a href={facebook || "/#visit"} target={facebook ? "_blank" : undefined} rel={facebook ? "noreferrer" : undefined} className="text-link">
-            Contact the venue <ArrowUpRight size={14} aria-hidden="true" />
-          </a>
-        </p>
-        <Link href="/court-rules" className="text-link">Read the court rules <ArrowUpRight size={14} aria-hidden="true" /></Link>
       </div>
     </main>
   );

@@ -6,7 +6,8 @@
   gap: 14px clamp(14px, 2vw, 28px);
   padding: clamp(12px, 1.5vw, 22px);
   border: 1px solid var(--line);
-  background: #fffefa;
+  background: var(--dashboard-canvas);
+  border-radius: 16px;
 }
 
 .photo {
@@ -19,6 +20,7 @@
   border: 1px solid var(--line);
   background: var(--white);
   color: var(--muted);
+  border-radius: 12px;
 }
 
 .photo img {
@@ -90,7 +92,8 @@
   height: 44px;
   padding: 0;
   border: 1px solid var(--line);
-  background: var(--cream);
+  background: white;
+  border-radius: 50%;
 }
 
 .controls button:hover {

@@ -1,6 +1,6 @@
 import { cache } from "react";
 import { createClient } from "./supabase/server";
-import type { ResortBooking, ResortPackage, ResortSettings } from "./resort";
+import { resortStayFilters, type ResortBooking, type ResortPackage, type ResortSettings } from "./resort";
 import { addDays } from "./booking";
 
 export type ResortDaySummary = {
@@ -15,7 +15,7 @@ export async function getResortDaySummary(date: string, canReview: boolean): Pro
     const [stays, payments] = await Promise.all([
       db.from("resort_bookings").select("id,reference,customer_name,start_at,end_at,guest_count,status")
         .lt("start_at", `${addDays(date, 1)}T00:00:00`).gt("end_at", `${date}T00:00:00`)
-        .or(`status.in.(confirmed,awaiting_verification),and(status.eq.awaiting_payment,hold_expires_at.gt.${new Date().toISOString()})`)
+        .or(resortStayFilters(new Date()).active)
         .order("start_at"),
       canReview ? db.from("resort_bookings").select("id", { count: "exact", head: true }).eq("status", "awaiting_verification") : null,
     ]);
@@ -47,10 +47,12 @@ export const getResortPackages = cache(async (staff = false) => {
   return error ? null : data as ResortPackage[];
 });
 
-export async function getMyResortReservations(userId: string) {
+export async function getMyResortReservations(userId: string, upcoming?: ReturnType<typeof resortStayFilters>) {
   const db = await createClient();
   await db.rpc("expire_unpaid_holds");
-  const { data, error } = await db.from("resort_bookings").select("*").eq("user_id", userId).order("start_at", { ascending: false }).limit(100);
+  let query = db.from("resort_bookings").select("*").eq("user_id", userId);
+  if (upcoming) query = query.gt("end_at", upcoming.localNow).or(upcoming.active);
+  const { data, error } = await query.order("start_at", { ascending: Boolean(upcoming) }).limit(100);
   return error ? null : data as ResortBooking[];
 }
 

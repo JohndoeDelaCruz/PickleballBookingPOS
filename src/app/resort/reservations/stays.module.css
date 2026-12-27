@@ -1,0 +1,19 @@
+.times {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: baseline;
+  gap: 3px 14px;
+}
+
+.times time { color: var(--ink); font-weight: 500; }
+.total { color: var(--ink); font-size: .93rem; font-weight: 650; }
+section.empty { background-image: url("/images/resort-palm.svg"); }
+
+@media (max-width: 700px) {
+  .times { gap: 3px 10px; font-size: .82rem; }
+  .total { font-size: .84rem; }
+}
+
+@media (max-width: 370px) {
+  .times { column-gap: 6px; font-size: .76rem; }
+}

@@ -1,15 +1,16 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { ArrowUpRight, Eye, EyeOff, UserRound } from "lucide-react";
+import { ArrowLeft, ArrowRight, Eye, EyeOff } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { authRedirect, safeRedirect } from "@/lib/redirect";
 import { readStaffMembership } from "@/lib/session-access";
 import { authCallbackUrl } from "@/lib/site-url";
 import { captchaOptions, captchaTokenSchema, turnstileSiteKey } from "@/lib/captcha";
 import { TurnstileCheck } from "./turnstile-check";
+import styles from "./auth.module.css";
 
 export function AuthForm({
   next,
@@ -27,6 +28,8 @@ export function AuthForm({
   const [mode, setMode] = useState<"login" | "signup" | "forgot" | "reset">(
     recovery ? "reset" : "login",
   );
+  const heading = useRef<HTMLHeadingElement>(null);
+  const previousMode = useRef(mode);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [passwordVisible, setPasswordVisible] = useState(false);
@@ -42,6 +45,11 @@ export function AuthForm({
   const needsCaptcha = mode !== "reset" && Boolean(turnstileSiteKey);
   const router = useRouter();
   const safeNext = safeRedirect(next, "");
+
+  useEffect(() => {
+    if (previousMode.current !== mode) heading.current?.focus();
+    previousMode.current = mode;
+  }, [mode]);
 
   useEffect(() => {
     function resume(event: PageTransitionEvent) {
@@ -163,9 +171,9 @@ export function AuthForm({
     setMessage("");
   }
   return (
-    <form className="auth-form" method="post" onSubmit={submit}>
-      <div className="auth-intro">
-        <h1>
+    <form className={styles.form} method="post" onSubmit={submit}>
+      <div className={styles.intro}>
+        <h1 ref={heading} tabIndex={-1}>
           {mode === "signup"
             ? "Create an account"
             : mode === "forgot"
@@ -177,35 +185,21 @@ export function AuthForm({
         {mode === "forgot" && (
           <p>Enter your email and we’ll send a link to reset your password.</p>
         )}
-        {mode !== "reset" && (
-          <div className="auth-mode-switch">
-            {mode !== "forgot" && (
-              <span>{mode === "login" ? "New here?" : "Already have an account?"}</span>
-            )}
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => changeMode(mode === "login" ? "signup" : "login")}
-            >
-              <UserRound size={16} aria-hidden="true" />
-              {mode === "login" ? "Create account" : "Log in"}
-            </button>
-          </div>
-        )}
+        {mode === "reset" && <p>Use at least 8 characters for your new password.</p>}
       </div>
       {offersGoogle && (
-        <div className="auth-social">
-          <button type="button" className="auth-google" disabled={busy} aria-busy={pendingMethod === "google" || undefined} onClick={continueWithGoogle}>
+        <div className={styles.social}>
+          <button type="button" className={styles.google} disabled={busy} aria-busy={pendingMethod === "google" || undefined} onClick={continueWithGoogle}>
             <Image src="/google-g.png" alt="" width={18} height={18} />
             <span>{pendingMethod === "google" ? "Opening Google…" : mode === "signup" ? "Sign up with Google" : "Sign in with Google"}</span>
           </button>
-          <div className="auth-email-divider">or use email</div>
+          <div className={styles.divider}>or use email</div>
         </div>
       )}
       {googleError && <div className="error-message" role="alert">{googleError}</div>}
-      <div className="auth-fields">
+      <div className={styles.fields}>
         {mode === "signup" && (
-          <label className="field">
+          <label className={styles.field}>
             <span>Full name</span>
             <input
               value={name}
@@ -220,7 +214,7 @@ export function AuthForm({
           </label>
         )}
         {mode !== "reset" && (
-          <label className="field">
+          <label className={styles.field}>
             <span>Email address</span>
             <input
               type="email"
@@ -234,9 +228,16 @@ export function AuthForm({
           </label>
         )}
         {mode !== "forgot" && (
-          <div className="field">
-            <label htmlFor="auth-password">{mode === "reset" ? "New password" : "Password"}</label>
-            <div className="password-input">
+          <div className={styles.field}>
+            <div className={styles.passwordLabel}>
+              <label htmlFor="auth-password">{mode === "reset" ? "New password" : "Password"}</label>
+              {mode === "login" && (
+                <button type="button" disabled={busy} onClick={() => changeMode("forgot")}>
+                  Forgot password?
+                </button>
+              )}
+            </div>
+            <div className={styles.password}>
               <input
                 id="auth-password"
                 name="password"
@@ -260,11 +261,6 @@ export function AuthForm({
           </div>
         )}
       </div>
-      {mode === "login" && (
-        <button type="button" className="auth-forgot" disabled={busy} onClick={() => changeMode("forgot")}>
-          Forgot password?
-        </button>
-      )}
       {needsCaptcha && (
         <TurnstileCheck
           key={mode}
@@ -284,7 +280,9 @@ export function AuthForm({
         </div>
       )}
       <button
-        className="button button-lime"
+        type="submit"
+        className={styles.submit}
+        aria-busy={pendingMethod === "email" || undefined}
         disabled={busy || (needsCaptcha && !captchaToken)}
       >
         {pendingMethod === "email"
@@ -296,13 +294,28 @@ export function AuthForm({
               : mode === "reset"
                 ? "Update password"
                 : "Log in"}
-        <ArrowUpRight size={18} aria-hidden="true" />
+        <ArrowRight size={18} aria-hidden="true" />
       </button>
       {mode === "signup" && (
-        <p className="small-print auth-privacy">
+        <p className={styles.privacy}>
           By creating an account, you agree to our <Link href="/terms">terms</Link> and <Link href="/privacy">privacy policy</Link>.
           We use your details to manage your reservations.
         </p>
+      )}
+      {mode !== "reset" && (
+        <div className={styles.switchMode}>
+          {mode !== "forgot" && (
+            <span>{mode === "login" ? "New here?" : "Already have an account?"}</span>
+          )}
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => changeMode(mode === "login" ? "signup" : "login")}
+          >
+            {mode === "forgot" && <ArrowLeft size={16} aria-hidden="true" />}
+            {mode === "login" ? "Create account" : mode === "forgot" ? "Back to login" : "Log in"}
+          </button>
+        </div>
       )}
     </form>
   );

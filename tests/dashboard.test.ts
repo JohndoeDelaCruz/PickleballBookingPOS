@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { playerBookingActions, type BookingSummary } from "../src/lib/player-bookings";
 import { workspaceTabLocation, workspaceView } from "../src/lib/workspace";
 import { isPlayerPath } from "../src/lib/player";
+import { resortStayFilters } from "../src/lib/resort";
 import { calendarRange, calendarTrends, chartDates, collectionScale, overviewWeek } from "../src/lib/overview-trends";
 import { demoData } from "../src/lib/demo";
 import { dayKey, reportFor } from "../src/lib/pos";
@@ -137,6 +138,15 @@ test("staff review navigation keeps reservation filters in history and clears th
   assert.equal(workspaceTabLocation(inventory, "overview"), "https://example.test/staff?tab=overview&date=2026-12-05");
 });
 
+test("upcoming stays use Manila checkout time and UTC payment deadlines across the year boundary", () => {
+  const before = resortStayFilters(new Date("2026-12-31T15:59:59Z"));
+  const midnight = resortStayFilters(new Date("2026-12-31T16:00:00Z"));
+  assert.equal(before.localNow, "2026-12-31T23:59:59");
+  assert.equal(midnight.localNow, "2027-01-01T00:00:00");
+  assert.equal(midnight.active,
+    "status.in.(confirmed,awaiting_verification),and(status.eq.awaiting_payment,hold_expires_at.gt.2026-12-31T16:00:00.000Z)");
+});
+
 test("dashboard route feedback follows resort and staff service pages", () => {
   assert.equal(workspaceView("/admin/resort"), "resort");
   assert.equal(workspaceView("/admin/resort/example-booking"), "resort");
@@ -146,6 +156,12 @@ test("dashboard route feedback follows resort and staff service pages", () => {
   assert.equal(workspaceView("/admin"), "calendar");
   assert.equal(workspaceView("/staff", "pos"), "pos");
   assert.equal(isPlayerPath("/resort"), true);
+  assert.equal(isPlayerPath("/court-rules"), true);
+  assert.equal(isPlayerPath("/privacy"), true);
+  assert.equal(isPlayerPath("/terms"), true);
   assert.equal(isPlayerPath("/resort/reservations/example"), true);
+  assert.equal(isPlayerPath("/membership"), true);
+  assert.equal(isPlayerPath("/membership/apply"), true);
+  assert.equal(isPlayerPath("/staff/memberships"), false);
   assert.equal(isPlayerPath("/"), false);
 });

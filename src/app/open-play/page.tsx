@@ -1,17 +1,17 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
-import { Plus } from "lucide-react";
+import { History, Trophy } from "lucide-react";
 import { isValidDate } from "@/lib/booking";
 import { getSession } from "@/lib/data";
 import type { MonthlyLeaderboard, SessionHistory } from "@/lib/paddle-stack";
-import app from "@/components/player-app.module.css";
+import layout from "@/components/player-page.module.css";
+import bookings from "@/components/booking-layout.module.css";
 import { DashboardRetry } from "@/components/dashboard-retry";
 import { DashboardLink } from "@/components/dashboard-link";
-import { playerLeaderboardPath, playerOpenPlayBookingPath, playerOpenPlayPath } from "@/lib/player";
+import { playerLeaderboardPath, playerOpenPlayPath } from "@/lib/player";
 import { createClient } from "@/lib/supabase/server";
-import { Leaderboard, SessionArchive } from "./open-play-views";
+import { Leaderboard, OpenPlayBanner, SessionArchive } from "./open-play-views";
 import styles from "./open-play.module.css";
 
 export const metadata: Metadata = { title: "Open Play", robots: { index: false, follow: false } };
@@ -34,23 +34,18 @@ export default async function OpenPlay({ searchParams }: { searchParams: Promise
   }
 
   return (
-    <main id="main" className={`${app.page} ${styles.page}`}>
-      <header className={app.header}>
-        <h1>Open Play</h1>
-        <Link className={app.action} href={playerOpenPlayBookingPath}>
-          <Plus size={19} aria-hidden="true" /> Join a session
-        </Link>
-      </header>
-      <nav className={app.segments} aria-label="Open Play views" data-second-active={leaderboard}>
+    <main id="main" className={`${layout.page} ${styles.openPlay} player-dashboard`}>
+      <OpenPlayBanner />
+      <nav className={`${bookings.views} ${styles.tabs}`} aria-label="Open Play views">
         <DashboardLink href={playerOpenPlayPath} aria-current={!leaderboard ? "page" : undefined} scroll={false}>
-          Session history
+          <History size={17} aria-hidden="true" /> Session history
         </DashboardLink>
         <DashboardLink href={playerLeaderboardPath} aria-current={leaderboard ? "page" : undefined} scroll={false}>
-          Leaderboard
+          <Trophy size={17} aria-hidden="true" /> Leaderboard
         </DashboardLink>
       </nav>
       <Suspense key={leaderboard ? month ?? "current" : page} fallback={
-        <div role="status" className={styles.loading}>
+        <div role="status" className={bookings.placeholders}>
           <span className="sr-only">Loading {leaderboard ? "leaderboard" : "session history"}…</span>
           <span aria-hidden="true" /><span aria-hidden="true" />
         </div>

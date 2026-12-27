@@ -10,9 +10,17 @@ export const playerOpenPlayBookingPath = "/book?play=open";
 export const playerLeaderboardPath = "/open-play?view=leaderboard";
 export const playerNameMaxLength = 100;
 
+export function isMembershipPath(path: string) {
+  return path === "/membership" || path === "/membership/apply";
+}
+
+export function isPolicyPath(path: string) {
+  return path === "/privacy" || path === "/terms";
+}
+
 export function isPlayerPath(path: string) {
-  return [playerHomePath, playerBookingsPath, playerProfilePath, playerAccountPath, playerOpenPlayPath, "/book", "/resort"].includes(path)
-    || path.startsWith("/booking/") || path === "/resort/reservations" || path.startsWith("/resort/reservations/") || isPlayerBoardPath(path);
+  return [playerHomePath, playerBookingsPath, playerProfilePath, playerAccountPath, playerOpenPlayPath, "/book", "/court-rules", "/resort"].includes(path)
+    || isPolicyPath(path) || isMembershipPath(path) || path.startsWith("/booking/") || path === "/resort/reservations" || path.startsWith("/resort/reservations/") || isPlayerBoardPath(path);
 }
 
 export const playerSkills = {

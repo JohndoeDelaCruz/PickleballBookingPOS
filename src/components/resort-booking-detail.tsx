@@ -10,6 +10,7 @@ import type { Availability, VenueSettings } from "@/lib/types";
 import type { Court } from "@/lib/courts";
 import { resortGuestCourtTotal, resortStatusLabels, resortStayDates, resortStayTime, type ResortBooking, type ResortSettings } from "@/lib/resort";
 import styles from "./resort.module.css";
+import guest from "./guest-court.module.css";
 
 export function ResortBookingDetail({ booking, venue, settings, courts, linked, owner, staff }: {
   booking: ResortBooking; venue: VenueSettings; settings: ResortSettings | null; courts: Court[];
@@ -57,8 +58,9 @@ export function ResortBookingDetail({ booking, venue, settings, courts, linked, 
   </div>;
 }
 
-function GuestCourtForm({ booking, settings, venue, courts, staff }: { booking: ResortBooking; settings: ResortSettings; venue: VenueSettings; courts: Court[]; staff: boolean }) {
+export function GuestCourtForm({ booking, settings, venue, courts, staff, customer = false }: { customer?: boolean; booking: ResortBooking; settings: ResortSettings; venue: VenueSettings; courts: Court[]; staff: boolean }) {
   const router = useRouter();
+  const ui = customer ? guest : styles;
   const dates = resortStayDates(booking).filter(d => d >= localDate());
   const [date, setDate] = useState(dates[0] ?? "");
   const [court, setCourt] = useState(courts[0]?.id ?? 0);
@@ -66,6 +68,7 @@ function GuestCourtForm({ booking, settings, venue, courts, staff }: { booking: 
   const [duration, setDuration] = useState(1);
   const [quantity, setQuantity] = useState(0);
   const [method, setMethod] = useState<"cash" | "gcash">("cash");
+  const [loadFailed, setLoadFailed] = useState(false);
   const [unavailable, setUnavailable] = useState<Availability[] | null>(null);
   const [error, setError] = useState("");
   const [pending, start] = useTransition();
@@ -75,7 +78,10 @@ function GuestCourtForm({ booking, settings, venue, courts, staff }: { booking: 
     const client = createClient();
     const refresh = async () => {
       const { data, error } = await client.rpc("get_resort_guest_court_availability", { p_booking: booking.id, p_date: date });
-      if (active) setUnavailable(error ? [{ court_id: null, start_hour: 0, duration: 24, status: "blocked" }] : data ?? []);
+      if (active) {
+        setLoadFailed(Boolean(error));
+        setUnavailable(error ? [] : data ?? []);
+      }
     };
     void refresh(); const timer = setInterval(refresh, 30000); return () => { active = false; clearInterval(timer); };
   }, [date, booking.id]);
@@ -83,24 +89,34 @@ function GuestCourtForm({ booking, settings, venue, courts, staff }: { booking: 
     const start = `${date}T${String(h).padStart(2,"0")}:00:00`;
     const endTime = h + duration;
     const end = `${endTime === 24 ? addDays(date, 1) : date}T${String(endTime % 24).padStart(2,"0")}:00:00`;
-    return start >= booking.start_at && end <= booking.end_at && endTime <= settings.court_close_hour && new Date(`${start}+08:00`).getTime() > Date.now() && unavailable !== null && !unavailable.some(b => (b.court_id === null || b.court_id === court) && b.start_hour < h + duration && b.start_hour + b.duration > h);
+    return !loadFailed && start >= booking.start_at && end <= booking.end_at && endTime <= settings.court_close_hour && new Date(`${start}+08:00`).getTime() > Date.now() && unavailable !== null && !unavailable.some(b => (b.court_id === null || b.court_id === court) && b.start_hour < h + duration && b.start_hour + b.duration > h);
   });
   const selected = startHours.includes(hour) ? hour : startHours[0];
   const unit = venue.equipment_rental_price * (venue.equipment_rental_hourly ? duration : 1);
   const total = selected === undefined ? 0 : resortGuestCourtTotal(settings, selected, duration, quantity, unit);
-  return <section className={`${styles.card} ${styles.stack}`}><h2>Reserve pickleball during your stay</h2><p>For resort guests only. Court time and equipment are charged separately.</p>
-    {!dates.length || !courts.length ? <p>No future court times for this stay.</p> : <form className={styles.stack} onSubmit={event => {
+  return <section id={customer ? "guest-court" : undefined} className={`${ui.card} ${ui.stack}`}><h2>{customer ? "Guest court booking" : "Reserve pickleball during your stay"}</h2>
+    <p>For resort guests only. Court time and equipment are charged separately.</p>
+    {!dates.length || !courts.length ? <p>No future court times for this stay.</p> : <form className={ui.stack} onSubmit={event => {
       event.preventDefault(); if (selected === undefined) return; const form = new FormData(event.currentTarget); setError(""); start(async () => {
         const result = await reserveGuestCourt({ resort_booking_id: booking.id, court_id: court, date, start: selected, duration, quantity, expected_total_cents: total, staff_method: staff ? method : undefined, reference: staff ? String(form.get("reference") ?? "") : undefined });
         if (result.id) { if (staff) { router.refresh(); setUnavailable(null); const { data, error } = await createClient().rpc("get_resort_guest_court_availability", { p_booking: booking.id, p_date: date }); setUnavailable(error ? [{ court_id: null, start_hour: 0, duration: 24, status: "blocked" }] : data ?? []); } else router.push(`/booking/${result.id}`); } else setError(result.error ?? "Could not reserve the court.");
       });
-    }}><div className={styles.fields}>
-      <label className={styles.field}>Date<select value={date} onChange={e => setDate(e.target.value)}>{dates.map(d => <option key={d} value={d}>{formatDate(d)}</option>)}</select></label>
-      <label className={styles.field}>Court<select value={court} onChange={e => setCourt(Number(e.target.value))}>{courts.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
-      <label className={styles.field}>Hours<select value={duration} onChange={e => setDuration(Number(e.target.value))}>{[1,2,3,4].map(d => <option key={d}>{d}</option>)}</select></label>
-      <label className={styles.field}>Start time<select value={selected ?? ""} onChange={e => setHour(Number(e.target.value))}>{selected === undefined && <option value="">No available times</option>}{startHours.map(h => <option key={h} value={h}>{formatHour(h)}</option>)}</select></label>
-      <label className={styles.field}>Paddle sets<input type="number" min={0} max={venue.private_court_capacity} value={quantity} onChange={e => setQuantity(Number(e.target.value))} /></label>
-    {staff && <><label className={styles.field}>Payment method<select value={method} onChange={e => setMethod(e.target.value as "cash" | "gcash")}><option value="cash">Cash</option><option value="gcash">GCash</option></select></label>{method === "gcash" && <label className={styles.field}>Verified reference<input name="reference" required /></label>}</>}
-    </div><div className={styles.total}>Court total <b>{money(total / 100)}</b></div>{error && <p className={styles.error} role="alert">{error}</p>}<button className="button button-lime" disabled={selected === undefined || pending || quantity < 0 || quantity > venue.private_court_capacity}>{staff ? "Collect payment and reserve court" : "Reserve and pay for court"}</button></form>}
+    }}><div className={ui.fields}>
+      <label className={ui.field}>Date<select value={date} onChange={e => { setUnavailable(null); setLoadFailed(false); setDate(e.target.value); }}>{dates.map(d => <option key={d} value={d}>{formatDate(d)}</option>)}</select></label>
+      <label className={ui.field}>Court<select value={court} onChange={e => setCourt(Number(e.target.value))}>{courts.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
+      <label className={ui.field}>{customer ? "Duration" : "Hours"}<select value={duration} onChange={e => setDuration(Number(e.target.value))}>{[1,2,3,4].map(d => <option key={d} value={d}>{customer ? `${d} ${d === 1 ? "hour" : "hours"}` : d}</option>)}</select></label>
+      <label className={ui.field}>Start time<select disabled={selected === undefined} value={selected ?? ""} onChange={e => setHour(Number(e.target.value))}>{selected === undefined && <option value="">{unavailable === null ? "Checking…" : loadFailed ? "Unavailable" : "No times"}</option>}{startHours.map(h => <option key={h} value={h}>{formatHour(h)}</option>)}</select></label>
+      <label className={ui.field}>Paddle sets<input type="number" min={0} max={venue.private_court_capacity} value={quantity} onChange={e => setQuantity(Number(e.target.value))} /></label>
+    {staff && <><label className={ui.field}>Payment method<select value={method} onChange={e => setMethod(e.target.value as "cash" | "gcash")}><option value="cash">Cash</option><option value="gcash">GCash</option></select></label>{method === "gcash" && <label className={ui.field}>Verified reference<input name="reference" required /></label>}</>}
+    </div>
+    {loadFailed && <p role="alert" className={ui.error}>Court times couldn’t be loaded. Refresh to try again.</p>}
+    {customer && !loadFailed && unavailable && selected === undefined && (
+      <p role="status">No available times for this selection. Try a different date, court or duration.</p>
+    )}
+    <div className={ui.total} aria-live="polite">
+      <span>Court total{customer && selected !== undefined && <small>{formatHour(selected)} – {formatHour(selected + duration)} PHT</small>}</span>
+      <b>{selected === undefined ? "—" : money(total / 100)}</b>
+    </div>
+    {error && <p className={ui.error} role="alert">{error}</p>}<button className={customer ? guest.submit : "button button-lime"} disabled={selected === undefined || pending || quantity < 0 || quantity > venue.private_court_capacity}>{staff ? "Collect payment and reserve court" : "Reserve and pay for court"}</button></form>}
   </section>;
 }

@@ -1,14 +1,16 @@
 "use client";
 
-import { useEffect, useRef, useState, useTransition, type ChangeEvent, type ComponentProps, type FormEvent } from "react";
-import { Camera, Pencil, Plus, Trash2 } from "lucide-react";
+import { useEffect, useRef, useState, useTransition, type ChangeEvent, type ComponentProps, type FormEvent, type ReactNode } from "react";
+import Link from "next/link";
+import { ArrowUpRight, Camera, ChartNoAxesColumnIncreasing, Hand, Pencil, Trash2, Undo2 } from "lucide-react";
 import { savePlayerProfile } from "@/app/profile/actions";
-import { playerHands, playerNameMaxLength, playerPhotoSettings, playerSkills, type PlayerProfile } from "@/lib/player";
+import { playerAccountPath, playerHands, playerNameMaxLength, playerPhotoSettings, playerSkills, type PlayerProfile } from "@/lib/player";
 import { encodePhotoDraft, type PhotoDraft } from "@/lib/player-photo";
 import { PlayerCoverCrop } from "./player-cover-crop";
 import { PlayerIdentity } from "./player-identity";
 import { useToast } from "./toast";
-import app from "./player-app.module.css";
+import bookings from "./booking-layout.module.css";
+import card from "./player-profile.module.css";
 import styles from "./player.module.css";
 
 type PhotoKind = keyof typeof playerPhotoSettings;
@@ -38,7 +40,8 @@ async function prepareAvatar(file: File): Promise<PhotoDraft | null> {
   }
 }
 
-export function PlayerProfileForm({ name, email, joined, membership, profile, available, coverAvailable, hasChampionships }: {
+export function PlayerProfileForm({ name, email, joined, membership, profile, available, coverAvailable, hasChampionships, children }: {
+  children: ReactNode;
   name?: string;
   email: string | undefined;
   joined: string;
@@ -128,108 +131,125 @@ export function PlayerProfileForm({ name, email, joined, membership, profile, av
   }
 
   return (
-    <form className={styles.profileEditor} id="edit-player-profile" method="post" onSubmit={submit} onReset={closeEditor}>
-      <header className={app.header}>
-        <h1>Profile</h1>
-        <button ref={editButton} type="button" className={app.action} aria-expanded={editing}
-          aria-controls="player-profile-details" disabled={!ready || !available || busy}
-          onClick={() => editing ? closeEditor() : setEditing(true)}>
-          {!editing && <Pencil size={16} aria-hidden="true" />}{editing ? "Cancel editing" : "Edit profile"}
-        </button>
-      </header>
-      <PlayerIdentity name={name} email={email} joined={joined} membership={membership} hasChampionships={hasChampionships}
-        heading="h2" profile={{ ...profile, avatar_data: avatar, cover_data: cover }}
-        coverAction={editing && coverAvailable && (
-          <div className={styles.coverActions}>
-            <button type="button" className={styles.coverEdit} disabled={disabled}
-              aria-label={cover ? "Change cover photo" : "Add cover photo"}
-              onClick={() => coverInput.current?.click()}>
-              <Camera size={24} aria-hidden="true" />
-              <Plus className={styles.coverEditPlus} size={12} aria-hidden="true" />
+    <>
+      <header className={`${bookings.banner} ${card.banner}`} id="edit-player-profile">
+        <img src={cover || "/images/rally-detail.webp"} alt="" fetchPriority="high" />
+        <h1>My <em>profile</em></h1>
+        <div className={card.actions}>
+          <button ref={editButton} type="button" aria-expanded={editing} aria-controls="player-profile-details"
+            aria-label={editing ? "Cancel editing" : undefined}
+            disabled={disabled} onClick={() => editing ? closeEditor() : setEditing(true)}>
+            {editing ? <span>Cancel<span className={card.editingLabel}> editing</span></span>
+              : <><Pencil size={16} aria-hidden="true" /> Edit profile</>}
+          </button>
+          {!editing && <Link href={playerAccountPath}>Settings <ArrowUpRight size={16} aria-hidden="true" /></Link>}
+          {editing && coverAvailable && <>
+            <button type="button" disabled={disabled} onClick={() => coverInput.current?.click()}>
+              <Camera size={17} aria-hidden="true" /> {cover ? "Change cover" : "Add cover"}
             </button>
             {(cover || removingCover) && (
-              <button type="button" className={styles.coverRemove} disabled={disabled}
+              <button type="button" disabled={disabled} className={card.removeCover}
                 aria-label={removingCover ? "Undo cover removal" : "Remove cover photo"}
                 title={removingCover ? "Undo cover removal" : "Remove cover photo"}
                 onClick={() => updatePhotoChange("cover", removingCover || !profile.cover_data ? undefined : null)}>
-                {removingCover ? "Undo" : <Trash2 size={19} aria-hidden="true" />}
+                {removingCover ? <Undo2 size={18} aria-hidden="true" /> : <Trash2 size={18} aria-hidden="true" />}
               </button>
             )}
-          </div>
-        )}
-        avatarControl={editing && available && (
-          <button type="button" className={styles.avatarButton} disabled={disabled}
-            aria-label={avatar ? "Change profile photo" : "Add profile photo"}
-            onClick={() => photoInput.current?.click()}>
-            <span aria-hidden="true">{avatar ? <Pencil size={14} /> : <Plus size={17} />}</span>
-          </button>
-        )} />
-      {!available && <p className="error-message" role="alert">Your player profile couldn’t load. Refresh to try again.</p>}
-      <section className={`${app.card} ${styles.profileDetails}`} id="player-profile-details"
-        aria-labelledby="edit-player-profile-heading" hidden={!editing || !available}>
-        {editing && available && <>
-          <h2 id="edit-player-profile-heading">Player details</h2>
-          <div className={styles.editor}>
-            <input ref={photoInput} name="photo" type="file" accept="image/*" hidden
-              disabled={disabled} onChange={(event) => choosePhoto(event, "avatar")} />
-            {coverAvailable && (
-              <input ref={coverInput} name="coverPhoto" type="file" accept="image/*" hidden
-                disabled={disabled} onChange={(event) => choosePhoto(event, "cover")} />
-            )}
-            {(photos.avatar || photos.cover || removingCover) && <div className={styles.photoStatus}>
-              <p role="status">
-                {removingCover
-                  ? "Save your profile to remove the cover photo."
-                  : `Save your profile to apply ${photos.avatar && photos.cover ? "both photos" : photos.cover ? "the cover photo" : "the photo"}.`}
-              </p>
-              {photos.avatar && <button type="button" className="button button-small" disabled={disabled}
-                onClick={() => updatePhotoChange("avatar", undefined)}>Discard photo change</button>}
-              {photos.cover && <button type="button" className="button button-small" disabled={disabled}
-                onClick={() => updatePhotoChange("cover", undefined)}>Discard cover change</button>}
-            </div>}
-            <fieldset disabled={disabled}>
-              {profile.avatar_data && !photos.avatar && <label className={styles.removePhoto}>
-                <input type="checkbox" name="removePhoto" value="true" checked={photos.avatar === null}
-                  onChange={(event) => updatePhotoChange("avatar", event.target.checked ? null : undefined)} /> Remove profile photo
-              </label>}
-              <label className="field">
-                <span>Name</span>
-                <input name="nickname" defaultValue={profile.nickname || name || ""} maxLength={playerNameMaxLength} autoComplete="name" required />
-              </label>
-              <label className="field">
-                <span>Bio</span><textarea name="bio" defaultValue={profile.bio} maxLength={120} rows={2} />
-              </label>
-              <div className={styles.profileFields}>
-                <label className="field">
-                  <span>Skill level</span>
-                  <select name="skill_level" defaultValue={profile.skill_level ?? ""}>
-                    <option value="">Select a level</option>
-                    {Object.entries(playerSkills).map(([value, label]) => <option value={value} key={value}>{label}</option>)}
-                  </select>
-                </label>
-                <label className="field">
-                  <span>Playing hand</span>
-                  <select name="playing_hand" defaultValue={profile.playing_hand ?? ""}>
-                    <option value="">Select a hand</option>
-                    {Object.entries(playerHands).map(([value, label]) => <option value={value} key={value}>{label}</option>)}
-                  </select>
-                </label>
+          </>}
+        </div>
+      </header>
+      <div className={card.columns}>
+        <form className={card.details} method="post" onSubmit={submit} onReset={closeEditor}>
+          <PlayerIdentity name={name} email={email} joined={joined} membership={membership}
+            showMembership={!editing} hasChampionships={!editing && hasChampionships}
+            heading="h2" profile={{ ...profile, avatar_data: avatar }}
+            avatarControl={editing && available && (
+              <button type="button" disabled={disabled} aria-label={avatar ? "Change profile photo" : "Add profile photo"}
+                onClick={() => photoInput.current?.click()}>
+                <Camera size={17} aria-hidden="true" />
+              </button>
+            )} />
+          {!available && <p className="error-message" role="alert">Your player profile couldn’t load. Refresh to try again.</p>}
+          <section className={card.playerDetails} id="player-profile-details" aria-labelledby="edit-player-profile-heading" hidden={!available}>
+            <h2 id="edit-player-profile-heading">Player details</h2>
+            {!editing && available && <>
+              {profile.bio && <p className={card.bio}>{profile.bio}</p>}
+              <dl className={card.traits}>
+                <div>
+                  <dt><ChartNoAxesColumnIncreasing size={17} aria-hidden="true" /> Skill level</dt>
+                  <dd>{profile.skill_level ? playerSkills[profile.skill_level] : "Not set"}</dd>
+                </div>
+                <div>
+                  <dt><Hand size={16} aria-hidden="true" /> Playing hand</dt>
+                  <dd>{profile.playing_hand ? playerHands[profile.playing_hand] : "Not set"}</dd>
+                </div>
+              </dl>
+            </>}
+            {editing && available && <>
+              <div className={styles.editor}>
+                <input ref={photoInput} name="photo" type="file" accept="image/*" hidden
+                  disabled={disabled} onChange={(event) => choosePhoto(event, "avatar")} />
+                {coverAvailable && (
+                  <input ref={coverInput} name="coverPhoto" type="file" accept="image/*" hidden
+                    disabled={disabled} onChange={(event) => choosePhoto(event, "cover")} />
+                )}
+                {(photos.avatar || photos.cover || removingCover) && <div className={styles.photoStatus}>
+                  <p role="status">
+                    {removingCover
+                      ? "Save your profile to remove the cover photo."
+                      : `Save your profile to apply ${photos.avatar && photos.cover ? "both photos" : photos.cover ? "the cover photo" : "the photo"}.`}
+                  </p>
+                  {photos.avatar && <button type="button" className="button button-small" disabled={disabled}
+                    onClick={() => updatePhotoChange("avatar", undefined)}>Discard photo change</button>}
+                  {photos.cover && <button type="button" className="button button-small" disabled={disabled}
+                    onClick={() => updatePhotoChange("cover", undefined)}>Discard cover change</button>}
+                </div>}
+                <fieldset disabled={disabled}>
+                  {profile.avatar_data && !photos.avatar && <label className={styles.removePhoto}>
+                    <input type="checkbox" name="removePhoto" value="true" checked={photos.avatar === null}
+                      onChange={(event) => updatePhotoChange("avatar", event.target.checked ? null : undefined)} /> Remove profile photo
+                  </label>}
+                  <label className="field">
+                    <span>Name</span>
+                    <input name="nickname" defaultValue={profile.nickname || name || ""} maxLength={playerNameMaxLength} autoComplete="name" required />
+                  </label>
+                  <label className="field">
+                    <span>Bio</span><textarea name="bio" defaultValue={profile.bio} maxLength={120} rows={2} />
+                  </label>
+                  <div className={styles.profileFields}>
+                    <label className="field">
+                      <span>Skill level</span>
+                      <select name="skill_level" defaultValue={profile.skill_level ?? ""}>
+                        <option value="">Select a level</option>
+                        {Object.entries(playerSkills).map(([value, label]) => <option value={value} key={value}>{label}</option>)}
+                      </select>
+                    </label>
+                    <label className="field">
+                      <span>Playing hand</span>
+                      <select name="playing_hand" defaultValue={profile.playing_hand ?? ""}>
+                        <option value="">Select a hand</option>
+                        {Object.entries(playerHands).map(([value, label]) => <option value={value} key={value}>{label}</option>)}
+                      </select>
+                    </label>
+                  </div>
+                </fieldset>
               </div>
-            </fieldset>
-          </div>
-          <div className={styles.editorActions}>
-            <button type="submit" className="button button-dark button-small" disabled={disabled}>
-              {pending ? "Saving…" : "Save profile"}
-            </button>
-            <button type="reset" className="button button-outline button-small" disabled={busy}>Cancel</button>
-          </div>
-        </>}
-      </section>
+              <div className={styles.editorActions}>
+                <button type="submit" className="button button-lime button-small" disabled={disabled}>
+                  {pending ? "Saving…" : "Save profile"}
+                </button>
+                <button type="reset" className="button button-outline button-small" disabled={busy}>Cancel</button>
+              </div>
+            </>}
+          </section>
+        </form>
+        {children}
+      </div>
       {coverFile && <PlayerCoverCrop file={coverFile} onCancel={() => setCoverFile(null)}
         onApply={(nextCover) => {
           setPhotos((current) => ({ ...current, cover: nextCover }));
           setCoverFile(null);
         }} />}
-    </form>
+    </>
   );
 }

@@ -5,11 +5,35 @@ import { ArrowUp, ArrowUpRight } from "lucide-react";
 import { isPlayerDashboardPath } from "@/lib/player-bookings";
 import { isPlayerPath } from "@/lib/player";
 import { isPaddleStackDisplayPath } from "@/lib/paddle-stack";
-import { VenueLogo } from "./brand";
+import { PublicWordmark, VenueLogo } from "./brand";
 
 export function Footer({ signedIn = false, staff = false, venueName }: { signedIn?: boolean; staff?: boolean; venueName: string }) {
   const path = usePathname();
   if (path === "/login" || path.startsWith("/demo") || path.startsWith("/staff") || path.startsWith("/admin") || (path === "/account" && staff) || isPaddleStackDisplayPath(path) || (signedIn && !staff && isPlayerPath(path))) return null;
+  if (path === "/") {
+    return (
+      <footer className="landing-footer">
+        <div>
+          <PublicWordmark venueName={venueName} />
+          <nav aria-label="Booking links">
+            <Link href="/resort">Book the resort</Link>
+            <Link href="/book">Reserve a court</Link>
+            <Link href="/court-rules">Court rules</Link>
+            <a href="#main">Back to top <ArrowUp size={15} aria-hidden="true" /></a>
+          </nav>
+        </div>
+        <div>
+          <span>© {new Date().getFullYear()} {venueName}</span>
+          <nav aria-label="Site information">
+            <Link href="/privacy">Privacy</Link>
+            <Link href="/terms">Terms</Link>
+            <Link href="/demo">Management demo</Link>
+            <Link href="/staff">Staff access</Link>
+          </nav>
+        </div>
+      </footer>
+    );
+  }
   if (isPlayerDashboardPath(path)) {
     return (
       <footer className="player-dashboard-footer">

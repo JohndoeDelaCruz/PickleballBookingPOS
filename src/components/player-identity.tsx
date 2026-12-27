@@ -3,8 +3,9 @@ import Link from "next/link";
 import { BadgeCheck, CalendarDays, Trophy } from "lucide-react";
 import { TIME_ZONE } from "@/lib/booking";
 import { membershipApplyPath, type membershipStatus } from "@/lib/membership-applications";
-import { playerAccountPath, playerHands, playerPhotoSettings, playerSkills, type PlayerProfile } from "@/lib/player";
+import { playerAccountPath, playerHands, playerPhotoSettings, playerProfilePath, playerSkills, type PlayerProfile } from "@/lib/player";
 import styles from "./player.module.css";
+import profileStyles from "./player-profile.module.css";
 
 const joinedDate = new Intl.DateTimeFormat("en-PH", { month: "long", year: "numeric", timeZone: TIME_ZONE });
 const { width: coverWidth, height: coverHeight, background: coverBackground } = playerPhotoSettings.cover;
@@ -17,8 +18,9 @@ const membershipLabels = {
   "Payment rejected": "Membership payment rejected",
 } satisfies Record<Exclude<MembershipState, "Active" | "Refunded">, string>;
 
-export function PlayerIdentity({ name, email, joined, profile, membership, showMembership = true, avatarControl, coverAction, hasChampionships,
-  compact = false, heading: Heading = "h1" }: {
+export function PlayerIdentity({ name, email, joined, profile, membership, showMembership = true, avatarControl, hasChampionships,
+  compact = false, heading: Heading = "h1", greeting }: {
+  greeting?: string;
   name?: unknown;
   email?: string;
   joined?: string;
@@ -26,7 +28,6 @@ export function PlayerIdentity({ name, email, joined, profile, membership, showM
   membership?: MembershipState | null;
   showMembership?: boolean;
   avatarControl?: ReactNode;
-  coverAction?: ReactNode;
   hasChampionships?: boolean;
   compact?: boolean;
   heading?: "h1" | "h2";
@@ -45,19 +46,60 @@ export function PlayerIdentity({ name, email, joined, profile, membership, showM
   const membershipLabel = !showMembership || isMember ? null : canJoin ? "Get membership"
     : membership ? membershipLabels[membership] : "Membership status unavailable";
 
+  if (greeting) return (
+    <header className={styles.welcome}>
+      <img className={styles.welcomePhoto} src={profile.cover_data || "/images/casa-poolside.webp"} alt="" fetchPriority="high" />
+      <Link href={playerProfilePath} className={styles.welcomeAvatar} aria-label={`View profile for ${displayName}`}>
+        {profile.avatar_data ? <img src={profile.avatar_data} alt="" width={76} height={76} /> : initials}
+      </Link>
+      <h1>{greeting}, <em>{profile.nickname.trim() || displayName.split(/\s+/)[0]}</em></h1>
+      <div className={styles.welcomeMeta}>
+        {showMembership && <Link href={membershipHref}>
+          <BadgeCheck size={17} aria-hidden="true" />
+          {isMember ? "Active member" : membershipLabel}
+        </Link>}
+        {joinedAt && !Number.isNaN(joinedAt.getTime()) && (
+          <time dateTime={joined}>Joined {joinedDate.format(joinedAt)}</time>
+        )}
+      </div>
+    </header>
+  );
+
+  if (!compact) return (
+    <div className={profileStyles.identity}>
+      <div className={profileStyles.avatar}>
+        {profile.avatar_data ? <img src={profile.avatar_data} alt="" width={96} height={96} /> : <span aria-hidden="true">{initials}</span>}
+        {avatarControl}
+      </div>
+      <div className={profileStyles.name}>
+        <Heading>{displayName}</Heading>
+        {email && <p>{email}</p>}
+        {joinedAt && !Number.isNaN(joinedAt.getTime()) && (
+          <time dateTime={joined}><CalendarDays size={15} aria-hidden="true" /> Joined {joinedDate.format(joinedAt)}</time>
+        )}
+      </div>
+      {(showMembership || hasChampionships) && <div className={profileStyles.badges}>
+        {showMembership && <Link href={membershipHref}>
+          <BadgeCheck size={17} aria-hidden="true" /> {isMember ? "Active member" : membershipLabel}
+        </Link>}
+        {hasChampionships && <a href="#player-achievements">
+          <Trophy size={16} aria-hidden="true" /> Session champion
+        </a>}
+      </div>}
+    </div>
+  );
+
   return (
     <div className={styles.identity} data-compact={compact || undefined}>
       <div className={styles.cover} style={{ aspectRatio: `${coverWidth} / ${coverHeight}`, backgroundColor: coverBackground }}>
         {profile.cover_data && <img className={styles.coverPhoto} src={profile.cover_data} alt=""
           width={coverWidth} height={coverHeight} />}
-        {coverAction}
       </div>
       <div className={styles.identityActions}>
         <div className={styles.avatarFrame}>
           <span className={styles.avatar} aria-hidden="true">
             {profile.avatar_data ? <img src={profile.avatar_data} alt="" width={78} height={78} /> : initials}
           </span>
-          {avatarControl}
         </div>
       </div>
       <div className={styles.name}>

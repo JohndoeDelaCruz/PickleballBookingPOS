@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import layout from "@/components/player-page.module.css";
 import { notFound, redirect } from "next/navigation";
-import { ArrowLeft } from "lucide-react";
+import { DetailBanner } from "./banner";
 import { getSession, getVenue } from "@/lib/data";
 import { createClient } from "@/lib/supabase/server";
 import { BookingDetail } from "@/components/booking-detail";
@@ -28,15 +28,9 @@ export default async function BookingPage({
   if (error || !data) notFound();
   const b = data as Booking;
   return (
-    <main id="main" className="container content-page player-dashboard">
-      <div className="page-heading">
-        <Link href={b.resort_booking_id ? `/resort/reservations/${b.resort_booking_id}` : "/my-bookings/all"} className="breadcrumb">
-          <ArrowLeft size={13} aria-hidden="true" />
-          {b.resort_booking_id ? "Resort reservation" : "All bookings"}
-        </Link>
-        <h1>Booking details</h1>
-      </div>
-      <BookingDetail booking={b} venue={venue} owner={b.user_id === user.id} />
+    <main id="main" className={`${layout.page} player-dashboard`}>
+      <DetailBanner stay={b.resort_booking_id} />
+      <BookingDetail customer booking={b} venue={venue} owner={b.user_id === user.id} />
     </main>
   );
 }

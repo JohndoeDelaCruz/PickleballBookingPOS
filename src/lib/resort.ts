@@ -78,6 +78,14 @@ export function resortPackageTime(p: Pick<ResortPackage, "start_hour" | "duratio
   return `${formatHour(p.start_hour)} – ${formatHour(end % 24)}${suffix}`;
 }
 
+export function resortStayFilters(now: Date) {
+  // Stay timestamps are Manila wall time. Payment deadlines are absolute instants.
+  return {
+    localNow: new Date(now.getTime() + 8 * 3_600_000).toISOString().slice(0, 19),
+    active: `status.in.(confirmed,awaiting_verification),and(status.eq.awaiting_payment,hold_expires_at.gt.${now.toISOString()})`,
+  };
+}
+
 export function resortStayTime(booking: Pick<ResortBooking, "start_at" | "end_at">) {
   const startDate = booking.start_at.slice(0, 10), endDate = booking.end_at.slice(0, 10);
   const startHour = Number(booking.start_at.slice(11, 13)), endHour = Number(booking.end_at.slice(11, 13));

@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ArrowRight, ArrowUpRight, CalendarDays, Check, CircleDot, Info, RefreshCw, Users } from "lucide-react";
+import { ArrowRight, Check, CircleDot, Clock3, Info, RefreshCw, Users } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { activeCourts, courtName } from "@/lib/courts";
 import {
@@ -25,7 +25,7 @@ import {
 } from "@/lib/booking";
 import type { Availability, PaymentOption, VenueSettings } from "@/lib/types";
 import { reserveCourt } from "@/app/actions";
-import { DateSlider } from "@/components/date-slider";
+import { BookingDatePicker } from "./booking-date-picker";
 import { OpenPlayBooking } from "@/components/open-play-booking";
 import { EquipmentRental } from "@/components/equipment-rental";
 import { PaymentOptions } from "@/components/payment-options";
@@ -36,6 +36,7 @@ import {
   type DaySchedule,
 } from "@/lib/schedule";
 import styles from "./booking-calendar.module.css";
+import { CourtBanner } from "./court-banner";
 
 export function BookingCalendar({
   venue: initialVenue,
@@ -188,7 +189,8 @@ export function BookingCalendar({
   const noPrivateTimes = !loading && !loadError && availableCourts.length === 0;
   const courtBookingBar: BookingBarDetails | null = selection ? {
     total: quoteLoading ? "Checking price…" : quote?.failed ? "Price unavailable" : bookingTotal === null ? "Price pending" : money(bookingTotal),
-    selection: `${courtName(venue.courts, selection.court)} · ${formatHour(selection.hour)}–${formatHour(selection.hour + duration)}`,
+    selection: courtName(venue.courts, selection.court),
+    discount: memberDiscount > 0 ? money(memberDiscount) : undefined,
     disabled: resortReserved || loading || Boolean(loadError) || isPastSlot(date, selection.hour, now),
     rows: [
       { label: "Court", value: courtName(venue.courts, selection.court) },
@@ -376,42 +378,30 @@ export function BookingCalendar({
   return (
     <div className={styles.layout} ref={layoutRef}>
       {!reviewActive && (
-        <header className={styles.hero}>
-          <Image src="/images/casa-court-evening.webp" alt="" fill sizes="(max-width: 1200px) 100vw, 1200px" preload />
-          <div className={styles.heroContent}>
-            <div>
-              <h1>{mode === "open_play" ? "Join open play" : "Reserve a court"}</h1>
-              <p>Pickleball at {venue.name}</p>
-            </div>
-            <Link href="/resort" className={styles.resortLink} data-player={syncPlayerMode || undefined}>Book the resort <ArrowUpRight size={16} aria-hidden="true" /></Link>
+        <>
+          <CourtBanner openPlay={mode === "open_play"} signedIn={signedIn} />
+          <div className={styles.toolbar}>
+            {(venue.schedule_config || venue.open_play_enabled || "schedule_config" in initialVenue) && (
+              <div className={styles.modes} role="group" aria-label="Reservation type">
+                <button type="button"
+                  aria-pressed={mode === "court"} onClick={() => changeMode("court")}>
+                  <CircleDot size={17} aria-hidden="true" /> Book a court
+                </button>
+                <button type="button"
+                  aria-pressed={mode === "open_play"} onClick={() => changeMode("open_play")}>
+                  <Users size={17} aria-hidden="true" /> Open play
+                </button>
+              </div>
+            )}
+            <span><Clock3 size={15} aria-hidden="true" /> Philippine time</span>
           </div>
-        </header>
+        </>
       )}
       <div className={styles.bookingLayout} data-review={reviewActive || undefined}>
         <div className={styles.calendarPanel}>
           {!reviewActive && (
-            <div className={styles.picker}>
-              {(venue.schedule_config || venue.open_play_enabled || "schedule_config" in initialVenue) && (
-                <div className="booking-mode-switch" role="group" aria-label="Reservation type">
-                  <button type="button" className={mode === "court" ? "active" : ""}
-                    aria-pressed={mode === "court"} onClick={() => changeMode("court")}>
-                    <CircleDot size={17} aria-hidden="true" /> Book a court
-                  </button>
-                  <button type="button" className={mode === "open_play" ? "active" : ""}
-                    aria-pressed={mode === "open_play"} onClick={() => changeMode("open_play")}>
-                    <Users size={17} aria-hidden="true" /> Open play
-                  </button>
-                </div>
-              )}
-              <div className={styles.dateToolbar}>
-                <h2>{formatDate(date, { month: "long", year: "numeric" })}</h2>
-                <label className={styles.calendarPicker}>
-                  <span><CalendarDays size={16} aria-hidden="true" /> Jump to date</span>
-                  <input aria-label="Booking date" type="date" value={date}
-                    min={today} max={addDays(today, 30)} onChange={(event) => changeDate(event.target.value)} />
-                </label>
-              </div>
-              <DateSlider today={today} date={date} onChange={changeDate} />
+            <div>
+              <BookingDatePicker today={today} date={date} onChange={changeDate} />
               {resortReserved && <div className="notice" role="status">Public court bookings are closed for a private resort reservation on this date. Choose another date.</div>}
               {daySchedule.override && (
                 <p className={styles.scheduleNotice}>
@@ -433,111 +423,118 @@ export function BookingCalendar({
           ) : reviewActive && selection ? (
             <section className={styles.review} aria-label="Private court booking review">
               <BookingReviewHeading onBack={() => changeStep(false)} disabled={pending} />
-              <div className={`panel ${styles.reviewPanel}`}>
-                <dl className="summary-rows">
-                  <div><dt>Court</dt><dd>{courtName(venue.courts, selection.court)}</dd></div>
-                  <div><dt>Date</dt><dd>{bookingDateLabel}</dd></div>
-                  <div><dt>Time</dt><dd>{formatHour(selection.hour)}–{formatHour(selection.hour + duration)}</dd></div>
-                  <div><dt>Duration</dt><dd>{duration} {duration === 1 ? "hour" : "hours"}</dd></div>
-                  {getPriceBreakdown(venue, selection.hour, duration, date).map((part) => (
-                    <div key={part.start}>
-                      <dt>{formatHour(part.start)}–{formatHour(part.end)}</dt>
-                      <dd>{part.hours} {part.hours === 1 ? "hr" : "hrs"} × {money(part.rate)}</dd>
-                    </div>
-                  ))}
-                </dl>
-                <p className="small-print">Up to {equipmentLimit} players per court.</p>
-                <EquipmentRental price={equipmentRate} ballCount={venue.equipment_ball_count}
-                  quantity={equipmentQuantity} maxQuantity={equipmentLimit} onChange={setEquipmentQuantity} disabled={pending} />
-                <dl className="summary-rows equipment-cost-rows">
-                  <div><dt>Court subtotal</dt><dd>{courtSubtotal === null ? "To be announced" : money(courtSubtotal)}</dd></div>
-                  {memberDiscount > 0 && (
-                    <div><dt>Membership discount</dt><dd>−{money(memberDiscount)}</dd></div>
-                  )}
-                  <div><dt>Equipment rental</dt><dd>{money(equipmentQuantity * equipmentRate)}</dd></div>
-                </dl>
-                <div className="summary-total">
-                  <span>Booking total</span>
-                  <strong>{quoteLoading ? "Checking price…" : quote?.failed ? "Unavailable" : bookingTotal === null ? "To be announced" : money(bookingTotal)}</strong>
-                </div>
-                {(quote?.failed || loadError) && (
-                  <div className="error-message" role="alert">
-                    {loadError || "Couldn’t check your member price."}{" "}
-                    <button className="button button-small button-outline" type="button" onClick={() => setRevision((value) => value + 1)}>
-                      Retry
-                    </button>
+              <div className={styles.reviewGrid}>
+                <div className={styles.reviewPanel}>
+                  <h2>Court details</h2>
+                  <dl className="summary-rows">
+                    <div><dt>Court</dt><dd>{courtName(venue.courts, selection.court)}</dd></div>
+                    <div><dt>Date</dt><dd>{bookingDateLabel}</dd></div>
+                    <div><dt>Time</dt><dd>{formatHour(selection.hour)}–{formatHour(selection.hour + duration)}</dd></div>
+                    <div><dt>Duration</dt><dd>{duration} {duration === 1 ? "hour" : "hours"}</dd></div>
+                    {getPriceBreakdown(venue, selection.hour, duration, date).map((part) => (
+                      <div key={part.start}>
+                        <dt>{formatHour(part.start)}–{formatHour(part.end)}</dt>
+                        <dd>{part.hours} {part.hours === 1 ? "hr" : "hrs"} × {money(part.rate)}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                  <p className="small-print">Up to {equipmentLimit} players per court.</p>
+                  <EquipmentRental price={equipmentRate} ballCount={venue.equipment_ball_count}
+                    quantity={equipmentQuantity} maxQuantity={equipmentLimit} onChange={setEquipmentQuantity} disabled={pending} />
+                  <dl className="summary-rows equipment-cost-rows">
+                    <div><dt>Court subtotal</dt><dd>{courtSubtotal === null ? "To be announced" : money(courtSubtotal)}</dd></div>
+                    {memberDiscount > 0 && (
+                      <div><dt>Membership discount</dt><dd>−{money(memberDiscount)}</dd></div>
+                    )}
+                    <div><dt>Equipment rental</dt><dd>{money(equipmentQuantity * equipmentRate)}</dd></div>
+                  </dl>
+                  <div className="summary-total">
+                    <span>Booking total</span>
+                    <strong>{quoteLoading ? "Checking price…" : quote?.failed ? "Unavailable" : bookingTotal === null ? "To be announced" : money(bookingTotal)}</strong>
                   </div>
-                )}
-                {!quoteLoading && !quote?.failed && bookingTotal !== null && (
-                  <PaymentOptions total={bookingTotal} value={paymentOption} onChange={setPaymentOption} disabled={pending} />
-                )}
-                {!open ? (
-                  <div className="notice"><Info size={16} aria-hidden="true" /> Booking will open once our rates, hours, and GCash details are ready.</div>
-                ) : !signedIn ? (
-                  <Link className="button button-dark" href={`/login?next=${encodeURIComponent(
-                    `/book?court=${selection.court}&date=${date}&start=${selection.hour}&duration=${duration}&equipment=${equipmentQuantity}&payment=${paymentOption}&review=1`,
-                  )}`}>
-                    Sign in to reserve <ArrowRight size={16} aria-hidden="true" />
-                  </Link>
-                ) : (
-                  <form onSubmit={reserve} className="form-stack">
-                    <div className="field-grid">
-                      <label className="field">
-                        <span>Full name</span>
-                        <input autoComplete="name" value={name} onChange={(event) => setName(event.target.value)}
-                          required minLength={2} maxLength={100} />
-                      </label>
-                      <label className="field">
-                        <span>Mobile number</span>
-                        <input type="tel" autoComplete="tel" placeholder="09171234567" value={phone}
-                          onChange={(event) => setPhone(event.target.value)} required />
-                      </label>
+                  {(quote?.failed || loadError) && (
+                    <div className="error-message" role="alert">
+                      {loadError || "Couldn’t check your member price."}{" "}
+                      <button className="button button-small button-outline" type="button" onClick={() => setRevision((value) => value + 1)}>
+                        Retry
+                      </button>
                     </div>
-                    <label className="open-play-agreement">
-                      <input type="checkbox" required checked={accepted} onChange={(event) => setAccepted(event.target.checked)} />
-                      <span>
-                        I agree to the <a href="#booking-policy" className="policy-link">booking and cancellation policy</a> and the{" "}
-                        <Link href="/court-rules" target="_blank" rel="noopener noreferrer" className="policy-link">court rules</Link>.
-                      </span>
-                    </label>
-                    {error && <div className="error-message" role="alert">{error}</div>}
-                    <button className="button button-dark" disabled={
-                      pending || loading || resortReserved || Boolean(loadError) || !accepted || isPastSlot(date, selection.hour, now) ||
-                      quoteLoading || Boolean(quote?.failed) || bookingTotal === null
-                    }>
-                      {pending ? "Reserving…" : "Reserve & view GCash QR"} <ArrowRight size={16} aria-hidden="true" />
-                    </button>
-                    <p className="small-print">
-                      Your slot is held for {venue.hold_minutes} minutes. Submit your GCash reference before the deadline.
-                      Staff confirms after checking payment.
-                    </p>
-                  </form>
-                )}
-                <BookingPolicy venue={venue} id="booking-policy" />
+                  )}
+                  <BookingPolicy venue={venue} id="booking-policy" />
+                </div>
+                <div className={styles.reviewPanel}>
+                  {!quoteLoading && !quote?.failed && bookingTotal !== null && (
+                    <PaymentOptions total={bookingTotal} value={paymentOption} onChange={setPaymentOption} disabled={pending} />
+                  )}
+                  {!open ? (
+                    <div className="notice"><Info size={16} aria-hidden="true" /> Booking will open once our rates, hours, and GCash details are ready.</div>
+                  ) : !signedIn ? (
+                    <Link className="button button-dark" href={`/login?next=${encodeURIComponent(
+                      `/book?court=${selection.court}&date=${date}&start=${selection.hour}&duration=${duration}&equipment=${equipmentQuantity}&payment=${paymentOption}&review=1`,
+                    )}`}>
+                      Sign in to reserve <ArrowRight size={16} aria-hidden="true" />
+                    </Link>
+                  ) : (
+                    <form onSubmit={reserve} className="form-stack">
+                      <div className="field-grid">
+                        <label className="field">
+                          <span>Full name</span>
+                          <input autoComplete="name" value={name} onChange={(event) => setName(event.target.value)}
+                            required minLength={2} maxLength={100} />
+                        </label>
+                        <label className="field">
+                          <span>Mobile number</span>
+                          <input type="tel" autoComplete="tel" placeholder="09171234567" value={phone}
+                            onChange={(event) => setPhone(event.target.value)} required />
+                        </label>
+                      </div>
+                      <label className="open-play-agreement">
+                        <input type="checkbox" required checked={accepted} onChange={(event) => setAccepted(event.target.checked)} />
+                        <span>
+                          I agree to the <a href="#booking-policy" className="policy-link">booking and cancellation policy</a> and the{" "}
+                          <Link href="/court-rules" target="_blank" rel="noopener noreferrer" className="policy-link">court rules</Link>.
+                        </span>
+                      </label>
+                      {error && <div className="error-message" role="alert">{error}</div>}
+                      <button className="button button-dark" disabled={
+                        pending || loading || resortReserved || Boolean(loadError) || !accepted || isPastSlot(date, selection.hour, now) ||
+                        quoteLoading || Boolean(quote?.failed) || bookingTotal === null
+                      }>
+                        {pending ? "Reserving…" : "Reserve & view GCash QR"} <ArrowRight size={16} aria-hidden="true" />
+                      </button>
+                      <p className="small-print">
+                        Your slot is held for {venue.hold_minutes} minutes. Submit your GCash reference before the deadline.
+                        Staff confirms after checking payment.
+                      </p>
+                    </form>
+                  )}
+                </div>
               </div>
             </section>
           ) : (
             <section className={styles.availability} aria-labelledby="court-availability">
               <div className={styles.availabilityToolbar}>
                 <div className={styles.sectionHeading}>
-                  <h2 id="court-availability" data-booking-availability-heading tabIndex={-1}>Availability</h2>
+                  <h2 id="court-availability" data-booking-availability-heading tabIndex={-1}>{resortReserved ? "Courts closed" : "Available times"}</h2>
                   <span>Philippine time</span>
                 </div>
                 {(hasFutureCourtHours || loadError) && (
                   <div className={styles.durationToolbar}>
-                    {hasFutureCourtHours && (
-                      <label className="field">
-                        <span>Duration</span>
-                        <select value={duration} onChange={(event) => {
-                          setDuration(Number(event.target.value));
-                          setSelection(null);
-                          setAccepted(false);
-                        }}>
-                          {[1, 2, 3, 4].map((hours) => (
-                            <option key={hours} value={hours}>{hours} {hours === 1 ? "hour" : "hours"}</option>
-                          ))}
-                        </select>
-                      </label>
+                    {hasFutureCourtHours && !resortReserved && (
+                      <div className={styles.durations} role="group" aria-label="Duration">
+                        {[1, 2, 3, 4].map((hours) => (
+                          <button key={hours} type="button" aria-pressed={duration === hours}
+                            aria-label={`${hours} ${hours === 1 ? "hour" : "hours"}`}
+                            onClick={() => {
+                              if (duration === hours) return;
+                              setDuration(hours);
+                              setSelection(null);
+                              setAccepted(false);
+                            }}>
+                            {hours} hr
+                          </button>
+                        ))}
+                      </div>
                     )}
                     <button type="button" className="icon-button" title="Refresh availability" aria-label="Refresh availability"
                       disabled={loading || !ready} onClick={() => setRevision((value) => value + 1)}>
@@ -553,10 +550,10 @@ export function BookingCalendar({
                 <div className={styles.courtCards} aria-busy={loading}>
                   {availableCourts.map(({ id, name, times }) => (
                     <div className={styles.sessionCard} key={id} role="group" aria-label={`${name} available times for ${bookingDateLabel}`}>
-                      <h3>{name}</h3>
+                      <h3>{name}<span>{times.length} {times.length === 1 ? "start time" : "start times"}</span></h3>
                       <div className={styles.timeChoices}>
                         {times.map(({ hour, total }) => (
-                          <button key={hour} type="button" className="slot-button" disabled={loading}
+                          <button key={hour} type="button" disabled={loading}
                             aria-pressed={selection?.court === id && selection.hour === hour}
                             onClick={() => selectSlot(id, hour)}>
                             <strong>{formatHour(hour)}</strong>
@@ -605,7 +602,8 @@ export function BookingCalendar({
             </section>
           )}
         </div>
-        {!reviewActive && <BookingSummary details={bookingBar} openPlay={mode === "open_play"} onContinue={() => changeStep(true)} />}
+        {!reviewActive && <BookingSummary details={bookingBar} openPlay={mode === "open_play"}
+          date={bookingDateLabel} closed={resortReserved} onContinue={() => changeStep(true)} />}
       </div>
       {!reviewActive && <BookingBar details={bookingBar} onContinue={() => changeStep(true)} />}
     </div>

@@ -1,9 +1,3 @@
-.profileEditor {
-  display: grid;
-  gap: clamp(16px, 3vw, 21px);
-  min-width: 0;
-}
-
 .resultProfileHeader,
 .resultProfileDetails {
   display: flex;
@@ -73,56 +67,6 @@
   border-radius: inherit;
   object-fit: cover;
   pointer-events: none;
-}
-
-.cover > :not(.coverPhoto) {
-  position: relative;
-}
-
-.coverActions {
-  align-self: center;
-  margin-inline: auto;
-}
-
-.coverEdit,
-.coverRemove {
-  display: grid;
-  place-items: center;
-  width: 48px;
-  height: 48px;
-  padding: 0;
-  border: 1px solid #ffffff80;
-  border-radius: 50%;
-  background: rgb(12 30 22 / 55%);
-  color: #fff;
-}
-
-.coverEdit { position: relative; }
-
-.coverRemove {
-  position: absolute;
-  inset-block-start: 0;
-  inset-inline-start: calc(100% + 8px);
-  font-size: .72rem;
-  font-weight: 750;
-}
-
-.coverEditPlus {
-  position: absolute;
-  inset-block-start: 5px;
-  inset-inline-end: 5px;
-}
-
-.coverEdit:enabled:hover,
-.coverRemove:enabled:hover {
-  background: rgb(12 30 22 / 72%);
-}
-
-.coverEdit:focus-visible,
-.coverRemove:focus-visible {
-  outline: 2px solid #fff;
-  outline-offset: 2px;
-  box-shadow: 0 0 0 6px var(--ink);
 }
 
 dialog.coverCropDialog {
@@ -218,33 +162,6 @@ dialog.coverCropDialog {
   width: 100%;
   height: 100%;
   object-fit: cover;
-}
-
-.avatarButton {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: flex-end;
-  justify-content: flex-end;
-  padding: 9px;
-  border: 0;
-  border-radius: 50%;
-  background: transparent;
-  color: var(--white);
-}
-
-.avatarButton > span {
-  display: grid;
-  place-items: center;
-  width: 26px;
-  height: 26px;
-  border: 2px solid var(--player-paper, var(--white));
-  border-radius: 50%;
-  background: var(--ink);
-}
-
-.avatarButton:not(:disabled):hover {
-  box-shadow: inset 0 0 0 4px #82a051;
 }
 
 .name {
@@ -392,137 +309,6 @@ dialog.coverCropDialog {
   margin: 0;
 }
 
-.achievements {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  overflow: hidden;
-}
-
-.kudosReceived {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  border-radius: 999px;
-  padding: 4px 8px;
-  color: #674320;
-  background: #fbefd2;
-  font-size: 0.83rem;
-}
-
-.achievements li + li {
-  border-top: 1px solid var(--line);
-}
-
-.achievements a {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: center;
-  gap: 10px;
-  min-height: 44px;
-  padding: 12px 14px;
-  text-decoration: none;
-}
-
-.achievements a:hover { background: #f6f6f8; }
-.achievements a:active { background: #eeeef1; }
-.achievements a:focus-visible { outline-offset: -3px; }
-
-.achievementIcon {
-  display: grid;
-  width: 36px;
-  height: 36px;
-  place-items: center;
-  border-radius: 9px;
-  background: #fbefd2;
-  color: #674320;
-}
-
-.achievements small {
-  display: block;
-  color: var(--muted);
-}
-
-.settingsAccount {
-  display: flex;
-  align-items: center;
-  gap: 13px;
-  padding: 15px;
-}
-
-.settingsIdentity {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-.settingsIdentity h2 {
-  margin: 0 0 3px;
-  font: 800 1.13rem/1.2 var(--font-body), Arial, sans-serif;
-}
-
-.settingsIdentity p {
-  margin: 0;
-  color: var(--muted);
-  font-size: .85rem;
-}
-
-.settingsPage form > :global(.error-message) {
-  margin: 12px 16px 0;
-}
-
-.settingsRow {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 10px;
-  width: 100%;
-  min-height: 60px;
-  padding: 10px 14px;
-  border: 0;
-  border-radius: 22px;
-  list-style: none;
-  background: transparent;
-  color: var(--ink);
-  font: 750 .92rem/1.3 var(--font-body), Arial, sans-serif;
-  text-align: start;
-  cursor: pointer;
-}
-
-.settingsRow::-webkit-details-marker { display: none; }
-.settingsRow:focus-visible { outline-offset: -3px; }
-.settingsRow:hover:not(:disabled) { background: #f0f0f3; }
-.settingsRow:active:not(:disabled) { background: #e3e3e8; }
-.settingsSignOut { grid-template-columns: auto minmax(0, 1fr); }
-
-.securityCard[open] > summary { border-radius: 22px 22px 0 0; }
-.securityCard > form {
-  margin: 0;
-  padding: 14px;
-  border-top: 1px solid var(--line);
-}
-.securityCard :global(.password-fields) { gap: 12px; }
-.securityCard :global(.password-input) input {
-  min-height: 48px;
-  border-radius: 13px;
-  font-size: 16px;
-}
-
-.settingsMembership > :global(.panel),
-.settingsDelete > :global(.panel) {
-  margin-block: 0;
-  padding: 15px;
-  border-radius: 22px;
-  background: var(--player-paper, var(--white));
-}
-
-.profileDetails { display: grid; gap: 12px; padding: clamp(14px, 3vw, 20px); }
-.profileDetails[hidden] { display: none; }
-.profileDetails h2 {
-  margin: 0;
-  font: 750 1.1rem/1.25 var(--font-body), Arial, sans-serif;
-  letter-spacing: -.02em;
-}
-
 .editor,
 .editor fieldset,
 .profileFields {
@@ -556,6 +342,116 @@ dialog.coverCropDialog {
 .removePhoto input { width: auto; min-height: auto; }
 .photoStatus { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; font-size: 13px; }
 .profileFields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+.welcome {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 14px 20px;
+  align-content: center;
+  min-height: clamp(218px, 18vw, 278px);
+  overflow: hidden;
+  border-radius: 26px;
+  padding: clamp(26px, 3.4vw, 54px);
+  color: #fffdf5;
+  background: #123a2d;
+}
+
+.welcomePhoto, .welcome::before {
+  position: absolute;
+  z-index: -2;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 65%;
+}
+
+.welcome::before {
+  content: "";
+  z-index: -1;
+  background: linear-gradient(95deg, #04281ff5, #092c23c9 48%, #092c231c 90%);
+}
+
+.welcomeAvatar {
+  display: grid;
+  place-items: center;
+  grid-row: span 2;
+  align-self: center;
+  width: 80px;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: 50%;
+  border: 2px solid #fffbeb;
+  background: #f7dfa5;
+  color: #123c30;
+  font-size: 1.5rem;
+  font-weight: 750;
+}
+
+.welcomeAvatar img { width: 100%; height: 100%; object-fit: cover; }
+
+header.welcome h1 {
+  max-width: 80%;
+  margin: 0;
+  font: 600 clamp(2rem, 3.4vw, 3.6rem)/1.1 var(--font-body), sans-serif;
+  letter-spacing: -.045em;
+  color: inherit;
+}
+
+.welcome h1 em {
+  font: italic 400 1.12em/1 var(--font-serif), Georgia, serif;
+  letter-spacing: -.02em;
+  color: #ffe6ad;
+}
+
+.welcomeMeta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  font-size: .875rem;
+}
+
+.welcomeMeta a {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 44px;
+  padding: 8px 15px;
+  border-radius: 40px;
+  color: #153c30;
+  background: #ffedc6;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.welcomeMeta a:hover { background: #fff7e5; }
+.welcome a:focus-visible { outline: 3px solid white; outline-offset: 3px; }
+.welcomeMeta svg { flex-shrink: 0; }
+
+@media (max-width: 670px) {
+  .welcome {
+    min-height: 184px;
+    padding: 20px;
+    border-radius: 21px;
+    gap: 16px 12px;
+    align-items: center;
+  }
+  .welcome::before { background: linear-gradient(75deg, #03251ef7, #05281fbd 65%, #08292152); }
+  .welcomeAvatar { grid-row: auto; width: 54px; font-size: 1.1rem; }
+  header.welcome h1 { max-width: 100%; font-size: clamp(1.2rem, 5.9vw, 2rem); }
+  .welcome h1 em { display: block; font-size: 1.52em; }
+  .welcomeMeta { grid-column: 1 / -1; font-size: .8rem; gap: 8px 12px; }
+  .welcomeMeta a { padding-inline: 11px; }
+  .welcomeMeta time { font-size: .75rem; }
+}
+
+@media (max-width: 385px) {
+  .welcome { padding: 16px; min-height: 166px; }
+  .welcomeMeta time { display: none; }
+}
 
 .navigation {
   position: fixed;
@@ -602,6 +498,20 @@ dialog.coverCropDialog {
 
 .navigation a:not([aria-current]):hover { background: var(--dashboard-subtle); color: var(--ink); }
 .navigation .navigationBrand, .navigation .navigationWebsite, .navigation .desktopResort { display: none; }
+
+.navigation[data-bookings] { background: #fffefa; border-color: #e5e6df; }
+.navigation[data-bookings] a[aria-current] { background: #174b39; color: #fffdf3; }
+.navigation[data-bookings] a[aria-current] svg { color: #ffe1a2; }
+@media (max-width: 1023px) {
+  .navigation[data-bookings] a { font-size: clamp(10px, 2.85vw, 12px); }
+  .navigation[data-bookings] a[data-resort-fallback] { background: #174b39; color: #fffdf3; }
+  .navigation[data-bookings] a[data-resort-fallback] svg { color: #ffe1a2; }
+}
+.navigation[data-bookings] a:not([aria-current], [data-resort-fallback]):hover { background: #eef3ec; }
+@media (prefers-reduced-motion: no-preference) {
+  .navigation[data-bookings] a { transition: color .2s, background-color .2s; }
+  .navigation[data-bookings] a:active svg { transform: scale(.92); }
+}
 
 @media (min-width: 1024px) {
   .navigation {
@@ -663,12 +573,3 @@ dialog.coverCropDialog {
 @media (max-width: 400px) {
   .profileFields { grid-template-columns: minmax(0, 1fr); }
 }
-
-@media (min-width: 1024px) {
-  .settingsPage { max-width: 1040px; }
-  .profileDetails { padding: 24px; }
-  .settingsAccount, .settingsRow { padding-inline: 20px; }
-  .profilePage { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); align-items: start; }
-  .settingsLayout { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
-}
-.profileAside, .settingsLayout, .settingsGroup { display: grid; gap: clamp(16px, 3vw, 23px); align-content: start; min-width: 0; }

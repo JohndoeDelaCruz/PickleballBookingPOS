@@ -75,11 +75,8 @@ export function PlayerCoverCrop({ file, onCancel, onApply }: {
       if (!controller.signal.aborted) {
         setError("We couldn’t open that cover photo. Try a JPEG, PNG, or WebP image.");
       }
-    });
-    return () => {
-      controller.abort();
-      URL.revokeObjectURL(url);
-    };
+    }).finally(() => URL.revokeObjectURL(url));
+    return () => controller.abort();
   }, [file]);
 
   useLayoutEffect(() => {

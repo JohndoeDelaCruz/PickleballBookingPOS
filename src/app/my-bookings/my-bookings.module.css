@@ -21,11 +21,6 @@
 .recordLoading { display: grid; gap: 14px; padding: 20px; }
 .recordLoading > span[aria-hidden] { display: block; width: 46%; height: 18px; border-radius: 6px; background: #eeeef1; }
 .recordLoading > span[aria-hidden]:last-child { width: 100%; height: 56px; }
-.playerHome .paymentNotice, .playerHome .nextBooking { grid-template-columns: auto minmax(0, 1fr); }
-.playerHome :is(.paymentNotice, .nextBooking) :global(.button) { grid-column: 1 / -1; }
-.openPlayLinks { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 10px; }
-.openPlayLink { display: flex; align-items: center; gap: 8px; padding: 12px; font-size: 14px; font-weight: 700; }
-.openPlayLink svg { flex-shrink: 0; }
 
 .heading,
 .sectionHeader,
@@ -67,7 +62,8 @@
   background: var(--dashboard-warning);
 }
 
-.page h2 {
+.page h2,
+.playerHome :is(.sideCard, .paymentNotice) h2 {
   margin: 0;
   font: 700 clamp(17px, 2vw, 20px)/1.3 var(--font-body), Arial, sans-serif;
   letter-spacing: normal;
@@ -277,14 +273,8 @@
 }
 
 @media (min-width: 1024px) {
-  .homeSummary[data-player="true"] { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); align-items: stretch; }
-  .playerHome .columns:has(.sidebar:not(:empty)) { grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr); }
-  .playerHome :is(.paymentNotice, .nextBooking) { grid-template-columns: auto minmax(0, 1fr) auto; }
-  .playerHome :is(.paymentNotice, .nextBooking) :global(.button) { grid-column: auto; }
-  .playerHome .sidebar { margin-top: 52px; }
   .resortPhoto { min-height: 132px; }
   .resortSummaryBody { padding: 20px; }
-  .openPlayLink { padding: 19px; }
 }
 
 @media (max-width: 800px) {
@@ -319,4 +309,212 @@
     padding: 13px;
   }
 
+}
+
+.shortcuts {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: clamp(10px, 1.2vw, 18px);
+}
+
+.shortcuts a {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: clamp(14px, 1.42vw, 23px);
+  border: 1px solid var(--line);
+  border-radius: 19px;
+  background: white;
+  box-shadow: var(--home-shadow);
+  font-size: clamp(.875rem, 1.16vw, 1.07rem);
+  font-weight: 700;
+  letter-spacing: -.015em;
+  line-height: 1.25;
+}
+
+.shortcuts a > span {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 46px;
+  height: 46px;
+  background: #e7f2e9;
+  color: #1d614b;
+  border-radius: 15px;
+}
+
+.shortcuts a > svg { margin-left: auto; flex-shrink: 0; color: var(--muted); }
+.shortcuts a:first-child { color: white; background: #184d3b; border-color: #184d3b; }
+.shortcuts a:first-child > svg { color: #fff5de; }
+.shortcuts a:first-child > span { background: #ffffff1f; color: #ffe29f; }
+.shortcuts a:nth-child(2) > span { background: #fff1d0; color: #855815; }
+.shortcuts a:nth-child(4) > span { background: #fbece5; color: #9b4e30; }
+
+.homeGrid, .schedule, .activity {
+  display: grid;
+  align-content: start;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--gap);
+}
+
+.homeGrid { align-items: start; grid-template-columns: minmax(0, 1.45fr) minmax(340px, 1fr); }
+.activity { gap: 16px; }
+.playerHome .textLink { color: var(--dashboard-accent); }
+.playerHome .sectionHeader { margin: 0 2px 10px; gap: 6px; }
+.playerHome .sectionHeader h2, .playerHome .resortSummary h2 {
+  margin: 0;
+  font: 700 clamp(1.15rem, 1.8vw, 1.6rem)/1.2 var(--font-body), sans-serif;
+  letter-spacing: -.035em;
+}
+
+.emptyCourt, .openPlayLinks, .tickets li {
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--dashboard-panel-radius);
+  background: white;
+  box-shadow: var(--home-shadow);
+}
+
+.emptyCourt {
+  display: grid;
+  justify-items: start;
+  align-content: center;
+  min-height: 186px;
+  padding: 22px 41% 16px clamp(18px, 2.2vw, 32px);
+  background: white url("/images/home-paddle.svg") right 4% center / min(40%, 238px) auto no-repeat;
+}
+
+.emptyCourt h3 {
+  margin: 0;
+  font: 700 clamp(1rem, 1.45vw, 1.25rem)/1.25 var(--font-body), sans-serif;
+  letter-spacing: -.025em;
+}
+.emptyCourt p { margin: 6px 0; color: var(--muted); font-size: .94rem; line-height: 1.45; }
+
+.playerHome .schedule .resortSummary {
+  display: grid;
+  grid-template-columns: 32% minmax(0, 1fr);
+  overflow: hidden;
+  border-radius: var(--dashboard-panel-radius);
+  padding: 0;
+  box-shadow: var(--home-shadow);
+}
+
+.playerHome .resortPhoto { background-image: url("/images/casa-master-bedroom.webp"); }
+.playerHome .resortSummaryBody { align-self: center; padding: 20px 24px 12px; }
+.playerHome .resortSummary h2 { font-size: 1.2rem; }
+.playerHome .resortSummaryBody p { margin: 6px 0 2px; font-size: .94rem; line-height: 1.4; }
+
+.stayDetails {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin-top: 8px;
+  font-size: .875rem;
+  line-height: 1.35;
+}
+.stayDetails strong { display: flex; align-items: center; gap: 3px; overflow-wrap: anywhere; color: var(--dashboard-accent); }
+.stayDetails svg { flex: none; }
+.stayDetails:hover strong { text-decoration: underline; }
+.stayDetails .status { margin: 0; }
+.stayDetails > span:not(.status) { width: 100%; font-size: .84rem; color: var(--muted); }
+.stayDetails b { display: inline-block; min-width: 2em; color: var(--ink); }
+
+.tickets { list-style: none; padding: 0; margin: 0; display: grid; gap: 12px; }
+.tickets .booking {
+  grid-template-columns: clamp(72px, 7vw, 102px) minmax(0, 1fr) auto;
+  padding: 0 18px 0 0;
+  gap: clamp(14px, 1.55vw, 24px);
+  align-items: center;
+}
+.tickets .dateTile {
+  border-radius: 0;
+  align-self: stretch;
+  color: #184d3b;
+  background: #edf4eb;
+  border-right: 1px dashed #91ad99;
+  gap: 6px;
+}
+.tickets .dateTile span { color: #375d49; font-size: .76rem; }
+.tickets .dateTile strong { font-size: 2rem; font-weight: 700; }
+.tickets .bookingInfo { padding-block: 18px; }
+.tickets .bookingInfo h3 { font-size: 1.13rem; }
+.tickets .bookingInfo > p, .tickets .bookingInfo > div {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px 10px;
+}
+.tickets .bookingInfo > p { gap: 6px; }
+.tickets .bookingInfo > div { margin-top: 10px; }
+.tickets .bookingStatuses, .tickets .bookingInfo > div p { margin: 0; }
+.tickets .bookingInfo > div p { font-size: .81rem; }
+.tickets .status { border-radius: 10px; }
+
+.openPlayLinks { padding-inline: 20px; }
+.openPlayLinks a {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-block: 12px;
+  min-height: 62px;
+  font-size: .96rem;
+  font-weight: 650;
+}
+.openPlayLinks a + a { border-top: 1px solid var(--line); }
+.openPlayLinks svg { flex: none; color: #286148; }
+.openPlayLinks a + a svg:first-child { color: #96660b; }
+.openPlayLinks svg:last-child { color: var(--muted); margin-left: auto; }
+.openPlayLinks a:hover { color: #277554; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .shortcuts a, .openPlayLinks svg, .playerHome .textLink svg { transition: transform .2s ease, box-shadow .2s ease; }
+  .shortcuts a:active { transform: scale(.975); }
+  @media (hover: hover) {
+    .shortcuts a:hover { transform: translateY(-3px); box-shadow: 0 7px 20px #19332710; }
+    .openPlayLinks a:hover svg:last-child, .playerHome .textLink:hover svg { transform: translateX(3px); }
+  }
+}
+
+@media (max-width: 1260px) {
+  .shortcuts a { gap: 9px; padding-inline: 12px; }
+  .shortcuts a > span { width: 40px; height: 40px; border-radius: 13px; }
+  .shortcuts a > svg { display: none; }
+  .playerHome .paymentNotice { grid-template-columns: auto minmax(0,1fr); }
+  .playerHome .paymentNotice :global(.button) { grid-column: 1 / -1; }
+}
+
+@media (max-width: 760px) {
+  .homeGrid { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 720px) {
+  .shortcuts { gap: 6px; }
+  .shortcuts a {
+    flex-direction: column;
+    justify-content: start;
+    text-align: center;
+    text-wrap: balance;
+    padding: 12px 4px 10px;
+    border-radius: 16px;
+    font-size: clamp(.75rem, 3.25vw, .875rem);
+  }
+  .playerHome .resortSummaryBody { padding: 16px 14px 7px; }
+  .playerHome .resortSummary h2 { font-size: 1.05rem; }
+  .playerHome .sectionHeader { margin-bottom: 4px; }
+  .playerHome .resortSummaryBody p, .emptyCourt p { font-size: .865rem; }
+  .emptyCourt { min-height: 152px; padding: 20px 37% 10px 16px; background-position: right center; background-size: 37% auto; }
+  .tickets .booking { grid-template-columns: 58px minmax(0, 1fr) auto; gap: 12px; padding-right: 10px; }
+  .tickets .bookingInfo { padding-block: 14px; }
+  .tickets .bookingInfo h3 { font-size: 1rem; }
+  .tickets .dateTile strong { font-size: 1.6rem; }
+}
+
+@media (max-width: 370px) {
+  .shortcuts a { font-size: .69rem; }
+  .stayDetails > span:not(.status) { font-size: .76rem; }
+  .playerHome .sectionHeader h2 { font-size: 1rem; }
+  .playerHome .textLink { font-size: .8rem; }
+  .playerHome .resortSummaryBody { padding-inline: 10px; }
 }

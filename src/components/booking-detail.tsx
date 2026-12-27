@@ -1,12 +1,14 @@
 "use client";
 import { courtName } from "@/lib/courts";
-import { useEffect, useState, useTransition } from "react";
+import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import {
-  ArrowDownToLine,
   Check,
   Clock3,
   ExternalLink,
+  Mail,
+  MapPin,
+  Phone,
   Info,
 } from "lucide-react";
 import { cancelBooking, submitPayment } from "@/app/actions";
@@ -19,435 +21,330 @@ import {
 } from "@/lib/booking";
 import { bookingStatusLabel, type Booking, type VenueSettings } from "@/lib/types";
 import { bookingPayments } from "@/lib/payment";
-import { useToast } from "./toast";
+import { ReservationPayment, useHoldRemaining } from "./reservation-payment";
+import { BookingDate } from "./booking-layout";
+import ticket from "./booking-layout.module.css";
+import styles from "./booking-detail.module.css";
 
 export function BookingDetail({
   booking: b,
   venue,
   owner,
+  customer = false,
 }: {
   booking: Booking;
   venue: VenueSettings;
   owner: boolean;
+  customer?: boolean;
 }) {
-  const [reference, setReference] = useState("");
-  const [error, setError] = useState("");
-  const [cancelOpen, setCancelOpen] = useState(false);
-  const [pending, startTransition] = useTransition();
-  const [remaining, setRemaining] = useState<number | null>(null);
-  const [downloadError, setDownloadError] = useState(false);
+  const remaining = useHoldRemaining(b.status === "awaiting_payment" ? b.hold_expires_at : null);
   const memberDiscount = Number(b.membership_discount_amount ?? 0);
   const router = useRouter();
-  const showToast = useToast();
-  useEffect(() => {
-    if (!b.hold_expires_at || b.status !== "awaiting_payment") return;
-    const tick = () =>
-      setRemaining(
-        Math.max(
-          0,
-          Math.ceil(
-            (new Date(b.hold_expires_at!).getTime() - Date.now()) / 1000,
-          ),
-        ),
-      );
-    tick();
-    const interval = setInterval(tick, 1000);
-    return () => clearInterval(interval);
-  }, [b.hold_expires_at, b.status]);
   useEffect(() => {
     const interval = setInterval(() => router.refresh(), 30000);
     return () => clearInterval(interval);
   }, [router]);
-  function submit(event: React.FormEvent) {
-    event.preventDefault();
-    setError("");
-    startTransition(async () => {
-      const result = await submitPayment(b.id, reference);
-      if (result.error) setError(result.error);
-      else {
-        showToast("Payment reference submitted for review.");
-        router.refresh();
-      }
-    });
-  }
-  function cancel() {
-    setError("");
-    startTransition(async () => {
-      const result = await cancelBooking(b.id);
-      if (result.error) setError(result.error);
-      else {
-        setCancelOpen(false);
-        showToast("Reservation cancelled.");
-        router.refresh();
-      }
-    });
-  }
-  async function downloadQr() {
-    try {
-      const response = await fetch(venue.gcash_qr_url);
-      if (!response.ok) throw new Error();
-      const blob = await response.blob();
-      const extensions: Record<string, string> = {
-        "image/png": "png",
-        "image/jpeg": "jpg",
-        "image/webp": "webp",
-      };
-      if (!extensions[blob.type]) throw new Error("Unsupported QR image");
-      const url = URL.createObjectURL(blob);
-      const anchor = document.createElement("a");
-      anchor.href = url;
-      anchor.download = `gcash-qr.${extensions[blob.type]}`;
-      anchor.click();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
-    } catch {
-      setDownloadError(true);
-    }
-  }
   const awaitingPayment = b.status === "awaiting_payment" && remaining !== 0;
   const expired = b.status === "expired" || (b.status === "awaiting_payment" && remaining === 0);
   const status = expired ? "expired" : b.status;
   const openPlay = b.booking_type === "open_play";
   const payments = bookingPayments(b);
-  return (
-    <div className="detail-layout">
-      <div>
-        <section className="panel detail-panel" aria-labelledby="booking-reference">
-          <div className="detail-summary-heading">
-            <div>
-              <span>Booking reference</span>
-              <h2 id="booking-reference">{b.reference}</h2>
-            </div>
-            <span className={`status-badge status-${status}`}>
-              {bookingStatusLabel({ ...b, status })}
-            </span>
+  const charges = (
+    <>
+      {(b.equipment_rental || memberDiscount > 0) && (
+        <dl className="summary-rows equipment-cost-rows">
+          <div>
+            <dt>{openPlay ? "Open-play passes" : "Court subtotal"}</dt>
+            <dd>{money(bookingBaseAmount(b) + memberDiscount)}</dd>
           </div>
-          <dl className="summary-rows">
-            <div>
-              <dt>{openPlay ? "Session" : "Court"}</dt>
-              <dd>
-                {openPlay ? "Open play · shared courts" : courtName(venue.courts, b.court_id)}
-              </dd>
-            </div>
-            <div>
-              <dt>Date</dt>
-              <dd>{formatDate(b.booking_date)}</dd>
-            </div>
-            <div>
-              <dt>Time (PHT)</dt>
-              <dd>
-                {formatHour(b.start_hour)} –{" "}
-                {formatHour(b.start_hour + b.duration)}
-              </dd>
-            </div>
-            <div>
-              <dt>{openPlay ? "Players" : "Duration"}</dt>
-              <dd>
-                {openPlay
-                  ? `${b.participant_count} ${b.participant_count === 1 ? "player" : "players"} · full session access`
-                  : `${b.duration} ${b.duration === 1 ? "hour" : "hours"}`}
-              </dd>
-            </div>
-            <div>
-              <dt>Player</dt>
-              <dd>{b.customer_name}</dd>
-            </div>
-            {b.customer_phone && <div>
-              <dt>Mobile</dt>
-              <dd>{b.customer_phone}</dd>
-            </div>}
-            {b.payment_reference && (
-              <div>
-                <dt>GCash reference</dt>
-                <dd>{b.payment_reference}</dd>
-              </div>
-            )}
-          </dl>
-          {(b.equipment_rental || memberDiscount > 0) && (
-            <dl className="summary-rows equipment-cost-rows">
-              <div>
-                <dt>{openPlay ? "Open-play passes" : "Court subtotal"}</dt>
-                <dd>{money(bookingBaseAmount(b) + memberDiscount)}</dd>
-              </div>
-              {memberDiscount > 0 && <div>
-                <dt>Membership discount</dt><dd>−{money(memberDiscount)}</dd>
-              </div>}
-              {b.equipment_rental && <div>
-                <dt>
-                  Equipment rental
-                  <small className="equipment-description">
-                    {equipmentBookingLabel(b)}
-                  </small>
-                </dt>
-                <dd>{money(b.equipment_amount)}</dd>
-              </div>}
-            </dl>
-          )}
-          <div className="summary-total">
-            <span>Booking total</span>
-            <strong>{money(b.total_amount)}</strong>
+          {memberDiscount > 0 && <div>
+            <dt>Membership discount</dt><dd>−{money(memberDiscount)}</dd>
+          </div>}
+          {b.equipment_rental && <div>
+            <dt>
+              Equipment rental
+              <small className="equipment-description">
+                {equipmentBookingLabel(b)}
+              </small>
+            </dt>
+            <dd>{money(b.equipment_amount)}</dd>
+          </div>}
+        </dl>
+      )}
+      <div className="summary-total">
+        <span>Booking total</span>
+        <strong>{money(b.total_amount)}</strong>
+      </div>
+      <dl className="summary-rows payment-cost-rows">
+        <div>
+          <dt>Payment option</dt>
+          <dd>
+            {b.payment_option === "reservation_fee"
+              ? "Reservation fee · 50%"
+              : "Full payment"}
+          </dd>
+        </div>
+        <div>
+          <dt>Verified payment</dt>
+          <dd>{money(payments.paid)}</dd>
+        </div>
+        {status === "confirmed" ? (
+          <div>
+            <dt>Balance at venue</dt>
+            <dd>
+              <strong>{money(payments.balance)}</strong>
+            </dd>
           </div>
-          <dl className="summary-rows payment-cost-rows">
+        ) : ["awaiting_payment", "awaiting_verification"].includes(
+            status,
+          ) ? (
+          <>
             <div>
-              <dt>Payment option</dt>
-              <dd>
-                {b.payment_option === "reservation_fee"
-                  ? "Reservation fee · 50%"
-                  : "Full payment"}
-              </dd>
+              <dt>
+                {status === "awaiting_verification"
+                  ? "Payment under review"
+                  : "Pay now"}
+              </dt>
+              <dd>{money(payments.initial)}</dd>
             </div>
             <div>
-              <dt>Verified payment</dt>
-              <dd>{money(payments.paid)}</dd>
+              <dt>Balance after verification</dt>
+              <dd>{money(payments.later)}</dd>
             </div>
-            {b.status === "confirmed" ? (
+          </>
+        ) : null}
+        {b.balance_payment_reference && (
+          <div>
+            <dt>Balance payment reference</dt>
+            <dd>{b.balance_payment_reference}</dd>
+          </div>
+        )}
+      </dl>
+    </>
+  );
+  const notices = (
+    <>
+      {b.status === "confirmed" && (!customer || !b.no_show_at) && (
+        <div
+          className="success-message"
+          style={{ display: "flex", gap: 10 }}
+        >
+          <Check size={19} />
+          <span>
+            {payments.balance > 0
+              ? `Your reservation fee is verified and your booking is confirmed. Please settle ${money(payments.balance)} at the venue before you play.`
+              : "You’re confirmed and fully paid. We’ll see you on court!"}
+          </span>
+        </div>
+      )}
+      {b.status === "awaiting_verification" && (
+        <div className="notice">
+          <Clock3 size={18} />
+          <span>
+            <strong>Thanks! Your payment is under review.</strong>
+            <br />
+            Our team will check your GCash transaction and confirm your
+            reservation. Your slot stays held while we review it.
+          </span>
+        </div>
+      )}
+      {expired && (
+        <div className="notice notice-warning" role="status">
+          <Info size={18} />
+          <span>
+            This unpaid hold has expired. Please make a new reservation. If
+            you already paid, contact the venue with your booking and GCash
+            references before paying again.
+          </span>
+        </div>
+      )}
+      {b.status === "cancelled" && b.payment_rejected_at && (
+        <div className="notice notice-warning">
+          <Info size={18} />
+          <span>
+            <strong>We couldn’t match your GCash reference to a payment.</strong>
+            <br />
+            Your reservation was cancelled and the slot was released. If you sent money, contact the venue with your booking and GCash references before paying again.
+          </span>
+        </div>
+      )}
+      {b.status === "cancelled" && !b.payment_rejected_at && (
+        <div className="notice">
+          <Info size={18} />
+          <span>
+            This reservation has been cancelled. For any payment or refund
+            questions, please contact the venue.
+          </span>
+        </div>
+      )}
+    </>
+  );
+
+  if (!customer) {
+    return (
+      <div className="detail-layout">
+        <div>
+          <section className="panel detail-panel" aria-labelledby="booking-reference">
+            <div className="detail-summary-heading">
               <div>
-                <dt>Balance at venue</dt>
+                <span>Booking reference</span>
+                <h2 id="booking-reference">{b.reference}</h2>
+              </div>
+              <span className={`status-badge status-${status}`}>
+                {bookingStatusLabel({ ...b, status })}
+              </span>
+            </div>
+            <dl className="summary-rows">
+              <div>
+                <dt>{openPlay ? "Session" : "Court"}</dt>
                 <dd>
-                  <strong>{money(payments.balance)}</strong>
+                  {openPlay ? "Open play · shared courts" : courtName(venue.courts, b.court_id)}
                 </dd>
               </div>
-            ) : ["awaiting_payment", "awaiting_verification"].includes(
-                b.status,
-              ) ? (
-              <>
-                <div>
-                  <dt>
-                    {b.status === "awaiting_verification"
-                      ? "Payment under review"
-                      : "Pay now"}
-                  </dt>
-                  <dd>{money(payments.initial)}</dd>
-                </div>
-                <div>
-                  <dt>Balance after verification</dt>
-                  <dd>{money(payments.later)}</dd>
-                </div>
-              </>
-            ) : null}
-            {b.balance_payment_reference && (
               <div>
-                <dt>Balance payment reference</dt>
-                <dd>{b.balance_payment_reference}</dd>
+                <dt>Date</dt>
+                <dd>{formatDate(b.booking_date)}</dd>
               </div>
-            )}
-          </dl>
-          {b.status === "confirmed" && (
-            <div
-              className="success-message"
-              style={{ display: "flex", gap: 10 }}
-            >
-              <Check size={19} />
-              <span>
-                {payments.balance > 0
-                  ? `Your reservation fee is verified and your booking is confirmed. Please settle ${money(payments.balance)} at the venue before you play.`
-                  : "You’re confirmed and fully paid. We’ll see you on court!"}
-              </span>
-            </div>
-          )}
-          {b.status === "awaiting_verification" && (
-            <div className="notice">
-              <Clock3 size={18} />
-              <span>
-                <strong>Thanks! Your payment is under review.</strong>
-                <br />
-                Our team will check your GCash transaction and confirm your
-                reservation. Your slot stays held while we review it.
-              </span>
-            </div>
-          )}
-          {expired && (
-            <div className="notice notice-warning" role="status">
-              <Info size={18} />
-              <span>
-                This unpaid hold has expired. Please make a new reservation. If
-                you already paid, contact the venue with your booking and GCash
-                references before paying again.
-              </span>
-            </div>
-          )}
-          {b.status === "cancelled" && b.payment_rejected_at && (
-            <div className="notice notice-warning">
-              <Info size={18} />
-              <span>
-                <strong>We couldn’t match your GCash reference to a payment.</strong>
-                <br />
-                Your reservation was cancelled and the slot was released. If you sent money, contact the venue with your booking and GCash references before paying again.
-              </span>
-            </div>
-          )}
-          {b.status === "cancelled" && !b.payment_rejected_at && (
-            <div className="notice">
-              <Info size={18} />
-              <span>
-                This reservation has been cancelled. For any payment or refund
-                questions, please contact the venue.
-              </span>
-            </div>
-          )}
-          {error && (
-            <div
-              className="error-message"
-              style={{ marginTop: 20 }}
-              role="alert"
-            >
-              {error}
-            </div>
-          )}
-          {owner && awaitingPayment && (
-            <div className="booking-detail-actions">
-              {cancelOpen ? (
-                <div
-                  className="notice"
-                  style={{ width: "100%", flexDirection: "column" }}
-                >
-                  <span>
-                    {openPlay
-                      ? "Cancel these unpaid open-play passes?"
-                      : "Cancel this unpaid reservation and release the court?"}
-                  </span>
-                  <div style={{ display: "flex", gap: 10 }}>
-                    <button
-                      className="button button-small button-dark"
-                      onClick={cancel}
-                      disabled={pending}
-                    >
-                      {pending ? "Cancelling…" : "Yes, cancel"}
-                    </button>
-                    <button
-                      className="button button-small button-outline"
-                      onClick={() => setCancelOpen(false)}
-                    >
-                      Keep reservation
-                    </button>
-                  </div>
+              <div>
+                <dt>Time (PHT)</dt>
+                <dd>
+                  {formatHour(b.start_hour)} –{" "}
+                  {formatHour(b.start_hour + b.duration)}
+                </dd>
+              </div>
+              <div>
+                <dt>{openPlay ? "Players" : "Duration"}</dt>
+                <dd>
+                  {openPlay
+                    ? `${b.participant_count} ${b.participant_count === 1 ? "player" : "players"} · full session access`
+                    : `${b.duration} ${b.duration === 1 ? "hour" : "hours"}`}
+                </dd>
+              </div>
+              <div>
+                <dt>Player</dt>
+                <dd>{b.customer_name}</dd>
+              </div>
+              {b.customer_phone && <div>
+                <dt>Mobile</dt>
+                <dd>{b.customer_phone}</dd>
+              </div>}
+              {b.payment_reference && (
+                <div>
+                  <dt>GCash reference</dt>
+                  <dd>{b.payment_reference}</dd>
                 </div>
-              ) : (
-                <button
-                  className="button button-outline button-small"
-                  onClick={() => setCancelOpen(true)}
-                >
-                  Cancel unpaid reservation
-                </button>
               )}
+            </dl>
+            {charges}
+            {notices}
+          </section>
+          <section className="panel" style={{ marginTop: 20 }}>
+            <h3 style={{ fontSize: 14 }}>Before you play</h3>
+            <p className="small-print">{venue.cancellation_policy}</p>
+            <p className="small-print">
+              {venue.address
+                ? `${venue.name} · ${venue.address} ${venue.city}`
+                : "Venue location details will be shared here."}
+            </p>
+            {venue.phone && (
+              <a
+                className="text-link"
+                style={{ marginTop: 15 }}
+                href={`tel:${venue.phone}`}
+              >
+                Contact the venue <ExternalLink size={13} />
+              </a>
+            )}
+            {venue.email && (
+              <a
+                className="text-link"
+                style={{ marginTop: 15, marginLeft: 15 }}
+                href={`mailto:${venue.email}`}
+              >
+                Email our team <ExternalLink size={13} />
+              </a>
+            )}
+          </section>
+        </div>
+      </div>
+    );
+  }
+
+  const canPay = owner && awaitingPayment;
+  const summary = (
+    <section className={styles.card} aria-labelledby="payment-summary">
+      <h2 className={styles.heading} id="payment-summary">Payment summary</h2>
+      <div className={styles.charges}>{charges}</div>
+    </section>
+  );
+
+  return (
+    <div className={styles.layout}>
+      <section className={styles.card} aria-labelledby="session-title">
+        <div className={styles.session}>
+          <BookingDate date={b.booking_date} />
+          <div className={styles.slot}>
+            <div className={styles.title}>
+              <h2 id="session-title">{openPlay ? "Open play" : courtName(venue.courts, b.court_id)}</h2>
+              <span className={ticket.status} data-status={b.no_show_at ? "no_show" : status}>
+                {bookingStatusLabel({ ...b, status })}
+              </span>
+            </div>
+            <strong>{formatHour(b.start_hour)} – {formatHour(b.start_hour + b.duration)} <small>PHT</small></strong>
+            <span>
+              {formatDate(b.booking_date)} · {b.duration} {b.duration === 1 ? "hour" : "hours"}
+            </span>
+          </div>
+        </div>
+        <dl className={styles.details}>
+          <div><dt>Booking reference</dt><dd>{b.reference}</dd></div>
+          {openPlay && (
+            <div>
+              <dt>Shared courts</dt>
+              <dd>{b.participant_count} {b.participant_count === 1 ? "player" : "players"} · Full session</dd>
             </div>
           )}
-        </section>
-        <section className="panel" style={{ marginTop: 20 }}>
-          <h3 style={{ fontSize: 14 }}>Before you play</h3>
-          <p className="small-print">{venue.cancellation_policy}</p>
-          <p className="small-print">
-            {venue.address
-              ? `${venue.name} · ${venue.address} ${venue.city}`
-              : "Venue location details will be shared here."}
+          <div><dt>Player</dt><dd>{b.customer_name}</dd></div>
+          {b.customer_phone && <div><dt>Mobile</dt><dd>{b.customer_phone}</dd></div>}
+          {b.payment_reference && <div><dt>GCash reference</dt><dd>{b.payment_reference}</dd></div>}
+        </dl>
+        <div className={styles.feedback}>{notices}</div>
+      </section>
+
+      <div className={styles.side}>
+        {canPay ? (
+          <ReservationPayment
+            venue={venue}
+            amount={payments.initial}
+            remaining={remaining}
+            instructions={payments.later > 0
+              ? ` This covers your 50% reservation fee. Pay the remaining ${money(payments.later)} at the venue before you play.`
+              : ""}
+            onPayment={reference => submitPayment(b.id, reference)}
+            onCancel={() => cancelBooking(b.id)}
+            cancelTitle={openPlay ? "Cancel open play?" : "Cancel reservation?"}
+            cancelMessage={`This will release your ${openPlay ? "unpaid open-play passes" : "court"} for ${formatDate(b.booking_date)} at ${formatHour(b.start_hour)}.`}
+          />
+        ) : summary}
+      </div>
+
+      <div className={styles.more}>
+        {canPay && summary}
+        <section className={`${styles.card} ${styles.venue}`}>
+          <h2>Before you play</h2>
+          {venue.cancellation_policy && <p>{venue.cancellation_policy}</p>}
+          <p className={styles.location}>
+            <MapPin size={17} aria-hidden="true" />
+            {venue.address ? `${venue.name} · ${venue.address} ${venue.city}` : "Venue location details will be shared here."}
           </p>
-          {venue.phone && (
-            <a
-              className="text-link"
-              style={{ marginTop: 15 }}
-              href={`tel:${venue.phone}`}
-            >
-              Contact the venue <ExternalLink size={13} />
-            </a>
-          )}
-          {venue.email && (
-            <a
-              className="text-link"
-              style={{ marginTop: 15, marginLeft: 15 }}
-              href={`mailto:${venue.email}`}
-            >
-              Email our team <ExternalLink size={13} />
-            </a>
+          {(venue.phone || venue.email) && (
+            <div className={styles.contact}>
+              {venue.phone && <a href={`tel:${venue.phone}`}><Phone size={16} aria-hidden="true" />Call venue</a>}
+              {venue.email && <a href={`mailto:${venue.email}`}><Mail size={16} aria-hidden="true" />Email our team</a>}
+            </div>
           )}
         </section>
       </div>
-      {owner && awaitingPayment ? (
-        <aside id="gcash-payment" className="panel qr-panel" aria-labelledby="gcash-payment-title">
-          <h2 id="gcash-payment-title">Pay with GCash</h2>
-          <p>
-            Pay exactly <strong>{money(payments.initial)}</strong> and send your
-            reference before the hold expires.
-          </p>
-          {payments.later > 0 && (
-            <p className="small-print">
-              This is your 50% reservation fee. The remaining{" "}
-              {money(payments.later)} is due at the venue before you play.
-            </p>
-          )}
-          {remaining !== null && (
-            <div className="countdown" aria-label="Time remaining">
-              {String(Math.floor(remaining / 60)).padStart(2, "0")}:
-              {String(remaining % 60).padStart(2, "0")}
-            </div>
-          )}
-          {venue.gcash_qr_url ? (
-            <>
-              <img
-                className="qr-image"
-                src={venue.gcash_qr_url}
-                alt="Venue GCash payment QR"
-              />
-              <button
-                className="text-link"
-                style={{
-                  border: 0,
-                  background: "transparent",
-                  marginBottom: 20,
-                }}
-                onClick={downloadQr}
-              >
-                <ArrowDownToLine size={15} />
-                Save QR image
-              </button>
-              {downloadError && (
-                <p className="small-print">
-                  Open the image and save it to your phone:{" "}
-                  <a
-                    href={venue.gcash_qr_url}
-                    target="_blank"
-                    rel="noreferrer"
-                    style={{ textDecoration: "underline" }}
-                  >
-                    Open QR image
-                  </a>
-                </p>
-              )}
-            </>
-          ) : (
-            <div className="notice notice-warning">
-              GCash QR is currently unavailable. Please contact the venue before
-              paying.
-            </div>
-          )}
-          <div className="qr-account">
-            <strong>{venue.gcash_name}</strong>
-            {venue.gcash_number && <span>{venue.gcash_number}</span>}
-          </div>
-          <form className="form-stack payment-form" onSubmit={submit}>
-            <label className="field">
-              <span>GCash reference number</span>
-              <input
-                required
-                minLength={6}
-                maxLength={40}
-                placeholder="From your GCash transaction"
-                value={reference}
-                onChange={(e) => setReference(e.target.value)}
-              />
-            </label>
-            <button
-              className="button button-lime"
-              disabled={pending || remaining === 0}
-            >
-              {pending ? "Submitting…" : "Submit payment reference"}
-              <Check size={16} />
-            </button>
-            <p className="small-print">
-              Your reservation is confirmed only after staff verifies the
-              incoming payment. Never send your GCash PIN or OTP.
-            </p>
-          </form>
-        </aside>
-      ) : null}
     </div>
   );
 }

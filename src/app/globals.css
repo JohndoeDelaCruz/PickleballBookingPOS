@@ -1369,65 +1369,8 @@ img {
   font-size: 20px;
   margin: 0;
 }
-.prose {
-  max-width: 720px;
-  font-size: 14px;
-  color: var(--muted);
-  line-height: 1.9;
-}
-.membership-page,
-.rules-page {
+.membership-page {
   padding-bottom: 72px;
-}
-.rules-layout {
-  display: grid;
-  grid-template-columns: 220px minmax(0, 1fr);
-  align-items: start;
-  gap: 28px;
-}
-.rules-nav {
-  position: sticky;
-  top: calc(var(--header-height) + 24px);
-  display: grid;
-  gap: 16px;
-}
-.rules-nav a:hover {
-  text-decoration: underline;
-  text-underline-offset: 4px;
-}
-.rules-sections {
-  display: grid;
-  gap: 22px;
-}
-.rules-section h2 {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  font-family: var(--font-body), Arial, sans-serif;
-  font-size: 25px;
-  line-height: 1.3;
-  letter-spacing: -0.4px;
-}
-.rules-section ul {
-  list-style: disc;
-  padding-left: 22px;
-  margin-bottom: 0;
-  color: var(--muted);
-}
-.rules-section li {
-  padding-left: 4px;
-  margin-bottom: 12px;
-  line-height: 1.8;
-}
-.rules-section li:last-child {
-  margin-bottom: 0;
-}
-.rules-signoff {
-  padding: 22px 0;
-}
-.rules-signoff h2 {
-  font-size: 38px;
-  line-height: 1.1;
 }
 .policy-link {
   text-decoration: underline;
@@ -1439,26 +1382,12 @@ img {
 @media (max-width: 1000px) {
 }
 @media (max-width: 650px) {
-  .membership-benefits,
-  .rules-layout {
+  .membership-benefits {
     grid-template-columns: minmax(0, 1fr);
   }
-  .rules-nav {
-    position: static;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 14px;
-  }
-  .membership-page,
-  .rules-page {
+  .membership-page {
     padding-bottom: 48px;
   }
-}
-.prose h2 {
-  font-family: var(--font-body), Arial, sans-serif;
-  font-size: 19px;
-  color: var(--ink);
-  margin-top: 35px;
-  letter-spacing: 0;
 }
 .loading-block {
   min-height: calc(100svh - var(--header-height));
@@ -2439,8 +2368,7 @@ img {
     to { background-color: transparent; backdrop-filter: blur(0); }
   }
 }
-.membership-page,
-.rules-page {
+.membership-page {
   padding-bottom: 72px;
 }
 .membership-page {
@@ -2524,25 +2452,10 @@ img {
 .membership-page > .membership-contact-note {
   margin-bottom: 32px;
 }
-.membership-apply-page {
-  max-width: 620px;
-  padding-bottom: 64px;
-}
-.membership-apply-page > .panel + .panel {
-  margin-top: 20px;
-}
 .account-page > .membership-account-status {
   margin-bottom: 20px;
 }
-.membership-apply-page .qr-image {
-  max-width: min(230px, 100%);
-}
-.membership-open-qr {
-  display: table;
-  margin-bottom: 16px;
-}
-.membership-account-status h2,
-.membership-apply-page .panel h2 {
+.membership-account-status h2 {
   font-family: var(--font-body), Arial, sans-serif;
   font-size: 20px;
 }
@@ -2591,12 +2504,10 @@ img {
   color: var(--muted);
 }
 @media (max-width: 650px) {
-  .membership-layout,
-  .rules-layout {
+  .membership-layout {
     grid-template-columns: minmax(0, 1fr);
   }
-  .membership-page,
-  .rules-page {
+  .membership-page {
     padding-bottom: 48px;
   }
 }

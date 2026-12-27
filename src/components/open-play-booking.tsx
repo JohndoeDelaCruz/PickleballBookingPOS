@@ -190,13 +190,14 @@ export function OpenPlayBooking({
   const reservationReady = canReserve && validPeople && !tooMany && !loading && !loadError;
   const displayedTotal = checkingPrice ? "Checking price…" : quoteFailed ? "Price unavailable" : money(totalCents / 100);
   const sessionSelected = scheduled && selectedForReview === passSelection;
-  const selectionText = `Open play · ${people} ${people === 1 ? "player" : "players"} · ${time}`;
+  const selectionText = `Open play · ${people} ${people === 1 ? "player" : "players"}`;
   const continueDisabled = !reservationReady || checkingPrice || quoteFailed;
 
   useLayoutEffect(() => {
     onBookingBarChange(sessionSelected
       ? {
         total: displayedTotal, selection: selectionText, disabled: continueDisabled,
+        discount: discountCents > 0 ? money(discountCents / 100) : undefined,
         rows: [
           { label: "Date", value: formatDate(date, { month: "short", day: "numeric", year: "numeric" }) },
           { label: "Time", value: time },
@@ -204,7 +205,7 @@ export function OpenPlayBooking({
         ],
       }
       : null);
-  }, [onBookingBarChange, sessionSelected, displayedTotal, selectionText, continueDisabled, date, time, people]);
+  }, [onBookingBarChange, sessionSelected, displayedTotal, selectionText, continueDisabled, date, time, people, discountCents]);
 
   useEffect(() => {
     if (!quoteKey) return;
@@ -324,7 +325,7 @@ export function OpenPlayBooking({
   return (
     <section className={styles.review} aria-label="Open-play booking review">
       <BookingReviewHeading onBack={() => onReviewChange(false)} disabled={pending} />
-      <div className={`panel ${styles.reviewPanel}`}>
+      <div className={styles.reviewBody}>
         {availabilityError}
         {priceError}
         {resortReserved ? (
@@ -332,40 +333,24 @@ export function OpenPlayBooking({
         ) : !scheduled ? (
           !loadError && <p role="status">{loading ? "Checking sessions…" : "This session is no longer available. Go back to choose another session."}</p>
         ) : (
-          <>
-            <dl className="summary-rows">
-              <div><dt>Session</dt><dd>{time}</dd></div>
-              <div><dt>Date</dt><dd>{formatDate(date, { weekday: "long", month: "short", day: "numeric" })}</dd></div>
-              <div><dt>Players</dt><dd>{people}</dd></div>
-              {!signedIn && <div><dt>Booking total</dt><dd><strong>{displayedTotal}</strong></dd></div>}
-            </dl>
-            <p className="small-print">Each pass covers one player for the session. Players share the courts and rotate between games.</p>
-            {activeSession.conflict && (
-              <div className="notice notice-warning" role="status">A court was reserved or blocked. Go back to choose another session.</div>
-            )}
-            {ended && <div className="notice" role="status">This open-play session has ended.</div>}
-            {tooMany && <div className="notice notice-warning" role="status">There are fewer places available now. Go back to change your group size.</div>}
-            {(!ready || !venue.booking_enabled) && <div className="notice">Online open-play reservations are opening soon.</div>}
-            {error && <div className="error-message" role="alert">{error}</div>}
-            {!signedIn ? (
-              <Link className="button button-dark"
-                href={`/login?next=${encodeURIComponent(`/book?play=open&date=${date}&session=${start}&players=${people}&review=1`)}`}>
-                Sign in for open play <ArrowRight size={16} aria-hidden="true" />
-              </Link>
-            ) : (
-              <form className="form-stack" onSubmit={submit}>
-                <div className="field-grid">
-                  <label className="field">
-                    <span>Full name</span>
-                    <input value={name} onChange={(event) => setName(event.target.value)} autoComplete="name"
-                      required minLength={2} maxLength={100} />
-                  </label>
-                  <label className="field">
-                    <span>Mobile number</span>
-                    <input type="tel" value={phone} onChange={(event) => setPhone(event.target.value)}
-                      autoComplete="tel" placeholder="09171234567" required />
-                  </label>
-                </div>
+          <div className={styles.reviewGrid}>
+            <div className={styles.reviewPanel}>
+              <h2>Open play details</h2>
+              <dl className="summary-rows">
+                <div><dt>Session</dt><dd>{time}</dd></div>
+                <div><dt>Date</dt><dd>{formatDate(date, { weekday: "long", month: "short", day: "numeric" })}</dd></div>
+                <div><dt>Players</dt><dd>{people}</dd></div>
+                {!signedIn && <div><dt>Booking total</dt><dd><strong>{displayedTotal}</strong></dd></div>}
+              </dl>
+              <p className="small-print">Each pass covers one player for the session. Players share the courts and rotate between games.</p>
+              {activeSession.conflict && (
+                <div className="notice notice-warning" role="status">A court was reserved or blocked. Go back to choose another session.</div>
+              )}
+              {ended && <div className="notice" role="status">This open-play session has ended.</div>}
+              {tooMany && <div className="notice notice-warning" role="status">There are fewer places available now. Go back to change your group size.</div>}
+              {(!ready || !venue.booking_enabled) && <div className="notice">Online open-play reservations are opening soon.</div>}
+              {error && <div className="error-message" role="alert">{error}</div>}
+              {signedIn && <>
                 <EquipmentRental price={equipmentRate} ballCount={venue.equipment_ball_count}
                   quantity={equipmentQuantity} maxQuantity={equipmentLimit} onChange={setEquipmentQuantity} disabled={pending} />
                 <dl className="summary-rows equipment-cost-rows">
@@ -379,28 +364,51 @@ export function OpenPlayBooking({
                   <div><dt>Equipment rental</dt><dd>{money(equipmentQuantity * equipmentRate)}</dd></div>
                 </dl>
                 <div className="summary-total"><span>Booking total</span><strong>{displayedTotal}</strong></div>
-                {!checkingPrice && !quoteFailed && (
-                  <PaymentOptions total={totalCents / 100} value={paymentOption} onChange={setPaymentOption} disabled={pending} />
-                )}
-                <label className="open-play-agreement">
-                  <input type="checkbox" checked={accepted} onChange={(event) => setAccepted(event.target.checked)} required />
-                  <span>
-                    I agree to the <a href="#open-play-policy" className="policy-link">booking and cancellation policy</a> and{" "}
-                    <Link href="/court-rules" target="_blank" rel="noopener noreferrer" className="policy-link">court rules</Link>,
-                    and understand that players share the courts and rotate between games.
-                  </span>
-                </label>
-                <button className="button button-dark" disabled={
-                  !reservationReady || checkingPrice || quoteFailed || pending || !accepted
-                }>
-                  {pending ? "Reserving…" : loading ? "Checking availability…"
-                    : checkingPrice ? "Checking price…" : "Reserve passes & view GCash QR"}
-                  <ArrowRight size={16} aria-hidden="true" />
-                </button>
-              </form>
-            )}
-            <BookingPolicy venue={venue} id="open-play-policy" />
-          </>
+              </>}
+              <BookingPolicy venue={venue} id="open-play-policy" />
+            </div>
+            <div className={styles.reviewPanel}>
+              {!signedIn ? (
+                <Link className="button button-dark"
+                  href={`/login?next=${encodeURIComponent(`/book?play=open&date=${date}&session=${start}&players=${people}&review=1`)}`}>
+                  Sign in for open play <ArrowRight size={16} aria-hidden="true" />
+                </Link>
+              ) : (
+                <form className="form-stack" onSubmit={submit}>
+                  {!checkingPrice && !quoteFailed && (
+                    <PaymentOptions total={totalCents / 100} value={paymentOption} onChange={setPaymentOption} disabled={pending} />
+                  )}
+                  <div className="field-grid">
+                    <label className="field">
+                      <span>Full name</span>
+                      <input value={name} onChange={(event) => setName(event.target.value)} autoComplete="name"
+                        required minLength={2} maxLength={100} />
+                    </label>
+                    <label className="field">
+                      <span>Mobile number</span>
+                      <input type="tel" value={phone} onChange={(event) => setPhone(event.target.value)}
+                        autoComplete="tel" placeholder="09171234567" required />
+                    </label>
+                  </div>
+                  <label className="open-play-agreement">
+                    <input type="checkbox" checked={accepted} onChange={(event) => setAccepted(event.target.checked)} required />
+                    <span>
+                      I agree to the <a href="#open-play-policy" className="policy-link">booking and cancellation policy</a> and{" "}
+                      <Link href="/court-rules" target="_blank" rel="noopener noreferrer" className="policy-link">court rules</Link>,
+                      and understand that players share the courts and rotate between games.
+                    </span>
+                  </label>
+                  <button className="button button-dark" disabled={
+                    !reservationReady || checkingPrice || quoteFailed || pending || !accepted
+                  }>
+                    {pending ? "Reserving…" : loading ? "Checking availability…"
+                      : checkingPrice ? "Checking price…" : "Reserve passes & view GCash QR"}
+                    <ArrowRight size={16} aria-hidden="true" />
+                  </button>
+                </form>
+              )}
+            </div>
+          </div>
         )}
       </div>
     </section>

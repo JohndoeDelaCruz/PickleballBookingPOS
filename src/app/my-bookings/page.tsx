@@ -2,16 +2,15 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
-import { ArrowRight, ArrowUpRight, BadgeCheck, CalendarDays, History, Plus, Settings, ShoppingBag, Trophy } from "lucide-react";
+import { ArrowRight, ArrowUpRight, BadgeCheck, CalendarDays, ChevronRight, History, Palmtree, Settings, ShoppingBag, Trophy, UsersRound } from "lucide-react";
 import { z } from "zod";
 import { CurrentMatches } from "@/components/current-matches";
 import { DashboardRetry } from "@/components/dashboard-retry";
 import { OffDutyCloseout } from "@/components/off-duty-closeout";
 import { PlayerIdentity } from "@/components/player-identity";
 import { PlayerMatchRecord } from "@/components/player-match-record";
-import app from "@/components/player-app.module.css";
-import { resortStatusLabels, resortStayTime, type ResortBooking } from "@/lib/resort";
-import { formatDate, upcomingBookingFilters } from "@/lib/booking";
+import { resortStatusLabels, resortStayFilters, resortStayTime, type ResortBooking } from "@/lib/resort";
+import { formatDate, formatHour, upcomingBookingFilters } from "@/lib/booking";
 import { pickupDeadline, pickupOrderPath, pickupOrderSchema } from "@/lib/counter-orders";
 import { getCurrentMembership, getSession, getVenue } from "@/lib/data";
 import { membershipApplyPath, membershipStatus } from "@/lib/membership-applications";
@@ -23,8 +22,14 @@ import type { Shift } from "@/lib/pos";
 import { createClient } from "@/lib/supabase/server";
 import { BookingOverview } from "./booking-overview";
 import styles from "./my-bookings.module.css";
+import layout from "@/components/player-page.module.css";
 
 export const metadata: Metadata = { title: "Player home", robots: { index: false, follow: false } };
+
+function stayTime(timestamp: string) {
+  const date = formatDate(timestamp.slice(0, 10), { month: "short", day: "numeric", year: "numeric" });
+  return <time dateTime={timestamp}>{date} · {formatHour(Number(timestamp.slice(11, 13)))}</time>;
+}
 
 export default async function MyBookings() {
   const { user, staff, offDuty } = await getSession();
@@ -32,8 +37,9 @@ export default async function MyBookings() {
 
   const db = await createClient();
   const now = new Date();
-  const { today, dateFilter, statusFilter } = upcomingBookingFilters(now);
+  const { today, hour, dateFilter, statusFilter } = upcomingBookingFilters(now);
   const nowIso = now.toISOString();
+  const stayFilters = resortStayFilters(now);
   const upcoming = () => db.from("bookings").select(bookingSummaryColumns).eq("user_id", user.id)
     .or(dateFilter);
 
@@ -58,7 +64,9 @@ export default async function MyBookings() {
     db.rpc("list_my_counter_orders"),
     offDuty ? db.rpc("pos_own_open_shift").maybeSingle() : null,
     staff ? null : getPlayerProfile(user.id),
-    db.from("resort_bookings").select("id,package_name,start_at,end_at,status,hold_expires_at").eq("user_id", user.id).in("status", ["awaiting_payment","awaiting_verification","confirmed"]).or(`status.neq.awaiting_payment,hold_expires_at.gt.${nowIso}`).gt("end_at", new Date(now.getTime()+8*3600000).toISOString().slice(0,19)).order("start_at").limit(1).maybeSingle(),
+    db.from("resort_bookings").select("id,package_name,start_at,end_at,status,hold_expires_at")
+      .eq("user_id", user.id).or(stayFilters.active).gt("end_at", stayFilters.localNow)
+      .order("start_at").limit(1).maybeSingle(),
   ]);
 
   const resortStay = nextResort as Pick<ResortBooking, "id" | "package_name" | "start_at" | "end_at" | "status"> | null;
@@ -74,39 +82,41 @@ export default async function MyBookings() {
         period.end_date >= today && period.blocks.some((block) => block.kind === "open_play"))
     : venue.open_play_enabled;
 
-  return (
-    <main id="main" className={player ? `${app.page} player-dashboard ${styles.playerHome}` : `container content-page player-dashboard ${styles.page}`}>
-      {player ?
-        <header className={app.header}>
-          <h1>Home</h1>
-          <Link href="/book" className="button button-lime button-small"><Plus size={17} aria-hidden="true" /> Book a court</Link>
-        </header>
-      : <header className={styles.heading}>
-        <h1>My bookings</h1>
-        <Link href="/account" className={styles.textLink}>
-          <Settings size={16} aria-hidden="true" /> Account settings
-        </Link>
-      </header>}
-      {offDuty && (
-        <div className="notice" role="status">
-          <span>Another front desk staff member is on duty today. If you’re covering the shift, ask a manager to update today’s assignment.</span>
+  const resortSummary = (
+    <section className={`panel ${styles.resortSummary}`} aria-labelledby="resort-stays">
+      <div className={styles.resortPhoto} aria-hidden="true" />
+      <div className={styles.resortSummaryBody}>
+        <h2 id="resort-stays">{!player && <CalendarDays size={18} aria-hidden="true" />} Resort stays</h2>
+        {resortStay ? (
+          <Link href={`/resort/reservations/${resortStay.id}`} className={player ? styles.stayDetails : styles.textLink}>
+            {player ? (
+              <>
+                <strong>{resortStay.package_name} <ArrowUpRight size={15} aria-hidden="true" /></strong>
+                <span className={styles.status} data-tone={resortStay.status === "confirmed" ? "green" : "amber"}>
+                  {resortStatusLabels[resortStay.status]}
+                </span>
+                <span><b>In</b> {stayTime(resortStay.start_at)}</span>
+                <span><b>Out</b> {stayTime(resortStay.end_at)}</span>
+              </>
+            ) : (
+              <>{resortStay.package_name} · {resortStayTime(resortStay)} · {resortStatusLabels[resortStay.status]} <ArrowUpRight size={16} /></>
+            )}
+          </Link>
+        ) : <p>No upcoming resort stay.</p>}
+        <div className={styles.resortActions}>
+          {!player && <Link href="/resort" className="button button-small button-lime">Book the resort</Link>}
+          <Link href="/resort/reservations" className={player ? styles.textLink : "button button-small button-outline"}>
+            View reservations {player && <ArrowRight size={16} aria-hidden="true" />}
+          </Link>
         </div>
-      )}
-      {openShift && <OffDutyCloseout shift={openShift} operator={user.email ?? "Signed-in staff"} />}
-      <div className={styles.homeSummary} data-player={Boolean(player)}>
-        {player && <PlayerIdentity name={user.user_metadata?.full_name} email={user.email} joined={user.created_at}
-          profile={player.profile} membership={currentMembershipStatus} compact heading="h2"
-          coverAction={<Link href="/order" className={app.quietAction} aria-label="My pickup orders"><ShoppingBag size={18} aria-hidden="true" /></Link>} />}
-        <section className={`panel ${styles.resortSummary}`} aria-labelledby="resort-stays">
-          <div className={styles.resortPhoto} aria-hidden="true" />
-          <div className={styles.resortSummaryBody}>
-            <h2 id="resort-stays"><CalendarDays size={18} aria-hidden="true" /> Resort stays</h2>
-            {resortStay ? <Link href={`/resort/reservations/${resortStay.id}`} className={styles.textLink}>{resortStay.package_name} · {resortStayTime(resortStay)} · {resortStatusLabels[resortStay.status]} <ArrowUpRight size={16} /></Link> : <p>No upcoming resort stay.</p>}
-            <div className={styles.resortActions}><Link href="/resort" className="button button-small button-lime">Book the resort</Link><Link href="/resort/reservations" className="button button-small button-outline">View reservations</Link></div>
-          </div>
-        </section>
       </div>
+    </section>
+  );
+
+  const bookings = (
+    <>
       <BookingOverview
+        playerHome={Boolean(player)}
         bookings={upcomingRows ?? []}
         hold={hold ?? null}
         now={now.getTime()}
@@ -170,18 +180,71 @@ export default async function MyBookings() {
         </aside>
       </BookingOverview>
       <CurrentMatches playerHome={Boolean(player)} />
-      {player && <>
-        <Suspense fallback={<section className={`panel ${styles.recordLoading}`} aria-busy="true">
-          <span className="sr-only" role="status">Loading match record…</span>
-          <span aria-hidden="true" /><span aria-hidden="true" />
-        </section>}>
-          <MatchRecord />
-        </Suspense>
-        <div className={styles.openPlayLinks}>
-          <Link href={playerOpenPlayPath} className={`${app.card} ${styles.openPlayLink}`} prefetch={false}><History size={19} aria-hidden="true" /> Session history</Link>
-          <Link href={playerLeaderboardPath} className={`${app.card} ${styles.openPlayLink}`} prefetch={false}><Trophy size={19} aria-hidden="true" /> Monthly leaderboard</Link>
+    </>
+  );
+
+  if (!player) return (
+    <main id="main" className={`container content-page player-dashboard ${styles.page}`}>
+      <header className={styles.heading}>
+        <h1>My bookings</h1>
+        <Link href="/account" className={styles.textLink}>
+          <Settings size={16} aria-hidden="true" /> Account settings
+        </Link>
+      </header>
+      {offDuty && (
+        <div className="notice" role="status">
+          <span>Another front desk staff member is on duty today. If you’re covering the shift, ask a manager to update today’s assignment.</span>
         </div>
-      </>}
+      )}
+      {openShift && <OffDutyCloseout shift={openShift} operator={user.email ?? "Signed-in staff"} />}
+      <div className={styles.homeSummary}>{resortSummary}</div>
+      {bookings}
+    </main>
+  );
+
+  const greeting = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
+  const shortcuts = [
+    { label: "Book a court", href: "/book", icon: CalendarDays },
+    { label: "Book the resort", href: "/resort", icon: Palmtree },
+    { label: showOpenPlay ? "Join open play" : "Open play", href: showOpenPlay ? "/book?play=open" : playerOpenPlayPath, icon: UsersRound },
+    { label: "Pickup orders", href: "/order", icon: ShoppingBag },
+  ];
+
+  return (
+    <main id="main" className={`player-dashboard ${layout.page} ${styles.playerHome}`}>
+      <PlayerIdentity name={user.user_metadata?.full_name} joined={user.created_at}
+        profile={player.profile} membership={currentMembershipStatus} greeting={greeting} />
+      <nav className={styles.shortcuts} aria-label="Quick actions">
+        {shortcuts.map(({ label, href, icon: Icon }) => (
+          <Link key={href} href={href} prefetch={false}>
+            <span><Icon size={23} aria-hidden="true" /></span>
+            {label}
+            <ArrowUpRight size={17} aria-hidden="true" />
+          </Link>
+        ))}
+      </nav>
+      <div className={styles.homeGrid}>
+        <div className={styles.schedule}>
+          {bookings}
+          {resortSummary}
+        </div>
+        <aside className={styles.activity} aria-label="Player activity">
+          <Suspense fallback={<section className={`panel ${styles.recordLoading}`} aria-busy="true">
+            <span className="sr-only" role="status">Loading match record…</span>
+            <span aria-hidden="true" /><span aria-hidden="true" />
+          </section>}>
+            <MatchRecord />
+          </Suspense>
+          <div className={styles.openPlayLinks}>
+            <Link href={playerOpenPlayPath} prefetch={false}>
+              <History size={20} aria-hidden="true" /> Session history <ChevronRight size={18} aria-hidden="true" />
+            </Link>
+            <Link href={playerLeaderboardPath} prefetch={false}>
+              <Trophy size={20} aria-hidden="true" /> Monthly leaderboard <ChevronRight size={18} aria-hidden="true" />
+            </Link>
+          </div>
+        </aside>
+      </div>
     </main>
   );
 }
@@ -190,7 +253,7 @@ async function MatchRecord() {
   const db = await createClient();
   const [result, recognition] = await Promise.all([db.rpc("paddle_stack_my_match_record"), getPlayerRecognition(false)]);
   const record = playerMatchRecordSchema.safeParse(result.data).data;
-  return <PlayerMatchRecord id="customer-match-record" period="All time" record={record} emptyMessage="No matches linked to your account yet.">
+  return <PlayerMatchRecord home id="customer-match-record" period="All time" record={record} emptyMessage="Play a scored match to start your record.">
     {recognition?.latest_session && <Link href={playerFinalResultsPath(recognition.latest_session.session_id)} className={styles.textLink} prefetch={false}>
       <CalendarDays size={17} aria-hidden="true" /> Your last session
     </Link>}

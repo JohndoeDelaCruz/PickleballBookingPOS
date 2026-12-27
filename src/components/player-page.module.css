@@ -1,0 +1,31 @@
+body:has(main.page), main.page {
+  --font-body: var(--font-admin, system-ui);
+  --ink: #182f28;
+  --muted: #53665e;
+  --line: #e1e5de;
+  --dashboard-accent: #184d3b;
+  --dashboard-accent-hover: #103b2c;
+  --dashboard-focus: #226c50;
+  --dashboard-hover: #f3f7f1;
+  --dashboard-canvas: #f8f8f3;
+  --dashboard-panel-radius: 20px;
+  --home-shadow: 0 4px 16px #19332706;
+  color: var(--ink);
+  background: var(--dashboard-canvas);
+  font-family: var(--font-body), sans-serif;
+}
+
+.page {
+  --gap: clamp(16px, 1.65vw, 26px);
+  display: grid;
+  align-content: start;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--gap);
+  width: min(1320px, 100% - clamp(32px, 6vw, 108px));
+  margin: 0 auto;
+  padding-block: clamp(16px, 2.5vw, 40px) 32px;
+}
+
+@media (max-width: 720px) {
+  .page { width: calc(100% - 28px); }
+}

@@ -4,9 +4,9 @@ import styles from "./player.module.css";
 
 const number = new Intl.NumberFormat("en-PH");
 
-export function PlayerProfileVisits({ count }: { count: number | null }) {
+export function PlayerProfileVisits({ count, className = "" }: { count: number | null; className?: string }) {
   return (
-    <section className={`${app.card} ${styles.profileVisits}`} aria-labelledby="profile-visits-heading">
+    <section className={`${app.card} ${styles.profileVisits} ${className}`} aria-labelledby="profile-visits-heading">
       <span className={app.iconTile}><Eye size={20} aria-hidden="true" /></span>
       <div>
         <h2 id="profile-visits-heading">Profile visits</h2>
