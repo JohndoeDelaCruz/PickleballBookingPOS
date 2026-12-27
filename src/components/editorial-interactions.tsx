@@ -6,11 +6,55 @@ import {
   ArrowLeft,
   ArrowRight,
   ArrowUpRight,
-  Pause,
-  Play,
+  Check,
+  ChevronDown,
 } from "lucide-react";
 import { money } from "@/lib/booking";
 import { isStoredResortPhoto, type ResortPhoto } from "@/lib/resort-gallery";
+import { Starburst } from "./starburst";
+
+export function ClubMarquee({ venueName }: { venueName: string }) {
+  const section = useRef<HTMLElement>(null);
+  const [inView, setInView] = useState(false);
+
+  useEffect(() => {
+    const el = section.current;
+    if (!el) return;
+    const observer = new IntersectionObserver(([entry]) => {
+      setInView(entry.isIntersecting);
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
+  return (
+    <section
+      ref={section}
+      className="club-marquee"
+      aria-label={`The ${venueName} spirit`}
+      data-paused={!inView}
+    >
+      <div className="club-marquee-window">
+        <div className="club-marquee-track">
+          {[0, 1].map((copy) => (
+            <div
+              className="club-marquee-group"
+              key={copy}
+              aria-hidden={copy === 1 ? true : undefined}
+            >
+              {["Private getaways.", "Special occasions.", "Pickleball games."].map((line) => (
+                <span className="club-marquee-phrase" key={line}>
+                  {line}
+                  <Starburst className="club-marquee-star" />
+                </span>
+              ))}
+            </div>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
 
 export function PlaySelector({
   courtRate,
@@ -27,17 +71,24 @@ export function PlaySelector({
   const id = useId();
   return (
     <section className="play-selector" id="play">
-      <div className="play-photo">
-        <Image src="/images/casa-court-evening.webp" fill sizes="(max-width: 760px) 94vw, 46vw"
-          alt="The pickleball court lit up for evening games" />
+      <div className="play-selector-heading" data-slide="left">
+        <h2>
+          Pickleball at
+          <br />
+          the resort.
+        </h2>
+        <p>
+          Reserve a court with your group{" "}
+          <br />
+          or join an open-play session.
+        </p>
       </div>
-      <div className="play-options">
-        <h2>Pickleball at the <em>resort</em></h2>
+      <div className="play-options" data-slide="right">
         <div className="play-tabs" role="tablist" aria-label="Ways to play">
           {[
-            ["court", "Private court"],
-            ["open", "Open play"],
-          ].map(([key, label]) => (
+            ["court", "01", "Your court. Your crew."],
+            ["open", "02", "A game. A few new faces."],
+          ].map(([key, n, label]) => (
             <button
               id={`${id}-${key}`}
               key={key}
@@ -65,7 +116,11 @@ export function PlaySelector({
               }}
               onClick={() => setChoice(key as "court" | "open")}
             >
-              {label}
+              <span>{n}</span>
+              <strong>{label}</strong>
+              <span className="play-tab-mark">
+                {choice === key ? <ArrowUpRight size={22} /> : <span>+</span>}
+              </span>
             </button>
           ))}
         </div>
@@ -76,31 +131,76 @@ export function PlaySelector({
           className="play-option-detail"
           key={choice}
         >
-          <p>{choice === "court"
-            ? "Reserve the court for your group. Choose a date and the hours you want to play."
-            : "Join a shared session, meet other players and rotate between games."}</p>
-          <strong>{scheduleConfigured
-            ? "See the calendar for current rates."
-            : choice === "court" ? `From ${money(courtRate)} per court per hour` : `${money(openRate)} per player`}</strong>
-          {!ready && <small>Sample rates. The venue will confirm pricing.</small>}
-          <p>Pay a 50% reservation fee or the full amount. Our team verifies your payment.</p>
-          <div>
-            <Link className="landing-action" href={choice === "court" ? "/book" : "/book?play=open"}>
-              {choice === "court" ? "Reserve a court" : "Join open play"} <ArrowUpRight size={17} aria-hidden="true" />
+          <span className="editorial-label">
+            {choice === "court"
+              ? "PRIVATE COURT RESERVATION"
+              : "SHARED OPEN-PLAY SESSION"}
+          </span>
+          <h3>
+            {choice === "court" ? (
+              <>
+                A little friendly
+                <br />
+                competition.
+              </>
+            ) : (
+              <>
+                New partners.
+                <br />
+                <em>Same good feeling.</em>
+              </>
+            )}
+          </h3>
+          {choice === "open" && (
+            <p>
+              Join a shared session, rotate between games, and find your next
+              favourite doubles partner. Pick a date to see the sessions.
+            </p>
+          )}
+          <div className="play-detail-bottom">
+            <div className={`play-rate${scheduleConfigured ? " is-scheduled" : ""}`}>
+              <strong>
+                {scheduleConfigured
+                  ? "By session"
+                  : money(choice === "court" ? courtRate : openRate)}
+                {!scheduleConfigured && (
+                  <span className="play-rate-unit">
+                    {choice === "court" ? " / hour" : " / player"}
+                  </span>
+                )}
+              </strong>
+              <span>
+                {scheduleConfigured
+                  ? "See the calendar for current rates"
+                  : choice === "court"
+                    ? "Starting rate · per court"
+                    : "Per session"}
+              </span>
+            </div>
+            <Link
+              className="editorial-text-link"
+              href={choice === "court" ? "/book" : "/book?play=open"}
+            >
+              Let’s play <ArrowUpRight size={20} />
             </Link>
-            <Link href="/court-rules">Court rules</Link>
           </div>
+          <p className="play-policy">
+            <Check size={12} /> 50% reservation fee or full payment · Verified
+            by our team
+          </p>
+          {!ready && (
+            <small className="editorial-sample">
+              Presentation rates. Final schedules and pricing will be set by the
+              venue.
+            </small>
+          )}
         </div>
       </div>
     </section>
   );
 }
 
-export function CourtsideJournal({ venueName, photos, heroPhoto }: {
-  venueName: string;
-  photos: ResortPhoto[];
-  heroPhoto: { src: string; sizes: string };
-}) {
+export function CourtsideJournal({ venueName, photos }: { venueName: string; photos: ResortPhoto[] }) {
   const count = photos.length;
   const loop = count > 1;
   const section = useRef<HTMLElement>(null);
@@ -108,8 +208,7 @@ export function CourtsideJournal({ venueName, photos, heroPhoto }: {
   const position = useRef(count);
   const step = useRef(0);
   const pointerDown = useRef(false);
-  const [paused, setPaused] = useState(false);
-  const [hovered, setHovered] = useState(false);
+  const entered = useRef(false);
   const [focused, setFocused] = useState(false);
   const [dragging, setDragging] = useState(false);
   const [inView, setInView] = useState(false);
@@ -177,37 +276,39 @@ export function CourtsideJournal({ venueName, photos, heroPhoto }: {
   }
 
   useEffect(() => {
-    if (!inView || !loop || focused || dragging || paused || hovered || reducedMotion) return;
+    if (!inView) {
+      entered.current = false;
+      return;
+    }
+    if (!loop || focused || dragging || reducedMotion) return;
+    // Begin as the photos approach the screen, rather than waiting a full
+    // interval after they appear. Keep the usual interval after interactions.
+    if (!entered.current) {
+      entered.current = true;
+      if (document.visibilityState === "visible") move(1);
+    }
     const timer = setInterval(() => {
       if (document.visibilityState === "visible") move(1);
-    }, 5500);
+    }, 2500);
     return () => clearInterval(timer);
-  }, [inView, paused, hovered, focused, dragging, reducedMotion, loop]);
+  }, [inView, focused, dragging, reducedMotion, loop]);
 
   return (
     <section className="courtside-journal" id="journal" ref={section}
       data-single={count === 1 || undefined}
       data-pair={count === 2 || undefined}
       aria-roledescription={loop ? "carousel" : undefined} aria-labelledby={`${id}-heading`}
-      onMouseEnter={() => setHovered(true)}
-      onMouseLeave={() => setHovered(false)}
       onFocusCapture={(event) => setFocused(event.target.matches(":focus-visible"))}
       onBlurCapture={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setFocused(false);
       }}>
-      <div className="journal-heading">
+      <div className="journal-heading" data-slide="left">
         <div>
           <h2 id={`${id}-heading`}>
-            Around the <em>resort</em>
+            Around the resort.
           </h2>
         </div>
         {loop && <div className="journal-controls">
-          {!reducedMotion && (
-            <button type="button" aria-label={paused ? "Resume slideshow" : "Pause slideshow"}
-              onClick={() => setPaused(!paused)}>
-              {paused ? <Play size={17} /> : <Pause size={17} />}
-            </button>
-          )}
           <button
             type="button"
             aria-label="Previous resort photo"
@@ -230,6 +331,7 @@ export function CourtsideJournal({ venueName, photos, heroPhoto }: {
         ref={track}
         id={`${id}-track`}
         className="journal-track"
+        data-slide="up"
         data-lenis-prevent
         onPointerDown={() => { pointerDown.current = true; setDragging(true); }}
         onPointerUp={() => { pointerDown.current = false; setDragging(false); }}
@@ -250,20 +352,17 @@ export function CourtsideJournal({ venueName, photos, heroPhoto }: {
             <div className="journal-image">
               <Image
                 src={photo.src}
-                loading={photo.src === heroPhoto.src ? "eager" : "lazy"}
                 alt={copy === 1 && photo.alt !== photo.caption ? photo.alt : ""}
                 unoptimized={isStoredResortPhoto(photo.path)}
                 fill
-                sizes={photo.src === heroPhoto.src
-                  ? heroPhoto.sizes
-                  : !loop ? "(max-width: 1400px) 94vw, 1320px"
-                    : `(max-width: 700px) 83vw, (max-width: 900px) 49vw, ${count === 2 ? "47vw" : "31vw"}`}
+                sizes={loop ? `(max-width: 600px) 83vw, (max-width: 850px) 49vw, ${count === 2 ? "36vw" : "30vw"}` : "(max-width: 720px) 94vw, 720px"}
               />
               <span>{String(index + 1).padStart(2, "0")} / {venueName}</span>
             </div>
             {(photo.category || photo.caption) && <div className="journal-caption">
               {photo.category && <span>{photo.category}</span>}
               {photo.caption && <h3>{photo.caption}</h3>}
+              <ArrowUpRight size={20} />
             </div>}
           </article>
         )))}

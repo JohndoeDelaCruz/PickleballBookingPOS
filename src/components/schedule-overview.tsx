@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowUpRight, CalendarDays, Users } from "lucide-react";
+import { ArrowUpRight } from "lucide-react";
 import { addDays, formatDate, formatHour, localDate, money } from "@/lib/booking";
 import { legacySchedule, resolveSchedule } from "@/lib/schedule";
 import type { VenueSettings } from "@/lib/types";
@@ -17,9 +17,14 @@ export function ScheduleOverview({ venue, ready, courtCount, resortReserved = fa
     .sort((a, b) => a.start_date.localeCompare(b.start_date))[0];
   return (
     <section className="public-schedule" aria-labelledby="play-schedule-title">
-      <div className="landing-card-heading">
-        <h2 id="play-schedule-title">Today’s play schedule</h2>
-        <p><time dateTime={today}>{formatDate(today, { weekday: "long", month: "long", day: "numeric" })}</time> · Philippine time</p>
+      <div className="public-schedule-heading">
+        <div>
+          <h2 id="play-schedule-title">Today’s play schedule</h2>
+          <p><time dateTime={today}>{formatDate(today, { weekday: "long", month: "long", day: "numeric" })}</time> · Philippine time</p>
+        </div>
+        <Link href={`/book?date=${today}${openPlayOnly ? "&play=open" : ""}`} className="button button-lime public-schedule-link">
+          View availability <ArrowUpRight size={18} aria-hidden="true" />
+        </Link>
       </div>
       {active && (
         <p><strong>{active.name}</strong> · Regular hours resume {formatDate(addDays(active.end_date, 1))}.</p>
@@ -31,14 +36,9 @@ export function ScheduleOverview({ venue, ready, courtCount, resortReserved = fa
         <ul className="public-schedule-today" role="list">
           {blocks.map((block) => (
             <li key={block.id}>
-              <span className="landing-package-icon" aria-hidden="true">
-                {block.kind === "court" ? <CalendarDays size={19} /> : <Users size={19} />}
-              </span>
-              <div>
-                <strong>{block.kind === "court" ? "Private court" : "Open play"}</strong>
-                <span>{formatHour(block.start)} – {formatHour(block.end)}</span>
-              </div>
-              <strong>{money(block.rate)} <small>{block.kind === "court" ? "per court / hour" : "per person"}</small></strong>
+              <span>{block.kind === "court" ? "Private court" : "Open play"}</span>
+              <strong>{formatHour(block.start)}–{formatHour(block.end)}</strong>
+              <span>{money(block.rate)} <small>{block.kind === "court" ? "/ court / hour" : "/ person"}</small></span>
             </li>
           ))}
         </ul>
@@ -64,9 +64,6 @@ export function ScheduleOverview({ venue, ready, courtCount, resortReserved = fa
           <ScheduleRows blocks={upcoming.blocks} courtCount={courtCount} label={upcoming.name} />
         </details>
       )}
-      <Link href={`/book?date=${today}${openPlayOnly ? "&play=open" : ""}`} className="landing-action">
-        View availability <ArrowUpRight size={17} aria-hidden="true" />
-      </Link>
     </section>
   );
 }
