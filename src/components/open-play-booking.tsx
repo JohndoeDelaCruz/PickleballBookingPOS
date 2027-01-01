@@ -23,7 +23,8 @@ import type {
 } from "@/lib/types";
 import { EquipmentRental } from "./equipment-rental";
 import { PaymentOptions } from "./payment-options";
-import { BookingPolicy, BookingReviewHeading, type BookingBarDetails } from "./booking-checkout";
+import type { BookingStep } from "./booking-steps";
+import { ContactFields, ContactSummary, BookingPolicy, BookingReviewHeading, type BookingBarDetails } from "./booking-checkout";
 import styles from "./booking-calendar.module.css";
 import { resolveSchedule } from "@/lib/schedule";
 
@@ -37,7 +38,7 @@ export function OpenPlayBooking({
   selectedStart,
   onSessionChange,
   initialPlayers,
-  reviewing,
+  step,
   onReviewChange,
   onBookingBarChange,
 }: {
@@ -50,10 +51,12 @@ export function OpenPlayBooking({
   selectedStart: number | null;
   onSessionChange: (start: number) => void;
   initialPlayers?: number;
-  reviewing: boolean;
-  onReviewChange: (review: boolean) => void;
+  step: BookingStep;
+  onReviewChange: (step: BookingStep) => void;
   onBookingBarChange: (details: BookingBarDetails | null) => void;
 }) {
+  const reviewing = step !== "selection";
+  const final = step === "review";
   const [people, setPeople] = useState(initialPlayers && initialPlayers >= 1 && initialPlayers <= 20 ? initialPlayers : 1);
   const [selectedForReview, setSelectedForReview] = useState<string | null>(
     reviewing && selectedStart !== null ? `${date}:${selectedStart}` : null,
@@ -225,7 +228,12 @@ export function OpenPlayBooking({
 
   function submit(event: React.FormEvent) {
     event.preventDefault();
-    if (!reviewing || !signedIn || !reservationReady || !accepted || checkingPrice || quoteFailed) return;
+    if (!final && reservationReady) {
+      setError("");
+      onReviewChange("review");
+      return;
+    }
+    if (!final || !signedIn || !reservationReady || !accepted || checkingPrice || quoteFailed) return;
     setError("");
     startTransition(async () => {
       const result = await reserveOpenPlay({
@@ -324,7 +332,11 @@ export function OpenPlayBooking({
 
   return (
     <section className={styles.review} aria-label="Open-play booking review">
-      <BookingReviewHeading onBack={() => onReviewChange(false)} disabled={pending} />
+      <BookingReviewHeading final={final} onBack={target => {
+        setAccepted(false);
+        setError("");
+        onReviewChange(target);
+      }} disabled={pending} />
       <div className={styles.reviewBody}>
         {availabilityError}
         {priceError}
@@ -351,8 +363,8 @@ export function OpenPlayBooking({
               {(!ready || !venue.booking_enabled) && <div className="notice">Online open-play reservations are opening soon.</div>}
               {error && <div className="error-message" role="alert">{error}</div>}
               {signedIn && <>
-                <EquipmentRental price={equipmentRate} ballCount={venue.equipment_ball_count}
-                  quantity={equipmentQuantity} maxQuantity={equipmentLimit} onChange={setEquipmentQuantity} disabled={pending} />
+                {!final && <EquipmentRental price={equipmentRate} ballCount={venue.equipment_ball_count}
+                  quantity={equipmentQuantity} maxQuantity={equipmentLimit} onChange={setEquipmentQuantity} disabled={pending} />}
                 <dl className="summary-rows equipment-cost-rows">
                   <div>
                     <dt>{people} {people === 1 ? "player" : "players"} × {money(price)}</dt>
@@ -361,10 +373,11 @@ export function OpenPlayBooking({
                   {discountCents > 0 && (
                     <div><dt>Membership discount · 1 pass</dt><dd>−{money(discountCents / 100)}</dd></div>
                   )}
-                  <div><dt>Equipment rental</dt><dd>{money(equipmentQuantity * equipmentRate)}</dd></div>
+                  <div><dt>Equipment rental{equipmentQuantity > 0 && ` × ${equipmentQuantity}`}</dt><dd>{money(equipmentQuantity * equipmentRate)}</dd></div>
                 </dl>
                 <div className="summary-total"><span>Booking total</span><strong>{displayedTotal}</strong></div>
               </>}
+              {final && <ContactSummary name={name} phone={phone} />}
               <BookingPolicy venue={venue} id="open-play-policy" />
             </div>
             <div className={styles.reviewPanel}>
@@ -375,36 +388,31 @@ export function OpenPlayBooking({
                 </Link>
               ) : (
                 <form className="form-stack" onSubmit={submit}>
-                  {!checkingPrice && !quoteFailed && (
-                    <PaymentOptions total={totalCents / 100} value={paymentOption} onChange={setPaymentOption} disabled={pending} />
-                  )}
-                  <div className="field-grid">
-                    <label className="field">
-                      <span>Full name</span>
-                      <input value={name} onChange={(event) => setName(event.target.value)} autoComplete="name"
-                        required minLength={2} maxLength={100} />
+                  {!final ? <>
+                    <ContactFields name={name} phone={phone} setName={setName} setPhone={setPhone} />
+                    <button type="submit" className="button button-dark" disabled={!reservationReady || checkingPrice || quoteFailed}>
+                      Review booking <ArrowRight size={16} aria-hidden="true" />
+                    </button>
+                  </> : <>
+                    {!checkingPrice && !quoteFailed && (
+                      <PaymentOptions total={totalCents / 100} value={paymentOption} onChange={setPaymentOption} disabled={pending} />
+                    )}
+                    <label className="open-play-agreement">
+                      <input type="checkbox" checked={accepted} onChange={(event) => setAccepted(event.target.checked)} required />
+                      <span>
+                        I agree to the <a href="#open-play-policy" className="policy-link">booking and cancellation policy</a> and{" "}
+                        <Link href="/court-rules" target="_blank" rel="noopener noreferrer" className="policy-link">court rules</Link>,
+                        and understand that players share the courts and rotate between games.
+                      </span>
                     </label>
-                    <label className="field">
-                      <span>Mobile number</span>
-                      <input type="tel" value={phone} onChange={(event) => setPhone(event.target.value)}
-                        autoComplete="tel" placeholder="09171234567" required />
-                    </label>
-                  </div>
-                  <label className="open-play-agreement">
-                    <input type="checkbox" checked={accepted} onChange={(event) => setAccepted(event.target.checked)} required />
-                    <span>
-                      I agree to the <a href="#open-play-policy" className="policy-link">booking and cancellation policy</a> and{" "}
-                      <Link href="/court-rules" target="_blank" rel="noopener noreferrer" className="policy-link">court rules</Link>,
-                      and understand that players share the courts and rotate between games.
-                    </span>
-                  </label>
-                  <button className="button button-dark" disabled={
-                    !reservationReady || checkingPrice || quoteFailed || pending || !accepted
-                  }>
-                    {pending ? "Reserving…" : loading ? "Checking availability…"
-                      : checkingPrice ? "Checking price…" : "Reserve passes & view GCash QR"}
-                    <ArrowRight size={16} aria-hidden="true" />
-                  </button>
+                    <button className="button button-dark" disabled={
+                      !reservationReady || checkingPrice || quoteFailed || pending || !accepted
+                    }>
+                      {pending ? "Reserving…" : loading ? "Checking availability…"
+                        : checkingPrice ? "Checking price…" : "Reserve passes & view GCash QR"}
+                      <ArrowRight size={16} aria-hidden="true" />
+                    </button>
+                  </>}
                 </form>
               )}
             </div>

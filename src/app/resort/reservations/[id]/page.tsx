@@ -7,6 +7,7 @@ import { getResortReservation, getResortSettings } from "@/lib/resort-data";
 import { createClient } from "@/lib/supabase/server";
 import { ResortBookingDetail } from "@/components/resort-booking-detail";
 import layout from "@/components/player-page.module.css";
+import shell from "@/components/booking-layout.module.css";
 import { StayBanner } from "./banner";
 import { StayDetail } from "./stay-detail";
 
@@ -23,7 +24,7 @@ export default async function ResortDetailPage({ params }: { params: Promise<{ i
   const owner = booking.user_id === user.id;
   const props = { booking, venue, settings, courts: activeCourts(venue.courts), linked: data ?? [], owner, staff };
   return (
-    <main id="main" className={`${layout.page} player-dashboard`}>
+    <main id="main" className={`${layout.page} ${shell.surface} player-dashboard`}>
       <StayBanner
         staff={staff}
         guestCourt={owner && booking.status === "confirmed" && !!settings && props.courts.length > 0

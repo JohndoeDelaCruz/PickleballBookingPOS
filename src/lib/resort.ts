@@ -1,10 +1,21 @@
 import { z } from "zod";
 import { addDays, formatDate, formatHour } from "./booking";
+import { resortPhotoPath } from "./resort-gallery";
+
+const includedArea = z.object({
+  name: z.string().trim().min(1, "Give each included area a name.").max(80),
+  path: resortPhotoPath.nullable(),
+});
+export type IncludedArea = z.infer<typeof includedArea>;
 
 export const resortPackageSchema = z.object({
   id: z.uuid().optional(),
   name: z.string().trim().min(2).max(80),
   description: z.string().trim().max(1800),
+  included_areas: z.array(includedArea).max(24).refine(areas => {
+    const photos = areas.flatMap(area => area.path ? [area.path] : []);
+    return new Set(photos).size === photos.length;
+  }, "Choose each photo only once.").optional(),
   active: z.boolean(),
   weekdays: z.array(z.number().int().min(1).max(7)).min(1).max(7),
   start_hour: z.number().int().min(0).max(23),
@@ -34,6 +45,7 @@ export const resortSettingsSchema = z.object({
 
 export type ResortSettings = z.infer<typeof resortSettingsSchema>;
 export const resortBookingSchema = z.object({
+  package_revision: z.number().int().nonnegative().optional(),
   package_id: z.uuid(), date: z.iso.date(), guests: z.number().int().min(1).max(500),
   extra_hours: z.number().int().min(0).max(12), gas_stove: z.boolean(),
   name: z.string().trim().min(2).max(100), phone: z.string().trim().regex(/^(\+63|0)9[0-9]{9}$/, "Enter a valid Philippine mobile number."),
@@ -55,6 +67,8 @@ export const resortStatusLabels: Record<ResortStatus, string> = {
 };
 
 export type ResortBooking = {
+  included_areas?: IncludedArea[] | null;
+  package_description?: string | null;
   id: string; reference: string; user_id: string | null; package_id: string; package_name: string;
   start_at: string; end_at: string; guest_count: number; extra_hours: number; gas_stove: boolean;
   package_cents: number; extra_guest_total_cents: number; extra_hour_total_cents: number; gas_stove_total_cents: number;

@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { Check, ChevronRight, Clock3, Info, Mail, MapPin, Phone } from "lucide-react";
 import { cancelResort, resortPayment } from "@/app/resort/actions";
 import { BookingDate } from "@/components/booking-layout";
+import { PackageInclusions } from "@/components/resort-photos";
 import { ReservationPayment, useHoldRemaining } from "@/components/reservation-payment";
 import { GuestCourtForm } from "@/components/resort-booking-detail";
 import { formatDate, formatHour, money } from "@/lib/booking";
@@ -37,7 +38,7 @@ function PaymentSummary({ booking: b }: { booking: ResortBooking }) {
   const later = b.total_cents - b.initial_payment_cents;
   return (
     <section className={detail.card} aria-labelledby="payment-summary">
-      <h2 id="payment-summary" className={`${detail.heading} ${styles.summary}`}>Payment summary</h2>
+      <h2 id="payment-summary" className={detail.heading}>Payment summary</h2>
       <div className={detail.charges}>
         <dl>
           <div><dt>Package</dt><dd>{pesos(b.package_cents)}</dd></div>
@@ -180,6 +181,7 @@ export function StayDetail({ booking, venue, settings, courts, linked, owner }: 
           {b.payment_reference && <div><dt>GCash reference</dt><dd>{b.payment_reference}</dd></div>}
         </dl>
         <div className={detail.feedback}><StayNotice booking={b} /></div>
+        <PackageInclusions areas={b.included_areas} description={b.package_description} />
       </section>
 
       <div id="stay-payment" className={`${detail.side} ${detail.more} ${styles.payment}`}>

@@ -30,7 +30,7 @@ export function DateSlider({
   const currentDate = useRef(date);
   const settleTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const changeRef = useRef(onChange);
-  const mounted = useRef(false);
+  const scrollingTo = useRef<number | null>(null);
   const drag = useRef<{
     pointerId: number;
     startX: number;
@@ -77,15 +77,16 @@ export function DateSlider({
     if (!strip || !button) return;
     // A previous swipe must not override a new calendar selection.
     clearTimeout(settleTimer.current);
-    const longJump = Math.abs(button.offsetLeft - strip.scrollLeft) > strip.clientWidth;
+    const left = button.offsetLeft;
+    const right = left + button.offsetWidth;
+    if (left >= strip.scrollLeft - 1 && right <= strip.scrollLeft + strip.clientWidth + 1) return;
+    const target = left < strip.scrollLeft ? left : right - strip.clientWidth;
+    const longJump = Math.abs(target - strip.scrollLeft) > strip.clientWidth;
     const reduceMotion = window.matchMedia(
       "(prefers-reduced-motion: reduce)",
     ).matches;
-    strip.scrollTo({
-      left: button.offsetLeft,
-      behavior: !mounted.current || reduceMotion || longJump ? "instant" : "smooth",
-    });
-    mounted.current = true;
+    scrollingTo.current = target;
+    strip.scrollTo({ left: target, behavior: reduceMotion || longJump ? "instant" : "smooth" });
   }, [date]);
 
   useEffect(() => {
@@ -93,6 +94,9 @@ export function DateSlider({
     if (!strip) return;
     function settle() {
       if (drag.current?.moved) return;
+      const target = scrollingTo.current;
+      scrollingTo.current = null;
+      if (target !== null && Math.abs(strip!.scrollLeft - target) < 2) return;
       const value = nearestDate();
       if (value !== currentDate.current) changeRef.current(value);
     }
@@ -102,8 +106,10 @@ export function DateSlider({
     }
     const resizeObserver = new ResizeObserver(() => {
       const button = dateButton(currentDate.current);
-      if (button)
+      if (button) {
+        scrollingTo.current = Math.min(button.offsetLeft, strip!.scrollWidth - strip!.clientWidth);
         strip!.scrollTo({ left: button.offsetLeft, behavior: "instant" });
+      }
     });
     strip.addEventListener("scroll", onScroll, { passive: true });
     resizeObserver.observe(strip);
@@ -115,6 +121,7 @@ export function DateSlider({
   }, [dates]);
 
   function startDrag(event: PointerEvent<HTMLDivElement>) {
+    scrollingTo.current = null;
     // Touch and pen use the browser's native scrolling and momentum.
     if (event.pointerType !== "mouse" || event.button !== 0) return;
     drag.current = {
@@ -223,26 +230,26 @@ export function DateSlider({
             }
           }}
         >
-          {dates.map((value) => (
-            <button
-              type="button"
-              className={`date-button${value === date ? " active" : ""}`}
-              key={value}
-              data-date={value}
-              onClick={() => chooseDate(value)}
-              aria-label={formatDate(value, {
-                weekday: "long",
-                month: "long",
-                day: "numeric",
-                year: "numeric",
-              })}
-              aria-pressed={value === date}
-              tabIndex={value === date ? 0 : -1}
-            >
-              <span>{formatDate(value, { weekday: "short" })}</span>
-              <strong>{formatDate(value, { day: "numeric" })}</strong>
-            </button>
-          ))}
+          {dates.map((value) => {
+            const monthStart = value.endsWith("-01") && value.slice(0, 7) !== date.slice(0, 7);
+            const label = formatDate(value, monthStart ? { month: "short" } : { weekday: "short" });
+            const day = formatDate(value, { day: "numeric" });
+            return (
+              <button
+                type="button"
+                className={`date-button${value === date ? " active" : ""}`}
+                key={value}
+                data-date={value}
+                onClick={() => chooseDate(value)}
+                aria-pressed={value === date}
+                tabIndex={value === date ? 0 : -1}
+              >
+                <span>{label}</span>{" "}
+                <strong>{day}</strong>
+                <span className="sr-only">, {monthStart ? value.slice(0, 4) : formatDate(value, { month: "long", year: "numeric" })}</span>
+              </button>
+            );
+          })}
         </div>
       </div>
       <button

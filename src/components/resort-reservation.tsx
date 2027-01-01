@@ -1,9 +1,11 @@
 "use client";
 
-import Image from "next/image";
+import { BookingSteps, type BookingStep } from "./booking-steps";
+import { ContactFields, ContactSummary } from "./booking-checkout";
+import { PackageInclusions } from "./resort-photos";
 import { useEffect, useId, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowDown, ArrowRight, CalendarDays, Check, Clock3, Info, Minus, Plus, Users } from "lucide-react";
+import { ArrowRight, CalendarDays, Check, Clock3, Info, Minus, Plus, Users } from "lucide-react";
 import { reserveResort } from "@/app/resort/actions";
 import { createClient } from "@/lib/supabase/client";
 import { addDays, formatDate, formatHour, isValidDate, localDate, money } from "@/lib/booking";
@@ -60,8 +62,9 @@ function QuantityField({ label, min, max, value, onChange, stepper }: {
   );
 }
 
-export function ResortReservation({ packages, enabled, signedIn, userName, initial, staff = false }: {
+export function ResortReservation({ packages, enabled, signedIn, userName, initial, staff = false, children }: {
   packages: ResortPackage[]; enabled: boolean; signedIn: boolean; userName: string; staff?: boolean;
+  children?: React.ReactNode;
   initial: ResortBookingSelection;
 }) {
   const [today] = useState(localDate);
@@ -85,20 +88,29 @@ export function ResortReservation({ packages, enabled, signedIn, userName, initi
   const [refreshCount, refreshAvailability] = useState(0);
   const [error, setError] = useState("");
   const [pending, start] = useTransition();
-  const summaryRef = useRef<HTMLElement>(null);
-  const [showShortcut, setShowShortcut] = useState(false);
+  const [step, setStep] = useState<BookingStep>(
+    !staff && signedIn && initial.package && initial.guests ? "details" : "selection",
+  );
+  const [name, setName] = useState(userName);
+  const [phone, setPhone] = useState("");
+  const formRef = useRef<HTMLFormElement>(null);
+  const selecting = step === "selection";
+  const final = step === "review";
+
+  function changeStep(value: BookingStep) {
+    setError("");
+    if (value === "selection" && !validHours) setHours(0);
+    setStep(value);
+    requestAnimationFrame(() => {
+      const target = formRef.current?.querySelector<HTMLElement>("[data-step-heading]");
+      target?.focus({ preventScroll: true });
+      formRef.current?.closest("main")?.scrollIntoView({ block: "start" });
+    });
+  }
+
   const extraHours = hours ?? 0;
   const validDate = isValidDate(date) && date >= today && date <= lastDate;
   const validHours = Number.isInteger(extraHours) && extraHours >= 0 && extraHours <= (p?.max_extra_hours ?? 0);
-
-  useEffect(() => {
-    if (staff || !summaryRef.current) return;
-    const observer = new IntersectionObserver(([entry]) => setShowShortcut(!entry.isIntersecting && entry.boundingClientRect.top > 0), {
-      rootMargin: "0px 0px -150px",
-    });
-    observer.observe(summaryRef.current);
-    return () => observer.disconnect();
-  }, [staff, packages.length]);
 
   useEffect(() => {
     if (!enabled || !validDate || !validHours) return;
@@ -136,96 +148,121 @@ export function ResortReservation({ packages, enabled, signedIn, userName, initi
   }
 
   return (
-    <form className={staff ? styles.layout : `${styles.layout} ${booking.form}`} onSubmit={(event) => {
-      event.preventDefault();
-      if (!canReserve || pending) return;
-      if (!signedIn) {
-        const query = new URLSearchParams({
-          package: p.id, date, guests: String(guestCount), hours: String(extraHours), gas: gasSelected ? "1" : "0", full: full ? "1" : "0",
+    <>
+      {!staff && selecting && children}
+      <form ref={formRef} data-step={staff ? undefined : step} className={staff ? styles.layout : `${styles.layout} ${booking.form}`} onSubmit={(event) => {
+        event.preventDefault();
+        if (pending) return;
+        if (!staff && !final) {
+          if (selecting && enabled && available) changeStep("details");
+          else if (!selecting && canReserve) changeStep("review");
+          return;
+        }
+        if (!canReserve) return;
+        if (!signedIn) {
+          const query = new URLSearchParams({
+            package: p.id, date, guests: String(guestCount), hours: String(extraHours), gas: gasSelected ? "1" : "0", full: full ? "1" : "0",
+          });
+          router.push(`/login?next=${encodeURIComponent(`/resort?${query}`)}`);
+          return;
+        }
+        const data = new FormData(event.currentTarget);
+        setError("");
+        start(async () => {
+          const result = await reserveResort({
+            package_id: p.id, package_revision: p.included_areas ? p.revision : undefined, date, guests: guestCount, extra_hours: extraHours, gas_stove: gasSelected,
+            name, phone, full_payment: full, expected_total_cents: quote.total,
+            staff_method: staff ? method : undefined, reference: staff ? String(data.get("reference") ?? "") : undefined,
+          });
+          if (result.id) router.push(`/resort/reservations/${result.id}`);
+          else setError(result.error ?? "Could not reserve the resort.");
         });
-        router.push(`/login?next=${encodeURIComponent(`/resort?${query}`)}`);
-        return;
-      }
-      const data = new FormData(event.currentTarget);
-      setError("");
-      start(async () => {
-        const result = await reserveResort({
-          package_id: p.id, date, guests: guestCount, extra_hours: extraHours, gas_stove: gasSelected,
-          name: data.get("name"), phone: data.get("phone"), full_payment: full, expected_total_cents: quote.total,
-          staff_method: staff ? method : undefined, reference: staff ? String(data.get("reference") ?? "") : undefined,
-        });
-        if (result.id) router.push(`/resort/reservations/${result.id}`);
-        else setError(result.error ?? "Could not reserve the resort.");
-      });
-    }}>
-      <div className={staff ? styles.stack : booking.details}>
-        {!staff && <BookingDatePicker today={today} date={date} onChange={changeDate} />}
-        <section className={`${styles.card} ${styles.stack} ${booking.section}`} aria-label="Resort packages">
-          <div className={booking.sectionHeading}>
-            <h2>Choose your package</h2>
-            {!staff && <span className={booking.zone}>Philippine time</span>}
-          </div>
-          <div className={booking.packageGrid} role="group" aria-label="Choose your package">
-            {packages.map((item, index) => {
-              const selected = p.id === item.id;
-              const showUnavailable = enabled && validHours && extraHours <= item.max_extra_hours &&
-                currentAvailability?.rows?.some((row) => row.package_id === item.id && !row.available);
-              return (
-                <button key={item.id} className={`${styles.package} ${booking.package}`} type="button" aria-pressed={selected} onClick={() => {
-                  if (selected) return;
-                  setId(item.id);
-                  setGuests(Math.min(item.max_guests, Math.max(1, guestCount)));
-                  setHours(Math.min(Math.max(0, extraHours), item.max_extra_hours));
-                  setGas(false);
-                  setError("");
-                }}>
-                  {!staff && <span className={booking.packagePhoto}>
-                    <Image src={item.start_hour + item.duration > 24 ? "/images/casa-master-bedroom.webp" : "/images/casa-poolside.webp"} alt="" fill
-                      loading={index < 2 ? "eager" : "lazy"} sizes={packages.length === 1 ? "680px" : "360px"} />
-                  </span>}
-                  <span className={booking.packageCopy}>
-                    <strong>{item.name}</strong>
-                    <b>{money(item.price_cents / 100)}</b>
-                    <small>{!staff && <Clock3 size={15} aria-hidden="true" />}{resortPackageTime(item)}</small>
-                    <small>{!staff && <Users size={15} aria-hidden="true" />}{item.included_guests} {item.included_guests === 1 ? "guest" : "guests"} included</small>
-                    {!staff && showUnavailable && <small className={booking.notAvailable}>Unavailable</small>}
-                    {staff && item.description && <small>{item.description}</small>}
-                  </span>
-                  {!staff && <span className={booking.packageMark} aria-hidden="true">{selected && <Check size={14} />}</span>}
-                </button>
-              );
-            })}
-          </div>
-          {!staff && p.description && <p className={booking.packageDescription}>{p.description}</p>}
-        </section>
-        <section className={`${styles.card} ${styles.stack} ${booking.section}`} aria-label="Stay details">
-          <div className={booking.sectionHeading}>
-            <h2>Your stay</h2>
-            {enabled && validDate && validHours && available && <span className={booking.available}><Check size={15} aria-hidden="true" /> Available</span>}
-          </div>
-          <div className={staff ? styles.fields : booking.quantities}>
-            {staff && <label className={styles.field}>Date
-              <input type="date" min={today} max={lastDate} required value={date} onChange={(event) => changeDate(event.target.value)} />
-            </label>}
-            <QuantityField label={`Guests (max ${p.max_guests})`} min={1} max={p.max_guests} value={guests} onChange={setGuests} stepper={!staff} />
-          </div>
-          {p.max_guests > p.included_guests && <p className={booking.guestNote}>
-            {p.included_guests} guests included · {money(p.extra_guest_cents / 100)} per additional guest
-          </p>}
-          {(p.max_extra_hours > 0 || p.gas_stove_cents > 0) && (
-            <div className={booking.addOns}>
-              {p.max_extra_hours > 0 && <QuantityField label={`Extra hours · ${money(p.extra_hour_cents / 100)}/hour`}
-                min={0} max={p.max_extra_hours} value={hours} stepper={!staff} onChange={(value) => {
-                  if ((value ?? 0) !== extraHours) setAvailability(null);
-                  setHours(value);
-                  setError("");
-                }} />}
-              {p.gas_stove_cents > 0 && <label className={`checkbox-label ${booking.gas}`}>
-                <input type="checkbox" checked={gas} onChange={(event) => setGas(event.target.checked)} />
-                Gas stove rental · {money(p.gas_stove_cents / 100)}
-              </label>}
+      }}>
+        {!staff && <BookingSteps step={step} onBack={changeStep} disabled={pending} />}
+        <div className={staff ? styles.stack : booking.details}>
+          {(staff || selecting) && <>
+            {!staff && <BookingDatePicker today={today} date={date} onChange={changeDate} />}
+            <section className={`${styles.card} ${styles.stack} ${booking.section}`} aria-label="Resort packages">
+              <div className={booking.sectionHeading}>
+                <h2 data-step-heading tabIndex={-1}>Choose your package</h2>
+                {!staff && <span className={booking.zone}>Philippine time</span>}
+              </div>
+              <div className={booking.packageGrid} role="group" aria-label="Choose your package">
+                {packages.map(item => {
+                  const selected = p.id === item.id;
+                  const showUnavailable = enabled && validHours && extraHours <= item.max_extra_hours &&
+                    currentAvailability?.rows?.some((row) => row.package_id === item.id && !row.available);
+                  return (
+                    <button key={item.id} className={`${styles.package} ${booking.package}`} type="button" aria-pressed={selected} onClick={() => {
+                      if (selected) return;
+                      setId(item.id);
+                      setGuests(Math.min(item.max_guests, Math.max(1, guestCount)));
+                      setHours(Math.min(Math.max(0, extraHours), item.max_extra_hours));
+                      setGas(false);
+                      setError("");
+                    }}>
+                      <span className={booking.packageCopy}>
+                        <strong>{item.name}</strong>
+                        <b>{money(item.price_cents / 100)}</b>
+                        <small>{!staff && <Clock3 size={15} aria-hidden="true" />}{resortPackageTime(item)}</small>
+                        <small>{!staff && <Users size={15} aria-hidden="true" />}{item.included_guests} {item.included_guests === 1 ? "guest" : "guests"} included</small>
+                        {!staff && showUnavailable && <small className={booking.notAvailable}>Unavailable</small>}
+                        {staff && item.description && <small>{item.description}</small>}
+                      </span>
+                      {!staff && <span className={booking.packageMark} aria-hidden="true">{selected && <Check size={14} />}</span>}
+                    </button>
+                  );
+                })}
+              </div>
+              <PackageInclusions areas={p.included_areas} description={staff ? null : p.description} />
+            </section>
+          </>}
+          {(staff || step === "details") && <section className={`${styles.card} ${styles.stack} ${booking.section}`} aria-label="Stay details">
+            <div className={booking.sectionHeading}>
+              <h2 data-step-heading tabIndex={-1}>Your stay</h2>
+              {enabled && validDate && validHours && available && <span className={booking.available}><Check size={15} aria-hidden="true" /> Available</span>}
             </div>
-          )}
+            {!staff && <p className={booking.stayName}>{p.name} · {formatDate(date)} · {resortPackageTime(p, validHours ? extraHours : 0)}</p>}
+            <div className={staff ? styles.fields : booking.quantities}>
+              {staff && <label className={styles.field}>Date
+                <input type="date" min={today} max={lastDate} required value={date} onChange={(event) => changeDate(event.target.value)} />
+              </label>}
+              <QuantityField label={`Guests (max ${p.max_guests})`} min={1} max={p.max_guests} value={guests} onChange={setGuests} stepper={!staff} />
+            </div>
+            {p.max_guests > p.included_guests && <p className={booking.guestNote}>
+              {p.included_guests} guests included · {money(p.extra_guest_cents / 100)} per additional guest
+            </p>}
+            {(p.max_extra_hours > 0 || p.gas_stove_cents > 0) && (
+              <div className={booking.addOns}>
+                {p.max_extra_hours > 0 && <QuantityField label={`Extra hours · ${money(p.extra_hour_cents / 100)}/hour`}
+                  min={0} max={p.max_extra_hours} value={hours} stepper={!staff} onChange={(value) => {
+                    if ((value ?? 0) !== extraHours) setAvailability(null);
+                    setHours(value);
+                    setError("");
+                  }} />}
+                {p.gas_stove_cents > 0 && <label className={`checkbox-label ${booking.gas}`}>
+                  <input type="checkbox" checked={gas} onChange={(event) => setGas(event.target.checked)} />
+                  Gas stove rental · {money(p.gas_stove_cents / 100)}
+                </label>}
+              </div>
+            )}
+          </section>}
+          {signedIn && (staff || step === "details") && <section className={`${styles.card} ${styles.stack} ${booking.section}`} aria-label="Contact details">
+            {staff ? <>
+              <h2>Contact details</h2>
+              <div className={styles.fields}>
+                <label className={styles.field}>Full name<input name="name" autoComplete="name" required value={name} onChange={event => setName(event.target.value)} minLength={2} maxLength={100} /></label>
+                <label className={styles.field}>Mobile number<input name="phone" autoComplete="tel" type="tel" placeholder="09171234567" required value={phone} onChange={event => setPhone(event.target.value)} /></label>
+              </div>
+            </> : <ContactFields name={name} phone={phone} setName={setName} setPhone={setPhone} />}
+          </section>}
+          {final && <section className={`${styles.stack} ${booking.section}`}>
+            <h2 data-step-heading tabIndex={-1}>Review your stay</h2>
+            <h3 className={booking.stayName}>{p.name}</h3>
+            <StayTimes date={date} start={p.start_hour} end={p.start_hour + p.duration + extraHours} guests={guestCount} />
+            {signedIn && <ContactSummary name={name} phone={phone} />}
+            <PackageInclusions areas={p.included_areas} description={p.description} />
+          </section>}
           <div className={booking.availability} role="status">
             {!enabled ? "Online resort reservations will open soon."
               : !validDate || !validHours ? "Enter a valid date and number of extra hours."
@@ -233,81 +270,78 @@ export function ResortReservation({ packages, enabled, signedIn, userName, initi
               : !currentAvailability.rows ? <>
                 Couldn’t check availability.{" "}
                 <button type="button" onClick={() => { setAvailability(null); refreshAvailability((count) => count + 1); }}>Try again</button>
-              </> : !available ? "This package is unavailable on the selected date."
-              : !validGuests ? `Enter a guest count between 1 and ${p.max_guests}.`
+              </> : !available ? extraHours ? "This stay is unavailable with the extra hours. Try a shorter stay or another date." : "This package is unavailable on the selected date."
+              : !validGuests && (!selecting || staff) ? `Enter a guest count between 1 and ${p.max_guests}.`
               : <span className="sr-only">Available on this date.</span>}
+            {!staff && selecting && extraHours > 0 && (
+              <button type="button" onClick={() => { setHours(0); setError(""); }}>Remove extra hours</button>
+            )}
           </div>
+        </div>
+        <section className={`${styles.card} ${styles.stack} ${staff ? "" : booking.summary}`} aria-label="Booking summary">
+          {staff ? <h2>Booking summary</h2> : <div className={booking.summaryHeading}>
+            <h2>Booking summary</h2>
+          </div>}
+          {!staff && step === "details" && <PackageInclusions areas={p.included_areas} />}
+          {staff ? <div className={booking.summaryMeta}>
+            <span><CalendarDays size={16} aria-hidden="true" /> {validDate ? formatDate(date, { month: "short", day: "numeric", year: "numeric" }) : "Choose a date"}</span>
+            {validGuests && <span><Users size={16} aria-hidden="true" /> {guestCount} {guestCount === 1 ? "guest" : "guests"}</span>}
+          </div> : !final && <StayTimes date={date} start={p.start_hour} end={p.start_hour + p.duration + (validHours ? extraHours : 0)}
+            guests={validGuests ? guestCount : null} />}
+          <dl className={`${styles.rows} ${booking.priceList}`}>
+            <div><dt>{p.name}{staff && <small><Clock3 size={13} aria-hidden="true" /> {resortPackageTime(p, validHours ? extraHours : 0)}</small>}</dt><dd>{money(p.price_cents / 100)}</dd></div>
+            {quote.additionalGuests > 0 && <div><dt>{quote.additionalGuests} additional {quote.additionalGuests === 1 ? "guest" : "guests"}</dt><dd>{money(quote.guestCents / 100)}</dd></div>}
+            {extraHours > 0 && validHours && <div><dt>Extra hours × {extraHours}</dt><dd>{money(quote.hourCents / 100)}</dd></div>}
+            {gasSelected && <div><dt>Gas stove rental</dt><dd>{money(quote.gasCents / 100)}</dd></div>}
+          </dl>
+          <div className={`${styles.total} ${staff ? "" : booking.stayTotal}`} aria-live="polite">Total <b>{money(quote.total / 100)}</b></div>
+          {(staff || final) && <>
+            <fieldset className={booking.payment}>
+              <legend>Payment options</legend>
+              <label className="checkbox-label"><input type="radio" name="payment-option" checked={!full} onChange={() => setFull(false)} /> {p.deposit_percent}% reservation fee
+                {!staff && <b>{money(quote.deposit / 100)}</b>}
+              </label>
+              <label className="checkbox-label"><input type="radio" name="payment-option" checked={full} onChange={() => setFull(true)} /> Full payment
+                {!staff && <b>{money(quote.total / 100)}</b>}
+              </label>
+            </fieldset>
+            <dl className={`${styles.rows} ${booking.due}`}>
+              <div><dt>{staff ? "Collect now" : "Pay now via GCash"}</dt><dd>{money(due / 100)}</dd></div>
+              <div><dt>Remaining balance</dt><dd>{money((quote.total - due) / 100)}</dd></div>
+            </dl>
+            {staff && <>
+              <label className={styles.field}>Payment method
+                <select value={method} onChange={(event) => setMethod(event.target.value as "cash" | "gcash")}>
+                  <option value="cash">Cash</option><option value="gcash">GCash</option>
+                </select>
+              </label>
+              {method === "gcash" && <label className={styles.field}>Verified GCash reference<input name="reference" required minLength={6} maxLength={40} /></label>}
+            </>}
+            {error && <p role="alert" className={styles.error}>{error}</p>}
+            {!staff && !canReserve && <p className={booking.summaryNotice}>
+              {!enabled ? "Online reservations are closed."
+                : !validGuests || !validHours ? "Check the guest count and extra hours above."
+                : !currentAvailability ? "Checking availability…"
+                : !currentAvailability.rows ? "Retry the availability check before reserving."
+                : "Choose another date or package to reserve."}
+            </p>}
+            <button type="submit" className={`button button-lime ${booking.submit}`} disabled={!canReserve || pending}>
+              {pending ? "Reserving…" : staff ? "Record payment and confirm" : signedIn ? "Reserve the resort" : "Log in to reserve"}
+              {!staff && <ArrowRight size={18} aria-hidden="true" />}
+            </button>
+          </>}
+          {!staff && !final && <button type="submit" className={booking.submit} disabled={selecting ? !enabled || !available : !canReserve}>
+            {selecting ? "Continue" : "Review booking"} <ArrowRight size={17} aria-hidden="true" />
+          </button>}
+          <p className={booking.courtNote}><Info size={17} aria-hidden="true" /> Pickleball court time and paddle rentals are booked separately by confirmed resort guests.</p>
         </section>
-        {signedIn && <section className={`${styles.card} ${styles.stack} ${booking.section}`} aria-label="Contact details">
-          <h2>Contact details</h2>
-          <div className={staff ? styles.fields : booking.contacts}>
-            <label className={styles.field}>Full name<input name="name" autoComplete="name" required defaultValue={userName} minLength={2} maxLength={100} /></label>
-            <label className={styles.field}>Mobile number<input name="phone" autoComplete="tel" type="tel" placeholder="09171234567" required /></label>
-          </div>
-        </section>}
-      </div>
-      <section className={`${styles.card} ${styles.stack} ${staff ? "" : booking.summary}`} aria-label="Booking summary"
-        ref={summaryRef} tabIndex={staff ? undefined : -1}>
-        {staff ? <h2>Booking summary</h2> : <div className={booking.summaryHeading}>
-          <h2>Booking summary</h2>
-          <span>{p.name}</span>
+        {!staff && !final && <div className={booking.shortcut}>
+          <div><span>Stay total</span><strong aria-live="polite">{money(quote.total / 100)}</strong></div>
+          <button type="submit" disabled={selecting ? !enabled || !available : !canReserve}>
+            {selecting ? "Continue" : "Review booking"} <ArrowRight size={16} aria-hidden="true" />
+          </button>
         </div>}
-        {staff ? <div className={booking.summaryMeta}>
-          <span><CalendarDays size={16} aria-hidden="true" /> {validDate ? formatDate(date, { month: "short", day: "numeric", year: "numeric" }) : "Choose a date"}</span>
-          {validGuests && <span><Users size={16} aria-hidden="true" /> {guestCount} {guestCount === 1 ? "guest" : "guests"}</span>}
-        </div> : <StayTimes date={date} start={p.start_hour} end={p.start_hour + p.duration + (validHours ? extraHours : 0)}
-          guests={validGuests ? guestCount : null} />}
-        <dl className={`${styles.rows} ${booking.priceList}`}>
-          <div><dt>{p.name}{staff && <small><Clock3 size={13} aria-hidden="true" /> {resortPackageTime(p, validHours ? extraHours : 0)}</small>}</dt><dd>{money(p.price_cents / 100)}</dd></div>
-          {quote.additionalGuests > 0 && <div><dt>{quote.additionalGuests} additional {quote.additionalGuests === 1 ? "guest" : "guests"}</dt><dd>{money(quote.guestCents / 100)}</dd></div>}
-          {extraHours > 0 && validHours && <div><dt>Extra hours</dt><dd>{money(quote.hourCents / 100)}</dd></div>}
-          {gasSelected && <div><dt>Gas stove rental</dt><dd>{money(quote.gasCents / 100)}</dd></div>}
-        </dl>
-        <div className={`${styles.total} ${staff ? "" : booking.stayTotal}`} aria-live="polite">Total <b>{money(quote.total / 100)}</b></div>
-        <fieldset className={booking.payment}>
-          <legend>Payment options</legend>
-          <label className="checkbox-label"><input type="radio" name="payment-option" checked={!full} onChange={() => setFull(false)} /> {p.deposit_percent}% reservation fee
-            {!staff && <b>{money(quote.deposit / 100)}</b>}
-          </label>
-          <label className="checkbox-label"><input type="radio" name="payment-option" checked={full} onChange={() => setFull(true)} /> Full payment
-            {!staff && <b>{money(quote.total / 100)}</b>}
-          </label>
-        </fieldset>
-        <dl className={`${styles.rows} ${booking.due}`}>
-          <div><dt>{staff ? "Collect now" : "Pay now via GCash"}</dt><dd>{money(due / 100)}</dd></div>
-          <div><dt>Remaining balance</dt><dd>{money((quote.total - due) / 100)}</dd></div>
-        </dl>
-        {staff && <>
-          <label className={styles.field}>Payment method
-            <select value={method} onChange={(event) => setMethod(event.target.value as "cash" | "gcash")}>
-              <option value="cash">Cash</option><option value="gcash">GCash</option>
-            </select>
-          </label>
-          {method === "gcash" && <label className={styles.field}>Verified GCash reference<input name="reference" required minLength={6} maxLength={40} /></label>}
-        </>}
-        {error && <p role="alert" className={styles.error}>{error}</p>}
-        {!staff && !canReserve && <p className={booking.summaryNotice}>
-          {!enabled ? "Online reservations are closed."
-            : !validGuests || !validHours ? "Check the guest count and extra hours above."
-            : !currentAvailability ? "Checking availability…"
-            : !currentAvailability.rows ? "Retry the availability check before reserving."
-            : "Choose another date or package to reserve."}
-        </p>}
-        <button type="submit" className={`button button-lime ${booking.submit}`} disabled={!canReserve || pending}>
-          {pending ? "Reserving…" : staff ? "Record payment and confirm" : signedIn ? "Reserve the resort" : "Log in to reserve"}
-          {!staff && <ArrowRight size={18} aria-hidden="true" />}
-        </button>
-        <p className={booking.courtNote}><Info size={17} aria-hidden="true" /> Pickleball court time and paddle rentals are booked separately by confirmed resort guests.</p>
-      </section>
-      {!staff && showShortcut && <div className={booking.shortcut}>
-        <div><span>Stay total</span><strong>{money(quote.total / 100)}</strong></div>
-        <button type="button" onClick={() => {
-          summaryRef.current?.focus({ preventScroll: true });
-          summaryRef.current?.scrollIntoView({ block: "start" });
-        }}>
-          View summary <ArrowDown size={16} aria-hidden="true" />
-        </button>
-      </div>}
-    </form>
+      </form>
+    </>
   );
 }

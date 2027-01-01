@@ -20,21 +20,20 @@ export default async function ResortPage({ searchParams }: { searchParams: Promi
   const capacity = Math.max(0, ...(packages ?? []).map((item) => item.max_guests));
 
   return (
-    <main id="main" className={`${layout.page} ${styles.page} player-dashboard`} data-resort-booking>
-      <header className={`${booking.banner} ${styles.banner}`} data-resort>
-        <h1>Book the <em>resort</em></h1>
+    <main id="main" className={`${layout.page} ${styles.page} ${booking.surface} player-dashboard`} data-resort-booking>
+      <header className={booking.banner}>
+        <h1>Book the resort</h1>
         <nav className={booking.actions} aria-label="Resort booking links">
+          {capacity > 0 && <span><Users size={17} aria-hidden="true" /> Up to {capacity} guests</span>}
           {user && <Link href="/resort/reservations"><CalendarDays size={16} aria-hidden="true" /> My stays</Link>}
           <Link href="/book">Book a court <ArrowUpRight size={16} aria-hidden="true" /></Link>
         </nav>
       </header>
-      <div className={styles.toolbar}>
-        {capacity > 0 && <span><Users size={17} aria-hidden="true" /> Up to {capacity} guests</span>}
-        <ResortPhotos venueName={name} photos={gallery?.photos ?? defaultResortPhotos} />
-      </div>
       {packages === null || settings === null
         ? <p className={styles.unavailable}>Resort reservations are being prepared. Please check again soon.</p>
-        : <ResortReservation packages={packages} enabled={settings.booking_enabled} signedIn={Boolean(user)} userName={user?.user_metadata?.full_name ?? ""} initial={initial} />}
+        : <ResortReservation packages={packages} enabled={settings.booking_enabled} signedIn={Boolean(user)} userName={user?.user_metadata?.full_name ?? ""} initial={initial}>
+            <ResortPhotos venueName={name} photos={gallery?.photos ?? defaultResortPhotos} />
+          </ResortReservation>}
     </main>
   );
 }

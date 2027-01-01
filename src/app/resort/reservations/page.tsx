@@ -27,7 +27,7 @@ export default async function ResortReservationsPage({ searchParams }: {
   }
 
   return (
-    <main id="main" className={`${layout.page} player-dashboard`}>
+    <main id="main" className={`${layout.page} ${styles.surface} player-dashboard`}>
       <BookingBanner resort />
       <BookingViews resort all={all} />
       <Suspense key={view} fallback={<BookingPlaceholders />}>

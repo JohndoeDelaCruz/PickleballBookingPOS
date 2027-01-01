@@ -2,10 +2,11 @@
 
 import Image from "next/image";
 import { useState, useTransition, type FormEvent } from "react";
-import { Check, ChevronDown, Clock3, Moon, Pencil, Plus, Sun, Users } from "lucide-react";
+import { Check, ChevronDown, Clock3, Moon, Pencil, Plus, Sun, Users, X } from "lucide-react";
 import { saveResortPackage, saveResortSettings } from "@/app/resort/actions";
 import { formatHour, money } from "@/lib/booking";
-import { resortPackageTime, type ResortPackage, type ResortSettings } from "@/lib/resort";
+import { resortPackageTime, type IncludedArea, type ResortPackage, type ResortSettings } from "@/lib/resort";
+import { isStoredResortPhoto, resortPhotoUrl, type ResortGallery } from "@/lib/resort-gallery";
 import { useToast } from "./toast";
 import s from "./resort-packages.module.css";
 
@@ -81,10 +82,47 @@ function packageValues(data: FormData) {
   };
 }
 
-function PackageEditor({ pkg, close }: { pkg?: ResortPackage; close: () => void }) {
+function AreaPicker({ areas, onChange, gallery }: {
+  areas: IncludedArea[]; onChange: (areas: IncludedArea[]) => void; gallery: ResortGallery | null;
+}) {
+  return <div className={s.areas}>
+    <strong>Included areas</strong>
+    <p>Choose a photo for each area and give it a short name. <a href="/admin/settings#venue-photos" target="_blank" rel="noreferrer">Manage resort photos</a></p>
+    <div className={s.gallery}>
+      {gallery?.photos.map(({ path, src, category, caption, alt }, index) => {
+        const selected = areas.some(area => area.path === path);
+        const label = category || caption || alt || `Photo ${index + 1}`;
+        return <button type="button" key={path} aria-pressed={selected} aria-label={label}
+          disabled={!selected && areas.length >= 24} onClick={() => {
+            if (selected) onChange(areas.filter(area => area.path !== path));
+            else onChange([...areas, { name: (category || caption).slice(0, 80), path }]);
+          }}>
+          <Image src={src} alt="" fill sizes="110px" unoptimized={isStoredResortPhoto(path)} />
+          {selected && <Check size={22} aria-hidden="true" />}
+        </button>;
+      })}
+    </div>
+    {areas.map((area, index) => <div className={s.area} key={area.path ?? index}>
+      {area.path && <Image src={resortPhotoUrl(area.path)} width={48} height={44} alt="" unoptimized={isStoredResortPhoto(area.path)} />}
+      <label className={s.field}>
+        <span className="sr-only">Area {index + 1} name</span>
+        <input placeholder="Area name" value={area.name} maxLength={80} required
+          onInvalid={event => event.currentTarget.closest("details")?.setAttribute("open", "")}
+          onChange={event => onChange(areas.map((entry, i) => i === index ? { ...entry, name: event.target.value } : entry))} />
+      </label>
+      <button type="button" className="icon-button" aria-label={`Remove area ${index + 1}`}
+        onClick={() => onChange(areas.filter((_, i) => i !== index))}><X size={17} /></button>
+    </div>)}
+    {areas.length < 24 && <button type="button" className="console-button"
+      onClick={() => onChange([...areas, { name: "", path: null }])}><Plus size={16} /> Add area without photo</button>}
+  </div>;
+}
+
+function PackageEditor({ pkg, close, gallery }: { pkg?: ResortPackage; close: () => void; gallery: ResortGallery | null }) {
   const p = pkg ?? defaultPackage;
   const { pending, error, save } = useSave();
   const [draft, setDraft] = useState(p);
+  const [areas, setAreas] = useState(p.included_areas ?? []);
   const [validation, setValidation] = useState("");
   const fee = Math.ceil(draft.price_cents * draft.deposit_percent / 100);
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -92,7 +130,7 @@ function PackageEditor({ pkg, close }: { pkg?: ResortPackage; close: () => void 
     const values = packageValues(new FormData(event.currentTarget));
     if (!values.weekdays.length) return setValidation("Choose at least one day of the week.");
     if (values.max_guests < values.included_guests) return setValidation("Maximum guests must cover all included guests.");
-    save(() => saveResortPackage({ ...values, id: pkg?.id, revision: pkg?.revision }),
+    save(() => saveResortPackage({ ...values, id: pkg?.id, revision: pkg?.revision, included_areas: areas }),
       pkg ? "Package updated." : "Package added.", close);
   }
   return <form className={s.editor} aria-label={pkg ? "Edit " + p.name : "New package"}
@@ -132,6 +170,7 @@ function PackageEditor({ pkg, close }: { pkg?: ResortPackage; close: () => void 
       </div>
       <details className={s.extras}>
         <summary>Inclusions, extra guests & extensions <ChevronDown size={17} aria-hidden="true" /></summary>
+        <AreaPicker areas={areas} onChange={setAreas} gallery={gallery} />
         <div className={s.grid}>
           <label className={s.field + " " + s.full}>Inclusions and description
             <textarea name="description" defaultValue={p.description} rows={2} maxLength={1800} />
@@ -148,14 +187,16 @@ function PackageEditor({ pkg, close }: { pkg?: ResortPackage; close: () => void 
   </form>;
 }
 
-function PackageRow({ pkg }: { pkg: ResortPackage }) {
+function PackageRow({ pkg, gallery }: { pkg: ResortPackage; gallery: ResortGallery | null }) {
   const [editing, setEditing] = useState(false);
   const overnight = pkg.start_hour + pkg.duration > 24;
+  const cover = pkg.included_areas?.find(area => area.path)?.path;
   const days = dayLabels.filter((_, i) => pkg.weekdays.includes(i + 1));
   return <article className={s.entry} data-editing={editing || undefined}>
     <div className={s.row}>
       <div className={s.identity}>
-        <Image src={overnight ? "/images/casa-court-pool.webp" : "/images/casa-poolside.webp"}
+        <Image src={cover ? resortPhotoUrl(cover) : overnight ? "/images/casa-court-pool.webp" : "/images/casa-poolside.webp"}
+          unoptimized={!!cover && isStoredResortPhoto(cover)}
           alt="" width={96} height={68} className={s.photo} />
         <div><h2>{pkg.name}</h2>
           <span className={s.status} data-active={pkg.active}>{pkg.active ? "Active" : "Inactive"}</span>
@@ -173,12 +214,12 @@ function PackageRow({ pkg }: { pkg: ResortPackage }) {
         <strong>{money(pkg.price_cents / 100)}</strong>
         <small>{pkg.deposit_percent}% reservation fee</small>
       </div>
-      <button className={"console-button " + s.edit} type="button" aria-label={"Edit " + pkg.name}
+      <button className={"console-button " + s.edit} type="button" aria-label={(editing ? "Editing " : "Edit ") + pkg.name}
         aria-expanded={editing} disabled={editing} onClick={() => setEditing(true)}>
         <Pencil size={15} aria-hidden="true" />{editing ? "Editing" : "Edit"}
       </button>
     </div>
-    {editing && <PackageEditor pkg={pkg} close={() => setEditing(false)} />}
+    {editing && <PackageEditor pkg={pkg} gallery={gallery} close={() => setEditing(false)} />}
   </article>;
 }
 
@@ -237,7 +278,9 @@ function GuestRates({ settings, editing, setEditing, busy }: {
   </section>;
 }
 
-export function ResortPackages({ packages, settings }: { packages: ResortPackage[]; settings: ResortSettings }) {
+export function ResortPackages({ packages, settings, gallery }: {
+  packages: ResortPackage[]; settings: ResortSettings; gallery: ResortGallery | null;
+}) {
   const [adding, setAdding] = useState(false);
   const [editingRates, setEditingRates] = useState(false);
   const { save, error, pending } = useSave();
@@ -261,13 +304,13 @@ export function ResortPackages({ packages, settings }: { packages: ResortPackage
     <section className={s.catalog} aria-label="Packages">
       {adding && <div className={s.newPackage}>
         <h2>New package</h2>
-        <PackageEditor close={() => setAdding(false)} />
+        <PackageEditor gallery={gallery} close={() => setAdding(false)} />
       </div>}
       {packages.length > 0 ? <>
         <div className={s.labels} aria-hidden="true">
           <span>Package</span><span>Schedule</span><span>Capacity</span><span>Price</span>
         </div>
-        {packages.map(pkg => <PackageRow key={pkg.id + ":" + pkg.revision} pkg={pkg} />)}
+        {packages.map(pkg => <PackageRow key={pkg.id + ":" + pkg.revision} pkg={pkg} gallery={gallery} />)}
       </> : !adding && <p className={s.empty}>Add your first package to set its price, hours, and guest capacity.</p>}
     </section>
     <GuestRates settings={settings} editing={editingRates} setEditing={setEditingRates} busy={pending} />

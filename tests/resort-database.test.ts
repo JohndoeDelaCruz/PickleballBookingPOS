@@ -159,5 +159,30 @@ test("resort stays exclusively reserve their dates and guest courts retain indep
       assert.equal((await remove()).rows.length, 1);
     });
 
+    await t.test("package photos and descriptions belong to the booked revision", async () => {
+      const path = `${randomUUID()}.webp`;
+      await as(staff, () => db.query("insert into storage.objects(bucket_id,name) values ('resort-gallery',$1)", [path]));
+      const areas = [{ name: "Pool", path }, { name: "Kubo", path: null }];
+      const pkg = (await db.query<ResortPackage>("select * from public.resort_packages where id=$1", [day])).rows[0];
+      const update = (actor: string, revision: number, included_areas: unknown, description = "Outdoor areas only") =>
+        call(actor, "save_resort_package", [JSON.stringify({ ...pkg, description, included_areas }), revision]);
+      await assert.rejects(() => update(staff, pkg.revision, areas), /no longer in the gallery/);
+      await call(staff, "save_resort_gallery", [JSON.stringify([{ path, caption: "Pool" }]), 3]);
+      await assert.rejects(() => update(customer, pkg.revision, areas));
+      await assert.rejects(() => update(staff, pkg.revision, [{ name: "", path }]), /area names/);
+      await assert.rejects(() => update(staff, pkg.revision, [...areas, areas[0]]), /each photo only once/);
+      await update(staff, pkg.revision, areas);
+      const book = (revision: number) => call<string>(other, "reserve_resort_package",
+        [day, revision, dates.a, 25, 0, false, "Test guest", "09171234567", false, pkg.price_cents]);
+      await assert.rejects(() => book(pkg.revision), /package changed/);
+      const id = await book(pkg.revision + 1);
+      await call(staff, "save_resort_gallery", ["[]", 4]);
+      await update(staff, pkg.revision + 1, [], "Updated inclusions");
+      const saved = await as(other, () => db.query("select included_areas, package_description from public.resort_bookings where id=$1", [id]));
+      assert.deepEqual(saved.rows[0], { included_areas: areas, package_description: "Outdoor areas only" });
+      const removed = await as(staff, () => db.query("delete from storage.objects where name=$1 returning name", [path]));
+      assert.equal(removed.rows.length, 0);
+    });
+
   } finally { await db.close(); }
 });
