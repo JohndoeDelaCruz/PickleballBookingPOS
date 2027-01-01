@@ -1,0 +1,118 @@
+.hero {
+  container: booking-hero / inline-size;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border-radius: 26px;
+  color: #093a2e;
+  background: #fff2d2;
+}
+
+.hero::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 0 35%;
+  z-index: -1;
+  background: #174739 url("/images/casa-court-side.webp") center 72% / cover no-repeat;
+}
+
+.hero[data-kind="resort"]::before {
+  background-image: url("/images/casa-poolside.webp");
+  background-position: center 46%;
+}
+
+.copy {
+  --panel: 42%;
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  align-content: center;
+  min-height: clamp(184px, 20.2cqw, 268px);
+  gap: clamp(16px, 2.1cqw, 28px);
+  padding: 26px 0 26px 3.2%;
+  padding-right: calc(100% - var(--panel) + 6%);
+}
+
+.copy::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: var(--panel);
+  z-index: -1;
+  background:
+    url("/images/booking-frond.svg") right 1% top / auto 84% no-repeat,
+    radial-gradient(ellipse at 35% 40%, #fff7e3, #fff1d0 85%);
+  clip-path: ellipse(100% 118% at 0 50%);
+}
+
+.copy h1 {
+  margin: 0;
+  color: inherit;
+  font: 700 clamp(2rem, 4.35cqw, 3.625rem)/1.08 var(--font-body), sans-serif;
+  letter-spacing: -.04em;
+  text-wrap: balance;
+}
+
+.copy em {
+  font: italic 400 1.12em/1 var(--font-serif), Georgia, serif;
+  color: inherit;
+  letter-spacing: -.02em;
+}
+
+.copy nav, .copy a { display: flex; align-items: center; }
+.copy nav { flex-wrap: wrap; gap: 6px clamp(14px, 1.7cqw, 24px); }
+.copy a {
+  gap: 6px;
+  min-height: 44px;
+  font-size: clamp(.875rem, 1.38cqw, 1.125rem);
+  line-height: 1.25;
+  font-weight: 700;
+  color: inherit;
+}
+.copy a:first-child {
+  padding: 9px clamp(16px, 1.55cqw, 21px);
+  min-height: clamp(44px, 3.7cqw, 50px);
+  background: #093a2e;
+  color: #fffaf0;
+  border-radius: 40px;
+}
+.copy a:first-child:hover { background: #165540; }
+.copy a + a:hover { text-decoration: underline; text-underline-offset: 4px; }
+.copy a:focus-visible { outline: 3px solid #99610a; outline-offset: 3px; }
+
+@container booking-hero (max-width: 920px) {
+  .copy { --panel: max(47%, 372px); }
+  .copy::before { background-size: 35% auto, cover; }
+}
+
+@media (max-width: 700px) {
+  .hero { border-radius: 21px; }
+}
+
+@container booking-hero (max-width: 580px) {
+  .hero::before { inset: 0 0 auto; height: calc(clamp(88px, 28cqw, 132px) + 24px); }
+  .copy {
+    --panel: 100%;
+    padding: 22px 16px 12px;
+    gap: 9px;
+    min-height: 0;
+    margin-top: clamp(88px, 28cqw, 132px);
+  }
+  .copy::before {
+    inset: -10px 0 0;
+    clip-path: ellipse(100% 100% at 50% 100%);
+    background-size: auto 96%, cover;
+  }
+  .copy h1 { font-size: clamp(1.85rem, 8.7cqw, 2.35rem); }
+  .copy nav { gap: 4px 14px; }
+  .copy a { font-size: .83rem; gap: 5px; }
+  .copy a:first-child { padding-inline: 13px; }
+}
+
+@container booking-hero (max-width: 322px) {
+  .copy { padding-inline: 12px; }
+  .copy::before { background-size: auto 61%, cover; }
+  .copy nav { column-gap: 10px; }
+  .copy a { font-size: .78rem; gap: 4px; }
+  .copy a:first-child { padding-inline: 10px; }
+}

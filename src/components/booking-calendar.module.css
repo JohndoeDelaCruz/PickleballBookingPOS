@@ -10,11 +10,6 @@
   overflow-wrap: anywhere;
 }
 .layout { min-width: 0; }
-header.banner {
-  --photo: url("/images/casa-court-side.webp");
-  background-position: center, right 72%;
-}
-.banner > div { flex-wrap: wrap; row-gap: 6px; }
 .toolbar, .modes, .modes button, .toolbar > span, .durations {
   display: flex;
   align-items: center;
@@ -531,9 +526,6 @@ header.banner {
     transition: background-color .16s, color .16s, border-color .16s;
   }
 }
-@media (max-width: 700px) {
-  header.banner { background-position: center, center 70%; }
-}
 @container (max-width: 540px) {
   .toolbar { gap: 12px; }
   .toolbar > span { display: none; }
@@ -556,7 +548,6 @@ header.banner {
   .reviewPanel :global(.summary-rows > div) { font-size: .88rem; }
 }
 @container (max-width: 322px) {
-  .banner > div a:first-child { padding-inline: 10px; }
   .timeChoices { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .dateToolbar h2 { font-size: 1rem; }
   .calendarPicker { font-size: .8rem; padding-inline: 5px; }

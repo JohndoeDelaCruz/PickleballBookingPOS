@@ -36,7 +36,7 @@ import {
   type DaySchedule,
 } from "@/lib/schedule";
 import styles from "./booking-calendar.module.css";
-import { CourtBanner } from "./court-banner";
+import { BookingHero } from "./booking-hero";
 
 export function BookingCalendar({
   venue: initialVenue,
@@ -379,7 +379,7 @@ export function BookingCalendar({
     <div className={styles.layout} ref={layoutRef}>
       {!reviewActive && (
         <>
-          <CourtBanner openPlay={mode === "open_play"} signedIn={signedIn} />
+          <BookingHero kind={mode === "open_play" ? "open-play" : "court"} signedIn={signedIn} />
           <div className={styles.toolbar}>
             {(venue.schedule_config || venue.open_play_enabled || "schedule_config" in initialVenue) && (
               <div className={styles.modes} role="group" aria-label="Reservation type">

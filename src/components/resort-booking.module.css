@@ -8,7 +8,6 @@
   --green: var(--dashboard-accent);
   overflow-wrap: anywhere;
 }
-.banner nav { flex-wrap: wrap; row-gap: 6px; }
 .toolbar, .toolbar > span, .photosButton, .sectionHeading {
   display: flex;
   align-items: center;
