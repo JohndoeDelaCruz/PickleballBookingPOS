@@ -9,6 +9,8 @@ import { createClient } from "@/lib/supabase/client";
 import { addDays, formatDate, formatHour, isValidDate, localDate, money } from "@/lib/booking";
 import { BookingDatePicker } from "./booking-date-picker";
 import { resortPackageTime, resortQuote, type ResortPackage } from "@/lib/resort";
+import { packagePhotos, PackageGallery, PackageSummary, PhotoButton } from "./package-gallery";
+import { isStoredResortPhoto, resortPhotoUrl } from "@/lib/resort-gallery";
 import styles from "./resort.module.css";
 import booking from "./resort-booking.module.css";
 
@@ -68,6 +70,8 @@ export function ResortReservation({ packages, enabled, signedIn, userName, initi
   const lastDate = addDays(today, 30);
   const router = useRouter();
   const [id, setId] = useState(initial.package);
+  const [preview, setPreview] = useState<{ id: string; start: number } | null>(null);
+  const previewPackage = preview && packages.find(item => item.id === preview.id);
   const p = packages.find((item) => item.id === id) ?? packages[0];
   const [date, setDate] = useState(
     isValidDate(initial.date) && initial.date >= today && initial.date <= lastDate ? initial.date : addDays(today, 1),
@@ -128,6 +132,15 @@ export function ResortReservation({ packages, enabled, signedIn, userName, initi
   const available = currentAvailability?.rows?.find((row) => row.package_id === p.id)?.available;
   const canReserve = enabled && available === true && validDate && validGuests && validHours;
   const due = full ? quote.total : quote.deposit;
+  function selectPackage(item: ResortPackage) {
+    if (p?.id === item.id) return;
+    setId(item.id);
+    setGuests(Math.min(item.max_guests, Math.max(1, guestCount)));
+    setHours(Math.min(Math.max(0, extraHours), item.max_extra_hours));
+    setGas(false);
+    setError("");
+  }
+
   function changeDate(next: string) {
     if (next === date || (!staff && (!isValidDate(next) || next < today || next > lastDate))) return;
     setDate(next);
@@ -150,7 +163,7 @@ export function ResortReservation({ packages, enabled, signedIn, userName, initi
       setError("");
       start(async () => {
         const result = await reserveResort({
-          package_id: p.id, date, guests: guestCount, extra_hours: extraHours, gas_stove: gasSelected,
+          package_id: p.id, package_revision: p.included_areas ? p.revision : undefined, date, guests: guestCount, extra_hours: extraHours, gas_stove: gasSelected,
           name: data.get("name"), phone: data.get("phone"), full_payment: full, expected_total_cents: quote.total,
           staff_method: staff ? method : undefined, reference: staff ? String(data.get("reference") ?? "") : undefined,
         });
@@ -170,29 +183,27 @@ export function ResortReservation({ packages, enabled, signedIn, userName, initi
               const selected = p.id === item.id;
               const showUnavailable = enabled && validHours && extraHours <= item.max_extra_hours &&
                 currentAvailability?.rows?.some((row) => row.package_id === item.id && !row.available);
+              const cover = packagePhotos(item)[0]?.path ?? "/images/casa-poolside.webp";
               return (
-                <button key={item.id} className={`${styles.package} ${booking.package}`} type="button" aria-pressed={selected} onClick={() => {
-                  if (selected) return;
-                  setId(item.id);
-                  setGuests(Math.min(item.max_guests, Math.max(1, guestCount)));
-                  setHours(Math.min(Math.max(0, extraHours), item.max_extra_hours));
-                  setGas(false);
-                  setError("");
-                }}>
-                  {!staff && <span className={booking.packagePhoto}>
-                    <Image src={item.start_hour + item.duration > 24 ? "/images/casa-master-bedroom.webp" : "/images/casa-poolside.webp"} alt="" fill
-                      loading={index < 2 ? "eager" : "lazy"} sizes={packages.length === 1 ? "680px" : "360px"} />
-                  </span>}
-                  <span className={booking.packageCopy}>
-                    <strong>{item.name}</strong>
-                    <b>{money(item.price_cents / 100)}</b>
-                    <small>{!staff && <Clock3 size={15} aria-hidden="true" />}{resortPackageTime(item)}</small>
-                    <small>{!staff && <Users size={15} aria-hidden="true" />}{item.included_guests} {item.included_guests === 1 ? "guest" : "guests"} included</small>
-                    {!staff && showUnavailable && <small className={booking.notAvailable}>Unavailable</small>}
-                    {staff && item.description && <small>{item.description}</small>}
-                  </span>
-                  {!staff && <span className={booking.packageMark} aria-hidden="true">{selected && <Check size={14} />}</span>}
-                </button>
+                <div key={item.id} className={booking.choice}>
+                  <button className={`${styles.package} ${booking.package}`} type="button"
+                    aria-pressed={selected} onClick={() => selectPackage(item)}>
+                    {!staff && <span className={booking.packagePhoto}>
+                      <Image src={resortPhotoUrl(cover)} alt="" fill unoptimized={isStoredResortPhoto(cover)}
+                        loading={index < 2 ? "eager" : "lazy"} sizes={packages.length === 1 ? "680px" : "360px"} />
+                    </span>}
+                    <span className={booking.packageCopy}>
+                      <strong>{item.name}</strong>
+                      <b>{money(item.price_cents / 100)}</b>
+                      <small>{!staff && <Clock3 size={15} aria-hidden="true" />}{resortPackageTime(item)}</small>
+                      <small>{!staff && <Users size={15} aria-hidden="true" />}{item.included_guests} {item.included_guests === 1 ? "guest" : "guests"} included</small>
+                      {!staff && showUnavailable && <small className={booking.notAvailable}>Unavailable</small>}
+                      {staff && item.description && <small>{item.description}</small>}
+                    </span>
+                    {!staff && <span className={booking.packageMark} aria-hidden="true">{selected && <Check size={14} />}</span>}
+                  </button>
+                  {!staff && <PhotoButton pkg={item} onOpen={() => setPreview({ id: item.id, start: 0 })} />}
+                </div>
               );
             })}
           </div>
@@ -257,6 +268,7 @@ export function ResortReservation({ packages, enabled, signedIn, userName, initi
           {validGuests && <span><Users size={16} aria-hidden="true" /> {guestCount} {guestCount === 1 ? "guest" : "guests"}</span>}
         </div> : <StayTimes date={date} start={p.start_hour} end={p.start_hour + p.duration + (validHours ? extraHours : 0)}
           guests={validGuests ? guestCount : null} />}
+        {!staff && <PackageSummary pkg={p} onOpen={start => setPreview({ id: p.id, start })} />}
         <dl className={`${styles.rows} ${booking.priceList}`}>
           <div><dt>{p.name}{staff && <small><Clock3 size={13} aria-hidden="true" /> {resortPackageTime(p, validHours ? extraHours : 0)}</small>}</dt><dd>{money(p.price_cents / 100)}</dd></div>
           {quote.additionalGuests > 0 && <div><dt>{quote.additionalGuests} additional {quote.additionalGuests === 1 ? "guest" : "guests"}</dt><dd>{money(quote.guestCents / 100)}</dd></div>}
@@ -308,6 +320,12 @@ export function ResortReservation({ packages, enabled, signedIn, userName, initi
           View summary <ArrowDown size={16} aria-hidden="true" />
         </button>
       </div>}
+      {preview && previewPackage && <PackageGallery pkg={previewPackage} start={preview.start}
+        onClose={() => setPreview(null)}
+        action={{
+          price: previewPackage.price_cents / 100, selected: previewPackage.id === p.id, disabled: pending,
+          onSelect: () => { selectPackage(previewPackage); setPreview(null); },
+        }} />}
     </form>
   );
 }

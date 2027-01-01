@@ -81,7 +81,8 @@
   overflow: hidden;
   overflow-wrap: anywhere;
 }
-.details .package:only-child { grid-column: 1 / -1; }
+.choice { position: relative; display: grid; min-width: 0; }
+.details .choice:only-child { grid-column: 1 / -1; }
 .details .package:hover { background: var(--dashboard-hover); border-color: #85a58b; }
 .details .package[aria-pressed="true"] {
   background: #edf5ed;

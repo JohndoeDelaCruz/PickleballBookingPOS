@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { Check, ChevronRight, Clock3, Info, Mail, MapPin, Phone } from "lucide-react";
 import { cancelResort, resortPayment } from "@/app/resort/actions";
 import { BookingDate } from "@/components/booking-layout";
+import { BookedAreas } from "@/components/package-gallery";
 import { ReservationPayment, useHoldRemaining } from "@/components/reservation-payment";
 import { GuestCourtForm } from "@/components/resort-booking-detail";
 import { formatDate, formatHour, money } from "@/lib/booking";
@@ -180,6 +181,7 @@ export function StayDetail({ booking, venue, settings, courts, linked, owner }: 
           {b.payment_reference && <div><dt>GCash reference</dt><dd>{b.payment_reference}</dd></div>}
         </dl>
         <div className={detail.feedback}><StayNotice booking={b} /></div>
+        <BookedAreas booking={b} />
       </section>
 
       <div id="stay-payment" className={`${detail.side} ${detail.more} ${styles.payment}`}>

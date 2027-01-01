@@ -8,6 +8,7 @@ export function Modal({
   closing = false,
   className,
   headerDetails,
+  onKeyDown,
 }: {
   title: string;
   onClose: () => void;
@@ -15,6 +16,7 @@ export function Modal({
   closing?: boolean;
   className?: string;
   headerDetails?: React.ReactNode;
+  onKeyDown?: React.KeyboardEventHandler<HTMLDialogElement>;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const titleId = useId();
@@ -33,6 +35,7 @@ export function Modal({
   return (
     <dialog
       ref={dialog}
+      onKeyDown={onKeyDown}
       className={className ? `panel modal ${className}` : "panel modal"}
       data-closing={closing || undefined}
       inert={closing}

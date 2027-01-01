@@ -131,6 +131,29 @@
 .days input:checked + span { background: var(--accent); color: white; border-color: var(--accent); }
 .extras { border-block: 1px solid var(--line); }
 .extras .grid { padding-block: 6px 12px; }
+.areas { display: grid; gap: 10px; margin-block: 12px 20px; }
+.areas > button { justify-self: start; }
+.areas a { text-decoration: underline; text-underline-offset: 3px; }
+.gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px; }
+.gallery button { position: relative; aspect-ratio: 1.3; border: none; padding: 0; overflow: hidden; border-radius: 6px; }
+.gallery img, .area img { object-fit: cover; }
+.gallery button[aria-pressed="true"] { outline: 2px solid var(--dashboard-accent); outline-offset: 1px; }
+.gallery svg { position: absolute; right: 5px; top: 5px; padding: 3px; border-radius: 50%; color: white; background: var(--dashboard-accent); }
+.extras + .extras { border-top: 0; }
+.extras > .field { margin-bottom: 16px; }
+.area { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; border-top: 1px solid var(--line); padding-top: 10px; }
+.area img { height: 60px; border-radius: 7px; }
+.areaText { display: grid; gap: 6px; min-width: 0; flex: 1 1 190px; }
+.order { display: flex; align-items: center; gap: 5px; margin-left: auto; }
+.order strong, .order button:not(:global(.icon-button)) { color: var(--accent); font-size: .82rem; font-weight: 650; border: none; background: none; padding: 8px 5px; }
+.order button:not(:global(.icon-button)) { text-decoration: underline; text-underline-offset: 3px; }
+.order button:disabled { opacity: .4; }
+@container (max-width: 430px) {
+  .area img { width: 54px; }
+  .areaText { flex-basis: 125px; }
+  .order { width: 100%; justify-content: end; }
+  .order > :first-child:not(:global(.icon-button)) { margin-right: auto; }
+}
 .save { margin-top: 16px; justify-content: flex-end; gap: 8px; }
 .notice, .error { color: var(--dashboard-warning-ink); background: var(--dashboard-warning); border-radius: 8px; font-size: .875rem; padding: 10px 14px; margin: 0 0 16px; }
 .error { color: var(--dashboard-danger); background: #fff0f0; }

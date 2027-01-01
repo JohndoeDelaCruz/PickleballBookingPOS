@@ -6,9 +6,10 @@ export const resortGalleryCaptionLimit = 120;
 
 const storedPhotoPath = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\.(webp|jpg)$/;
 const localPhotoPath = /^\/images\/casa-[a-z-]+\.webp$/;
+export const resortPhotoPath = z.string().refine((path) => localPhotoPath.test(path) || storedPhotoPath.test(path));
 
 export const resortGallerySchema = z.array(z.object({
-  path: z.string().refine((path) => localPhotoPath.test(path) || storedPhotoPath.test(path)),
+  path: resortPhotoPath,
   caption: z.string().trim().max(resortGalleryCaptionLimit),
 })).max(resortGalleryMaxPhotos).refine((photos) => new Set(photos.map(({ path }) => path)).size === photos.length);
 
@@ -18,6 +19,12 @@ export type ResortGallery = { photos: ResortPhoto[]; revision: number };
 
 export function isStoredResortPhoto(path: string) {
   return storedPhotoPath.test(path);
+}
+
+export function resortPhotoUrl(path: string) {
+  if (!isStoredResortPhoto(path)) return path;
+  const base = process.env.NEXT_PUBLIC_SUPABASE_URL?.replace(/\/+$/, "");
+  return `${base}/storage/v1/object/public/${resortGalleryBucket}/${path}`;
 }
 
 export const defaultResortPhotos: ResortPhoto[] = [

@@ -54,6 +54,7 @@ test("resort stays exclusively reserve their dates and guest courts retain indep
     const packages = (await db.query<ResortPackage>("select * from public.resort_packages")).rows;
     const day = packages.find(p => p.name === "Day tour")!.id;
     const overnight = packages.find(p => p.name === "Overnight")!.id;
+    assert.ok(packages.find(p => p.id === overnight)?.included_areas?.some(area => area.name === "Barkada room"));
     const reserve = (who: string, pkg: string, date: string, total: number, guests=25, hours=0, gas=false) => call<string>(who,"reserve_resort",[pkg,date,guests,hours,gas,"Test guest","09171234567",false,total]);
     await assert.rejects(() => reserve(customer, day, dates.a, 1150000, 30), /valid resort package/);
     for (const pkg of packages) {
@@ -157,6 +158,33 @@ test("resort stays exclusively reserve their dates and guest courts retain indep
       assert.equal(await save(staff, [], 2), 3);
       assert.deepEqual(await read(), { photos: [], revision: 3 });
       assert.equal((await remove()).rows.length, 1);
+    });
+
+    await t.test("package photos and descriptions belong to the booked revision", async () => {
+      const path = `${randomUUID()}.webp`;
+      await as(staff, () => db.query("insert into storage.objects(bucket_id,name) values ('resort-gallery',$1)", [path]));
+      const areas = [{ name: "Pool", path, caption: "Outdoor pool" }, { name: "Kubo", path: null }];
+      const pkg = (await db.query<ResortPackage>("select * from public.resort_packages where id=$1", [day])).rows[0];
+      const update = (actor: string, revision: number, included_areas: unknown, description = "Outdoor areas only") =>
+        call(actor, "save_resort_package", [JSON.stringify({ ...pkg, description, included_areas, exclusions: included_areas === areas ? "House" : "" }), revision]);
+      await assert.rejects(() => update(staff, pkg.revision, areas), /no longer in the gallery/);
+      await call(staff, "save_resort_gallery", [JSON.stringify([{ path, caption: "Pool" }]), 3]);
+      await assert.rejects(() => update(customer, pkg.revision, areas));
+      await assert.rejects(() => update(staff, pkg.revision, [{ name: "", path }]), /area names/);
+      await assert.rejects(() => update(staff, pkg.revision, [{ name: "Pool", path, caption: "x".repeat(161) }]), /area names/);
+      await assert.rejects(() => update(staff, pkg.revision, [...areas, areas[0]]), /each photo only once/);
+      await update(staff, pkg.revision, areas);
+      await call(staff, "save_resort_gallery", ["[]", 4]);
+      const removePhoto = () => as(staff, () => db.query("delete from storage.objects where name=$1 returning name", [path]));
+      assert.equal((await removePhoto()).rows.length, 0);
+      const book = (revision: number) => call<string>(other, "reserve_resort_package",
+        [day, revision, dates.a, 25, 0, false, "Test guest", "09171234567", false, pkg.price_cents]);
+      await assert.rejects(() => book(pkg.revision), /package changed/);
+      const id = await book(pkg.revision + 1);
+      await update(staff, pkg.revision + 1, [], "Updated inclusions");
+      const saved = await as(other, () => db.query("select included_areas, package_description, exclusions from public.resort_bookings where id=$1", [id]));
+      assert.deepEqual(saved.rows[0], { included_areas: areas, package_description: "Outdoor areas only", exclusions: "House" });
+      assert.equal((await removePhoto()).rows.length, 0);
     });
 
   } finally { await db.close(); }
