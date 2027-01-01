@@ -1,7 +1,7 @@
 import { cache } from "react";
 import { z } from "zod";
 import { createClient } from "./supabase/server";
-import { defaultResortPhotos, resortPhotoUrl, resortGallerySchema, type ResortGallery } from "./resort-gallery";
+import { defaultResortPhotos, resortGalleryBucket, resortGallerySchema, type ResortGallery } from "./resort-gallery";
 
 const galleryRowSchema = z.object({
   photos: resortGallerySchema.nullable(),
@@ -22,7 +22,8 @@ export const getResortGallery = cache(async (): Promise<ResortGallery | null> =>
       photos: photos.map((photo) => {
         const original = defaultResortPhotos.find(({ path }) => path === photo.path);
         if (original) return { ...original, caption: photo.caption };
-        const src = resortPhotoUrl(photo.path);
+        const src = photo.path.startsWith("/") ? photo.path
+          : db.storage.from(resortGalleryBucket).getPublicUrl(photo.path).data.publicUrl;
         return { ...photo, src, alt: photo.caption };
       }),
     };

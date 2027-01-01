@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import layout from "@/components/player-page.module.css";
-import booking from "@/components/booking-layout.module.css";
 import { notFound, redirect } from "next/navigation";
 import { DetailBanner } from "./banner";
 import { getSession, getVenue } from "@/lib/data";
@@ -29,7 +28,7 @@ export default async function BookingPage({
   if (error || !data) notFound();
   const b = data as Booking;
   return (
-    <main id="main" className={`${layout.page} ${booking.surface} player-dashboard`}>
+    <main id="main" className={`${layout.page} player-dashboard`}>
       <DetailBanner stay={b.resort_booking_id} />
       <BookingDetail customer booking={b} venue={venue} owner={b.user_id === user.id} />
     </main>

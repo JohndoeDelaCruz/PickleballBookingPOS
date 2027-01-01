@@ -4,7 +4,6 @@ import { getSession, getVenue } from "@/lib/data";
 import { BookingCalendar } from "@/components/booking-calendar";
 import layout from "@/components/player-page.module.css";
 import styles from "@/components/booking-calendar.module.css";
-import booking from "@/components/booking-layout.module.css";
 
 export const metadata: Metadata = { title: "Reserve a court" };
 
@@ -32,7 +31,7 @@ export default async function BookPage({
     [getVenue(), getSession(), searchParams],
   );
   return (
-    <main id="main" className={`${layout.page} ${styles.page} ${booking.surface} player-dashboard`} data-court-booking>
+    <main id="main" className={`${layout.page} ${styles.page} player-dashboard`} data-court-booking>
       {!ready && (
         <div className="reservation-preview-note">
           <span>

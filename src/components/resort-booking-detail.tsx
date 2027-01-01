@@ -11,7 +11,6 @@ import type { Court } from "@/lib/courts";
 import { resortGuestCourtTotal, resortStatusLabels, resortStayDates, resortStayTime, type ResortBooking, type ResortSettings } from "@/lib/resort";
 import styles from "./resort.module.css";
 import guest from "./guest-court.module.css";
-import { PackageInclusions } from "./resort-photos";
 
 export function ResortBookingDetail({ booking, venue, settings, courts, linked, owner, staff }: {
   booking: ResortBooking; venue: VenueSettings; settings: ResortSettings | null; courts: Court[];
@@ -27,7 +26,6 @@ export function ResortBookingDetail({ booking, venue, settings, courts, linked, 
         <div className={styles.row}><h2>{booking.package_name}</h2><span className={styles.status} data-status={booking.status}>{resortStatusLabels[booking.status]}</span></div>
         <p>{resortStayTime(booking)} · {booking.guest_count} guests</p>
         <small>{booking.reference} · {venue.name}</small>
-        <PackageInclusions areas={booking.included_areas} description={booking.package_description} />
         <dl className={styles.rows}>
           <div><dt>Package</dt><dd>{money(booking.package_cents / 100)}</dd></div>
           <div><dt>Additional guests</dt><dd>{money(booking.extra_guest_total_cents / 100)}</dd></div>

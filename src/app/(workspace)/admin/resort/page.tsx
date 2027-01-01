@@ -5,7 +5,6 @@ import { ArrowUpRight, ChevronLeft, Plus, Search } from "lucide-react";
 import { Suspense } from "react";
 import { getSession } from "@/lib/data";
 import { getResortPackages, getResortSettings } from "@/lib/resort-data";
-import { getResortGallery } from "@/lib/resort-gallery-data";
 import { createClient } from "@/lib/supabase/server";
 import { ResortReservation } from "@/components/resort-reservation";
 import { ResortAdminBooking } from "@/components/resort-admin";
@@ -78,11 +77,9 @@ async function ResortContent({ manager, settingsView, newView, status, date, sea
   manager: boolean; settingsView: boolean; newView: boolean; status: ResortFilter; date?: string; search: string; page: number;
 }) {
   if (settingsView || newView) {
-    const [settings, packages, gallery] = await Promise.all([
-      getResortSettings(), getResortPackages(manager), settingsView ? getResortGallery() : null,
-    ]);
+    const [settings, packages] = await Promise.all([getResortSettings(), getResortPackages(manager)]);
     if (!settings || !packages) return <div className="dashboard-feedback"><p>Resort settings couldn’t be loaded.</p><DashboardRetry label="Try again" /></div>;
-    return settingsView ? <ResortPackages settings={settings} packages={packages} gallery={gallery} />
+    return settingsView ? <ResortPackages settings={settings} packages={packages} />
       : <ResortReservation packages={packages.filter(p => p.active)} enabled signedIn userName="" initial={{ date }} staff />;
   }
   const { data, error, count } = await readReservations(status, search, page);

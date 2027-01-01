@@ -1,11 +1,12 @@
 import layout from "@/components/player-page.module.css";
 import booking from "@/components/booking-layout.module.css";
+import styles from "@/components/booking-calendar.module.css";
 
 export default function LoadingCourt() {
   return (
-    <main id="main" className={`${layout.page} ${booking.surface} player-dashboard`} aria-busy="true">
-      <header className={booking.banner}>
-        <h1>Book a court</h1>
+    <main id="main" className={`${layout.page} player-dashboard`} aria-busy="true">
+      <header className={`${booking.banner} ${styles.banner}`}>
+        <h1>Court <em>booking</em></h1>
       </header>
       <div className={booking.loadingViews} aria-hidden="true" />
       <div role="status" className={booking.placeholders}>

@@ -31,7 +31,7 @@
   display: grid;
   grid-template-columns: clamp(82px, 8vw, 108px) minmax(0, 1fr);
   grid-template-areas: "date session";
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px dashed #b9cbba;
 }
 .slot { padding: var(--pad); display: grid; gap: 5px; }
 .title { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 6px; }
@@ -59,15 +59,15 @@
 .layout dd { text-align: end; margin: 0; font-weight: 600; max-width: 60%; }
 .details div:first-child dd { color: var(--dashboard-accent); font-weight: 750; }
 .feedback:empty { display: none; }
-.card > .feedback + div { padding: 0 var(--pad) var(--pad); }
 .feedback { padding: 0 var(--pad) var(--pad); }
 .feedback > div { margin: 0; font-size: .9rem; line-height: 1.55; border-radius: 14px; }
 .feedback svg, .location svg { flex: none; margin-top: 2px; }
 
-.payHeading { background: var(--dashboard-accent); }
+.heading, .payHeading { background: #123e30; }
 .card .heading {
-  padding: 22px var(--pad);
-  border-bottom: 1px solid var(--line);
+  padding: 24px 96px 24px var(--pad);
+  color: #ffedc6;
+  background: #123e30 var(--payment-art, url("/images/home-paddle.svg")) right 14px center / 77px auto no-repeat;
 }
 .charges > div { margin: 0; padding: 0 0 18px; border: none; align-items: center; font-weight: 650; }
 .charges > div strong { font-size: 1.65rem; letter-spacing: -.04em; color: var(--dashboard-accent); }
@@ -90,18 +90,18 @@
   align-items: center;
   justify-content: center;
   gap: 8px;
-  border-radius: 8px;
+  border-radius: 30px;
   min-height: 44px;
   padding: 9px 16px;
   border: none;
   font: 700 .9rem/1.35 var(--font-body), sans-serif;
 }
-.timer { color: #ffedc6; font-size: 1.05rem; padding: 0; }
+.timer { background: #ffedc6; color: #17372b; padding: 8px 14px; min-height: 36px; font-size: 1rem; }
 .payment, .payment form { display: grid; gap: 14px; }
 .payment { padding-bottom: 12px; }
 .payment p, .venue p, .dialog p { margin: 0; color: var(--muted); font-size: .91rem; line-height: 1.55; }
 .payment p strong { color: var(--ink); }
-.qr { text-align: center; padding-block: 6px; }
+.qr { text-align: center; }
 .qr img { display: block; margin: auto; width: min(100%, 228px); height: auto; }
 .qr a { text-decoration: underline; }
 .qr button, .contact a, .choices button { color: var(--dashboard-accent); background: var(--dashboard-hover); }

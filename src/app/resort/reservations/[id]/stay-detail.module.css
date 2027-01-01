@@ -10,6 +10,7 @@
 .times strong { white-space: nowrap; }
 .success { display: flex; gap: 10px; }
 .payment { scroll-margin-top: 22px; }
+.summary { --payment-art: url("/images/resort-palm.svg"); }
 .courts h2 { padding: var(--pad); }
 .courts a {
   display: grid;

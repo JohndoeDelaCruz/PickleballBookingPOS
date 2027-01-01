@@ -38,7 +38,7 @@ export default async function AllBookings({ searchParams }: {
   if (!user) redirect(`/login?next=${encodeURIComponent(bookingsHref(all, page))}`);
 
   return (
-    <main id="main" className={`${staff ? app.page : layout.page} ${styles.surface} player-dashboard`}>
+    <main id="main" className={`${staff ? app.page : layout.page} player-dashboard`}>
       {staff ? <header className={app.header}>
         <h1>Court bookings</h1>
         <div className={styles.headingActions}>

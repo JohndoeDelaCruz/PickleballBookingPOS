@@ -4,7 +4,7 @@ import { BookingPlaceholders } from "@/components/booking-layout";
 
 export default function LoadingResort() {
   return (
-    <main id="main" className={`${layout.page} ${booking.surface} player-dashboard`} aria-busy="true">
+    <main id="main" className={`${layout.page} player-dashboard`} aria-busy="true">
       <header className={booking.banner} data-resort>
         <h1>Book the <em>resort</em></h1>
       </header>

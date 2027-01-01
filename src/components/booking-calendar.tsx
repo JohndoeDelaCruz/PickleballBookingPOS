@@ -29,8 +29,7 @@ import { BookingDatePicker } from "./booking-date-picker";
 import { OpenPlayBooking } from "@/components/open-play-booking";
 import { EquipmentRental } from "@/components/equipment-rental";
 import { PaymentOptions } from "@/components/payment-options";
-import { BookingSteps, type BookingStep } from "./booking-steps";
-import { ContactFields, ContactSummary, BookingBar, BookingPolicy, BookingReviewHeading, BookingSummary, type BookingBarDetails } from "./booking-checkout";
+import { BookingBar, BookingPolicy, BookingReviewHeading, BookingSummary, type BookingBarDetails } from "./booking-checkout";
 import {
   resolveSchedule,
   scheduleHours,
@@ -122,12 +121,9 @@ export function BookingCalendar({
       ? { court: initialCourt, hour: initialHour }
       : null,
   );
-  const [step, setStep] = useState<BookingStep>(
-    initialReview && initialDate === validInitial && (initialOpenPlay ? initialSession !== undefined : selection !== null)
-      ? "details" : "selection",
+  const [reviewing, setReviewing] = useState(
+    initialReview && initialDate === validInitial && (initialOpenPlay ? initialSession !== undefined : selection !== null),
   );
-  const reviewing = step !== "selection";
-  const final = step === "review";
   const [openBookingBar, setOpenBookingBar] = useState<BookingBarDetails | null>(null);
   const [availability, setAvailability] = useState<{ date: string; slots: Availability[]; resortReserved?: boolean } | null>(null);
   const [refreshing, setRefreshing] = useState(ready);
@@ -157,7 +153,7 @@ export function BookingCalendar({
   const router = useRouter();
   if (mode !== previousMode) {
     setPreviousMode(mode);
-    setStep("selection");
+    setReviewing(false);
     setSelection(null);
     setOpenBookingBar(null);
     setAccepted(false);
@@ -208,7 +204,7 @@ export function BookingCalendar({
   useEffect(() => {
     if (mode === "court" && reviewing && !selection) {
       focusStep.current = true;
-      setStep("selection");
+      setReviewing(false);
     }
   }, [mode, reviewing, selection]);
 
@@ -219,7 +215,7 @@ export function BookingCalendar({
     const target = layoutRef.current?.querySelector<HTMLElement>(marker);
     target?.focus({ preventScroll: true });
     (reviewActive ? target?.parentElement : layoutRef.current)?.scrollIntoView({ block: "start" });
-  }, [reviewActive, mode, step]);
+  }, [reviewActive, mode]);
 
   useEffect(() => {
     const interval = setInterval(() => setNow(new Date()), 30000);
@@ -323,7 +319,7 @@ export function BookingCalendar({
     setSelection(null);
     setSelectedSession(null);
     setOpenBookingBar(null);
-    setStep("selection");
+    setReviewing(false);
     setAccepted(false);
     setLoadError("");
     setError("");
@@ -333,11 +329,9 @@ export function BookingCalendar({
     setAccepted(false);
     setError("");
   }
-  function changeStep(next: BookingStep) {
+  function changeStep(review: boolean) {
     focusStep.current = true;
-    setAccepted(false);
-    setError("");
-    setStep(next);
+    setReviewing(review);
   }
   function changeMode(next: typeof mode) {
     if (mode === next) return;
@@ -358,10 +352,6 @@ export function BookingCalendar({
   }
   function reserve(event: React.FormEvent) {
     event.preventDefault();
-    if (!final) {
-      changeStep("review");
-      return;
-    }
     if (!reviewActive || !selection || !accepted || !open || resortReserved || loading || loadError || isPastSlot(date, selection.hour) ||
       quoteLoading || quote?.failed || bookingTotal === null) return;
     setError("");
@@ -390,26 +380,27 @@ export function BookingCalendar({
       {!reviewActive && (
         <>
           <CourtBanner openPlay={mode === "open_play"} signedIn={signedIn} />
-          <BookingSteps step="selection" onBack={changeStep} />
+          <div className={styles.toolbar}>
+            {(venue.schedule_config || venue.open_play_enabled || "schedule_config" in initialVenue) && (
+              <div className={styles.modes} role="group" aria-label="Reservation type">
+                <button type="button"
+                  aria-pressed={mode === "court"} onClick={() => changeMode("court")}>
+                  <CircleDot size={17} aria-hidden="true" /> Book a court
+                </button>
+                <button type="button"
+                  aria-pressed={mode === "open_play"} onClick={() => changeMode("open_play")}>
+                  <Users size={17} aria-hidden="true" /> Open play
+                </button>
+              </div>
+            )}
+            <span><Clock3 size={15} aria-hidden="true" /> Philippine time</span>
+          </div>
         </>
       )}
       <div className={styles.bookingLayout} data-review={reviewActive || undefined}>
         <div className={styles.calendarPanel}>
           {!reviewActive && (
             <div>
-              <div className={styles.toolbar}>
-                {(venue.schedule_config || venue.open_play_enabled || "schedule_config" in initialVenue) && (
-                  <div className={styles.modes} role="group" aria-label="Reservation type">
-                    <button type="button" aria-pressed={mode === "court"} onClick={() => changeMode("court")}>
-                      <CircleDot size={17} aria-hidden="true" /> Private court
-                    </button>
-                    <button type="button" aria-pressed={mode === "open_play"} onClick={() => changeMode("open_play")}>
-                      <Users size={17} aria-hidden="true" /> Open play
-                    </button>
-                  </div>
-                )}
-                <span><Clock3 size={15} aria-hidden="true" /> Philippine time</span>
-              </div>
               <BookingDatePicker today={today} date={date} onChange={changeDate} />
               {resortReserved && <div className="notice" role="status">Public court bookings are closed for a private resort reservation on this date. Choose another date.</div>}
               {daySchedule.override && (
@@ -428,10 +419,10 @@ export function BookingCalendar({
               resortReserved={resortReserved}
               signedIn={signedIn} userName={userName} selectedStart={selectedSession}
               onSessionChange={setSelectedSession} initialPlayers={initialPlayers}
-              step={step} onReviewChange={changeStep} onBookingBarChange={setOpenBookingBar} />
+              reviewing={reviewActive} onReviewChange={changeStep} onBookingBarChange={setOpenBookingBar} />
           ) : reviewActive && selection ? (
             <section className={styles.review} aria-label="Private court booking review">
-              <BookingReviewHeading final={final} onBack={changeStep} disabled={pending} />
+              <BookingReviewHeading onBack={() => changeStep(false)} disabled={pending} />
               <div className={styles.reviewGrid}>
                 <div className={styles.reviewPanel}>
                   <h2>Court details</h2>
@@ -440,22 +431,22 @@ export function BookingCalendar({
                     <div><dt>Date</dt><dd>{bookingDateLabel}</dd></div>
                     <div><dt>Time</dt><dd>{formatHour(selection.hour)}–{formatHour(selection.hour + duration)}</dd></div>
                     <div><dt>Duration</dt><dd>{duration} {duration === 1 ? "hour" : "hours"}</dd></div>
-                    {getPriceBreakdown(venue, selection.hour, duration, date).map((part, _index, breakdown) => (
+                    {getPriceBreakdown(venue, selection.hour, duration, date).map((part) => (
                       <div key={part.start}>
-                        <dt>{breakdown.length > 1 ? `${formatHour(part.start)}–${formatHour(part.end)}` : "Court rate"}</dt>
+                        <dt>{formatHour(part.start)}–{formatHour(part.end)}</dt>
                         <dd>{part.hours} {part.hours === 1 ? "hr" : "hrs"} × {money(part.rate)}</dd>
                       </div>
                     ))}
                   </dl>
                   <p className="small-print">Up to {equipmentLimit} players per court.</p>
-                  {!final && <EquipmentRental price={equipmentRate} ballCount={venue.equipment_ball_count}
-                    quantity={equipmentQuantity} maxQuantity={equipmentLimit} onChange={setEquipmentQuantity} disabled={pending} />}
+                  <EquipmentRental price={equipmentRate} ballCount={venue.equipment_ball_count}
+                    quantity={equipmentQuantity} maxQuantity={equipmentLimit} onChange={setEquipmentQuantity} disabled={pending} />
                   <dl className="summary-rows equipment-cost-rows">
                     <div><dt>Court subtotal</dt><dd>{courtSubtotal === null ? "To be announced" : money(courtSubtotal)}</dd></div>
                     {memberDiscount > 0 && (
                       <div><dt>Membership discount</dt><dd>−{money(memberDiscount)}</dd></div>
                     )}
-                    <div><dt>Equipment rental{equipmentQuantity > 0 && ` × ${equipmentQuantity}`}</dt><dd>{money(equipmentQuantity * equipmentRate)}</dd></div>
+                    <div><dt>Equipment rental</dt><dd>{money(equipmentQuantity * equipmentRate)}</dd></div>
                   </dl>
                   <div className="summary-total">
                     <span>Booking total</span>
@@ -469,11 +460,10 @@ export function BookingCalendar({
                       </button>
                     </div>
                   )}
-                  {final && <ContactSummary name={name} phone={phone} />}
                   <BookingPolicy venue={venue} id="booking-policy" />
                 </div>
                 <div className={styles.reviewPanel}>
-                  {(final || !signedIn) && !quoteLoading && !quote?.failed && bookingTotal !== null && (
+                  {!quoteLoading && !quote?.failed && bookingTotal !== null && (
                     <PaymentOptions total={bookingTotal} value={paymentOption} onChange={setPaymentOption} disabled={pending} />
                   )}
                   {!open ? (
@@ -486,31 +476,36 @@ export function BookingCalendar({
                     </Link>
                   ) : (
                     <form onSubmit={reserve} className="form-stack">
-                      {!final ? <>
-                        <ContactFields name={name} phone={phone} setName={setName} setPhone={setPhone} />
-                        <button type="submit" className="button button-dark" disabled={loading || quoteLoading || !!quote?.failed || !!loadError || bookingTotal === null}>
-                          Review booking <ArrowRight size={16} aria-hidden="true" />
-                        </button>
-                      </> : <>
-                        <label className="open-play-agreement">
-                          <input type="checkbox" required checked={accepted} onChange={(event) => setAccepted(event.target.checked)} />
-                          <span>
-                            I agree to the <a href="#booking-policy" className="policy-link">booking and cancellation policy</a> and the{" "}
-                            <Link href="/court-rules" target="_blank" rel="noopener noreferrer" className="policy-link">court rules</Link>.
-                          </span>
+                      <div className="field-grid">
+                        <label className="field">
+                          <span>Full name</span>
+                          <input autoComplete="name" value={name} onChange={(event) => setName(event.target.value)}
+                            required minLength={2} maxLength={100} />
                         </label>
-                        {error && <div className="error-message" role="alert">{error}</div>}
-                        <button className="button button-dark" disabled={
-                          pending || loading || resortReserved || Boolean(loadError) || !accepted || isPastSlot(date, selection.hour, now) ||
-                          quoteLoading || Boolean(quote?.failed) || bookingTotal === null
-                        }>
-                          {pending ? "Reserving…" : "Reserve & view GCash QR"} <ArrowRight size={16} aria-hidden="true" />
-                        </button>
-                        <p className="small-print">
-                          Your slot is held for {venue.hold_minutes} minutes. Submit your GCash reference before the deadline.
-                          Staff confirms after checking payment.
-                        </p>
-                      </>}
+                        <label className="field">
+                          <span>Mobile number</span>
+                          <input type="tel" autoComplete="tel" placeholder="09171234567" value={phone}
+                            onChange={(event) => setPhone(event.target.value)} required />
+                        </label>
+                      </div>
+                      <label className="open-play-agreement">
+                        <input type="checkbox" required checked={accepted} onChange={(event) => setAccepted(event.target.checked)} />
+                        <span>
+                          I agree to the <a href="#booking-policy" className="policy-link">booking and cancellation policy</a> and the{" "}
+                          <Link href="/court-rules" target="_blank" rel="noopener noreferrer" className="policy-link">court rules</Link>.
+                        </span>
+                      </label>
+                      {error && <div className="error-message" role="alert">{error}</div>}
+                      <button className="button button-dark" disabled={
+                        pending || loading || resortReserved || Boolean(loadError) || !accepted || isPastSlot(date, selection.hour, now) ||
+                        quoteLoading || Boolean(quote?.failed) || bookingTotal === null
+                      }>
+                        {pending ? "Reserving…" : "Reserve & view GCash QR"} <ArrowRight size={16} aria-hidden="true" />
+                      </button>
+                      <p className="small-print">
+                        Your slot is held for {venue.hold_minutes} minutes. Submit your GCash reference before the deadline.
+                        Staff confirms after checking payment.
+                      </p>
                     </form>
                   )}
                 </div>
@@ -529,6 +524,7 @@ export function BookingCalendar({
                       <div className={styles.durations} role="group" aria-label="Duration">
                         {[1, 2, 3, 4].map((hours) => (
                           <button key={hours} type="button" aria-pressed={duration === hours}
+                            aria-label={`${hours} ${hours === 1 ? "hour" : "hours"}`}
                             onClick={() => {
                               if (duration === hours) return;
                               setDuration(hours);
@@ -607,9 +603,9 @@ export function BookingCalendar({
           )}
         </div>
         {!reviewActive && <BookingSummary details={bookingBar} openPlay={mode === "open_play"}
-          date={bookingDateLabel} closed={resortReserved} onContinue={() => changeStep("details")} />}
+          date={bookingDateLabel} closed={resortReserved} onContinue={() => changeStep(true)} />}
       </div>
-      {!reviewActive && <BookingBar details={bookingBar} onContinue={() => changeStep("details")} />}
+      {!reviewActive && <BookingBar details={bookingBar} onContinue={() => changeStep(true)} />}
     </div>
   );
 }

@@ -15,9 +15,7 @@ export async function reserveResort(input: unknown) {
   if (!result.success) return { error: result.error.issues[0].message };
   const p = result.data;
   const db = await createClient();
-  const versioned = p.package_revision !== undefined;
-  const { data, error } = await db.rpc(versioned ? "reserve_resort_package" : "reserve_resort", {
-    ...(versioned && { p_revision: p.package_revision }),
+  const { data, error } = await db.rpc("reserve_resort", {
     p_package: p.package_id, p_date: p.date, p_guests: p.guests, p_extra_hours: p.extra_hours,
     p_gas: p.gas_stove, p_name: p.name, p_phone: p.phone, p_full_payment: p.full_payment, p_expected_total_cents: p.expected_total_cents, p_staff_method: p.staff_method ?? null, p_reference: p.reference ?? null,
   });
@@ -63,10 +61,6 @@ export async function saveResortPackage(input: unknown) {
   if (!parsed.success) return { error: parsed.error.issues[0].message };
   const { revision, ...p } = parsed.data;
   const db = await createClient();
-  if (p.included_areas?.length) {
-    const { error } = await db.from("resort_packages").select("included_areas").limit(0);
-    if (error) return { error: "Package photos are unavailable. Check that migration 078 is installed." };
-  }
   const { error } = await db.rpc("save_resort_package", { p_package: p, p_revision: revision ?? null });
   if (error) return { error: bookingError(error) };
   refreshResort();

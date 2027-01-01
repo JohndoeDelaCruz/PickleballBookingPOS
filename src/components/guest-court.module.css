@@ -20,7 +20,7 @@
   min-height: 46px;
   background: #fcfdfa;
   border: 1px solid #bac9c0;
-  border-radius: 8px;
+  border-radius: 12px;
   color: var(--ink);
   font-size: 1rem;
   font-weight: 500;
@@ -33,7 +33,7 @@
   padding: 12px 18px;
   min-height: 48px;
   border: none;
-  border-radius: 8px;
+  border-radius: 32px;
   background: var(--dashboard-accent);
   color: white;
   font-weight: 700;

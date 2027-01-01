@@ -2,9 +2,8 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { ArrowRight, CalendarDays, CircleDot, Clock3, Timer, Users } from "lucide-react";
+import { ArrowLeft, ArrowRight, CalendarDays, CircleDot, Clock3, Timer, Users } from "lucide-react";
 import type { VenueSettings } from "@/lib/types";
-import { BookingSteps } from "./booking-steps";
 import styles from "./booking-calendar.module.css";
 
 export type BookingBarDetails = {
@@ -47,7 +46,7 @@ export function BookingSummary({ details, openPlay, date, closed, onContinue }: 
           </dl>
           <p className={styles.summaryTotal} aria-live="polite"><span>Total</span><strong>{details.total}</strong></p>
           <button type="button" className={`button button-lime ${styles.reviewAction}`} disabled={details.disabled} onClick={onContinue}>
-            Continue <ArrowRight size={17} aria-hidden="true" />
+            Review booking <ArrowRight size={17} aria-hidden="true" />
           </button>
         </>
       ) : (
@@ -79,51 +78,19 @@ export function BookingBar({ details, onContinue }: {
         <small>{display?.rows.find(({ label }) => label === "Time")?.value}</small>
       </div>
       <button type="button" className={`button button-lime ${styles.reviewAction}`} disabled={!details || details.disabled} onClick={onContinue}>
-        Continue <ArrowRight size={16} aria-hidden="true" />
+        Review booking <ArrowRight size={16} aria-hidden="true" />
       </button>
     </div>
   </div>;
 }
 
-export function BookingReviewHeading({ final, onBack, disabled }: {
-  final: boolean;
-  onBack: (target: "selection" | "details") => void;
-  disabled: boolean;
-}) {
+export function BookingReviewHeading({ onBack, disabled }: { onBack: () => void; disabled?: boolean }) {
   return <div className={styles.reviewHeading}>
-    <h1 className={styles.reviewTitle} data-booking-review-heading tabIndex={-1}>
-      {final ? "Review booking" : "Booking details"}
-    </h1>
-    <BookingSteps step={final ? "review" : "details"} onBack={onBack} disabled={disabled} />
+    <button type="button" className={styles.back} onClick={onBack} disabled={disabled}>
+      <ArrowLeft size={16} aria-hidden="true" /> Back to availability
+    </button>
+    <h1 className={styles.reviewTitle} data-booking-review-heading tabIndex={-1}>Review <em>booking</em></h1>
   </div>;
-}
-
-export function ContactFields({ name, phone, setName, setPhone }: {
-  name: string; phone: string; setName: (value: string) => void; setPhone: (value: string) => void;
-}) {
-  return <>
-    <h2>Contact details</h2>
-    <div className="field-grid">
-      <label className="field">
-        <span>Full name</span>
-        <input autoComplete="name" name="name" value={name} onChange={event => setName(event.target.value)}
-          required minLength={2} maxLength={100} />
-      </label>
-      <label className="field">
-        <span>Mobile number</span>
-        <input type="tel" name="phone" autoComplete="tel" placeholder="09171234567" value={phone}
-          pattern="(?:\+63|0)9[0-9]{9}" title="Use a Philippine mobile number, e.g. 09171234567."
-          onChange={event => setPhone(event.target.value.trim())} required />
-      </label>
-    </div>
-  </>;
-}
-
-export function ContactSummary({ name, phone }: { name: string; phone: string }) {
-  return <dl className="summary-rows">
-    <div><dt>Full name</dt><dd>{name}</dd></div>
-    <div><dt>Mobile number</dt><dd>{phone}</dd></div>
-  </dl>;
 }
 
 export function BookingPolicy({ venue, id }: { venue: VenueSettings; id: string }) {
